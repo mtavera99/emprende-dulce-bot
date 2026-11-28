@@ -30,6 +30,14 @@ class AudioService {
     );
   }
 
+  getGeminiAudioKey() {
+    return (process.env.GEMINI_AUDIO_API_KEY || '').trim() || null;
+  }
+
+  getGeminiAudioModel() {
+    return (process.env.GEMINI_AUDIO_MODEL || 'gemini-3.8-flash').trim();
+  }
+
   getGeminiModel() {
     return process.env.GEMINI_MODEL || 'gemini-3.1-flash';
   }
@@ -42,7 +50,7 @@ class AudioService {
   }
 
   isAvailable() {
-    return Boolean(this.getGeminiKey() || this.getOpenAIKey());
+    return Boolean(this.getGeminiAudioKey() || this.getGeminiKey() || this.getOpenAIKey());
   }
 
   /**
@@ -60,8 +68,21 @@ class AudioService {
       return { ok: false, error: 'Audio excede el tamaño máximo permitido' };
     }
 
+    const audioGeminiKey = this.getGeminiAudioKey();
     const geminiKey = this.getGeminiKey();
     const openaiKey = this.getOpenAIKey();
+
+    if (audioGeminiKey) {
+      const r = await this._transcribeWithGemini(buffer, mimeType, audioGeminiKey, {
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        model: this.getGeminiAudioModel()
+      });
+      if (r.ok || r.inaudible) return r;
+      if (openaiKey) return await this._transcribeWithWhisper(buffer, mimeType, openaiKey);
+      if (geminiKey) return await this._transcribeWithGemini(buffer, mimeType, geminiKey);
+      return r;
+    }
+
     if (geminiKey) {
       const r = await this._transcribeWithGemini(buffer, mimeType, geminiKey);
       // Si Gemini no recibió el audio o falló, y hay clave de OpenAI, se intenta con Whisper
@@ -75,17 +96,17 @@ class AudioService {
 
     return {
       ok: false,
-      error: 'No hay API Key configurada para transcripción de audio (GEMINI_API_KEY u OPENAI_API_KEY)'
+      error: 'No hay API Key configurada para transcripción de audio (GEMINI_AUDIO_API_KEY, GEMINI_API_KEY u OPENAI_API_KEY)'
     };
   }
 
   /**
    * Transcribe directamente usando Google Gemini multimodal
    */
-  async _transcribeWithGemini(buffer, mimeType, apiKey) {
+  async _transcribeWithGemini(buffer, mimeType, apiKey, opts = {}) {
     try {
-      const model = this.getGeminiModel();
-      const baseUrl = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+      const model = opts.model || this.getGeminiModel();
+      const baseUrl = (opts.baseUrl || process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
       // Limpiar mimeType (remover codecs=opus si viene)
       const cleanMime = String(mimeType || 'audio/ogg').split(';')[0].trim();
       const base64Data = buffer.toString('base64');
@@ -96,7 +117,7 @@ class AudioService {
         'Eres un asistente de transcripción para atención al cliente en WhatsApp Colombia.\n' +
         'Transcribe EXACTAMENTE lo que dice esta nota de voz al español, palabra por palabra, tal cual lo que el cliente expresa.\n' +
         'NO agregues introducciones, NO respondas la pregunta del cliente y NO des explicaciones.\n' +
-        'Contexto: Es un cliente interesado en comprar un pack digital de moldes de costura o de recetas de postres y helados en Colombia. Puede preguntar por medios de pago (Nequi, Daviplata), precios, contenido, cómo se descarga o pedir asesoría.\n' +
+        'Contexto: Es un cliente interesado en comprar un producto digital en Colombia (moldes de costura, planos de muebles en melamina, plan de saneamiento básico / planillas de sanidad para restaurantes o recetas de postres y helados). Puede preguntar por medios de pago (Nequi, Daviplata), precios, contenido, cómo se descarga o pedir asesoría.\n' +
         'Si el audio no tiene voz humana, solo tiene ruido blanco, silencio o es totalmente incomprensible, responde exactamente: INAUDIBLE';
 
       const pedir = (conThinking) => fetch(url, {

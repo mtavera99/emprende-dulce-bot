@@ -38,9 +38,12 @@ async function ejecutarSeguimientos() {
       }
       const precio = ventas.precioDe(store.getLead(phone));
 
-      if (paso === 4 && process.env.META_TEMPLATE_REMARKETING) {
-        const templateName = process.env.META_TEMPLATE_REMARKETING;
-        await waService.sendTemplate(phone, templateName);
+      const templateName = paso === 4
+        ? (process.env[`META_TEMPLATE_REMARKETING_${String(producto).toUpperCase()}`] || process.env.META_TEMPLATE_REMARKETING || '').trim()
+        : '';
+      if (paso === 4 && templateName) {
+        const templateLang = (process.env.META_TEMPLATE_LANG || 'es').trim();
+        await waService.sendTemplate(phone, templateName, templateLang);
         store.agregarMensaje(phone, { from: 'bot', text: `[PLANTILLA HSM REMARKETING: ${templateName}]`, type: 'text' });
         store.registrarSeguimientoEnviado(phone, paso);
         continue;

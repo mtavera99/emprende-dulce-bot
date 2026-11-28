@@ -287,7 +287,7 @@ class ConversationFlow {
       const verPlanes = lead.step === 'PLANES_ENVIADOS' || lead.descuentoPlanes || (producto === 'sanidad' && lead.step !== 'MUESTRA_OFRECIDA');
       const plan = (text.length <= 160 && !/[?¿]/.test(text) && pl.elegido(text)) || (num && verPlanes && lista[Number(num) - 1]) || null;
       if (plan && pl.activo(plan)) return await this.elegirPlan(phone, plan, producto);
-      if (producto === 'moldes' && num === '3' && lead.step === 'BOTONES_ENVIADOS' && lead.enfoqueMaster) return await this.mostrarPlanes(phone);
+      if (producto === 'moldes' && num === '3' && lead.step === 'BOTONES_ENVIADOS') return await this.mostrarPlanes(phone);
     }
     // Sanidad: "PRUEBA", "probar", "demo" → vista previa gratis
     if (producto === 'sanidad' && pitchYaEnviado && /^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text))) {
@@ -584,13 +584,13 @@ Sofía:`;
     // Botones: comprar ya o ver la muestra (o los planes de moldes). Si Meta no los acepta, sendButtons manda el texto con las opciones
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
-    const planesVisibles = (producto === 'moldes' && planes.hayPlanes() && !lead.enfoqueMaster) || producto === 'sanidad';
+    const planesVisibles = producto === 'sanidad';
     store.saveLead(phone, { status: 'INTERESADO', step: planesVisibles ? 'PLANES_ENVIADOS' : 'BOTONES_ENVIADOS', producto, pitchPendiente: false });
   }
 
-  // Muestra los planes de moldes (por ejemplo, desde el enfoque Taller Master)
+  // Muestra los planes de moldes (por ejemplo, desde el enfoque Taller Master o el botón "Ver los 3 planes")
   async mostrarPlanes(phone) {
-    store.saveLead(phone, { enfoqueMaster: false, plan: null });
+    store.saveLead(phone, { enfoqueMaster: false, plan: null, mostrarTresPlanes: true });
     const lead = store.getLead(phone) || {};
     const texto = ventas.textoPlanes(lead), botones = ventas.botonesPitch('moldes', lead);
     await waService.sendButtons(phone, texto, botones);

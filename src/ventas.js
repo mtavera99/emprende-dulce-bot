@@ -301,7 +301,15 @@ function textoPitchSanidad(lead = {}) {
 
 function textoPitch(producto, lead = {}) {
   if (producto === 'sanidad') return textoPitchSanidad(lead);
-  if (producto === 'moldes' && require('./planes').hayPlanes()) return lead.plan === 'master' && lead.enfoqueMaster ? textoPlanMaster() : textoPlanes(lead);
+  if (producto === 'moldes' && require('./planes').hayPlanes()) {
+    if (lead.plan === 'master' && lead.enfoqueMaster) return textoPlanMaster();
+    if (lead.mostrarTresPlanes || lead.descuentoPlanes) return textoPlanes(lead);
+    return `¡Hola! 🧵 Te cuento qué trae el *Mega Pack de Moldes de Costura 2026*:\n\n` +
+      `✅ *2.420 moldes a escala real* listos para imprimir en tu casa: son *34 prendas completas*, cada una con todas sus piezas en *todas sus tallas* (XS a XXL en adulto; también niños, bebé y mascotas), en hoja Carta y en A4\n` +
+      `✅ 10 colecciones + 4 bonos (manual de costura, telas y agujas, tabla de medidas y calculadora de costos)\n\n` +
+      `Todo por *${cop(precioNormal('moldes', 'basico'))}* pago único. _(También tenemos planes ampliados con talla 3XL–5XL, deportiva y corsetería desde ${cop(precioNormal('moldes', 'emprendedor'))})_.\n\n` +
+      `Toca un botón 👇 o responde *1* para comprar, *2* para recibir *gratis* un patrón de muestra o *3* para ver los 3 planes 🎁`;
+  }
   if (producto === 'muebles') {
     const p = infoPack('muebles');
     // Primer mensaje corto (3 líneas): con el bloque largo respondía el 31 % de los clientes frente al 67 % de moldes
@@ -337,7 +345,10 @@ function botonesPitch(producto, lead = {}) {
     if (lead.plan === 'master' && lead.enfoqueMaster) {
       return [{ id: 'plan_master', title: `💳 Comprar ${cop(precioNormal('moldes', 'master'))}` }, { id: 'muestra', title: '🎁 Muestra gratis' }, { id: 'ver_planes', title: 'Ver los planes' }];
     }
-    return preciosPlanes(!!lead.descuentoPlanes).map((p) => ({ id: `plan_${p.id}`, title: p.boton.replace(/\$[\d.]+/, cop(p.valor)) }));
+    if (lead.mostrarTresPlanes || lead.descuentoPlanes) {
+      return preciosPlanes(!!lead.descuentoPlanes).map((p) => ({ id: `plan_${p.id}`, title: p.boton.replace(/\$[\d.]+/, cop(p.valor)) }));
+    }
+    return [{ id: 'plan_basico', title: `💳 Comprar ${cop(precioNormal('moldes', 'basico'))}` }, { id: 'muestra', title: '🎁 Muestra gratis' }, { id: 'ver_planes', title: 'Ver los 3 planes' }];
   }
   return [
     { id: 'comprar', title: `💳 Comprar ${cop(precioNormal(producto))}` },

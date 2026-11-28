@@ -118,9 +118,9 @@ const NEGOCIO = {
     check(catalogo.identificarProducto('1', 'quiero los moldes de costura').producto === 'moldes' && catalogo.identificarProducto('1', 'planos de cocina en melamina').producto === 'muebles' && catalogo.identificarProducto('1', 'recetas de postres').producto === 'helados', 'moldes, muebles y postres se siguen detectando igual');
     check(catalogo.productoPedido('y tienen el plan de saneamiento?') === 'sanidad', 'nombrar el plan de saneamiento cambia de producto');
     const precios = ['personalizado', 'llave'].map((p) => [ventas.precioNormal('sanidad', p), ventas.precioDescuento('sanidad', p)]);
-    check(JSON.stringify(precios) === '[[49900,39900],[79900,69900]]' && ventas.precioNormal('sanidad') === 49900, 'precios $49.900/$39.900 y $79.900/$69.900; sin plan, el del Personalizado');
+    check(JSON.stringify(precios) === '[[49900,34900],[79900,59900]]' && ventas.precioNormal('sanidad') === 49900, 'precios $49.900/$34.900 y $79.900/$59.900; sin plan, el del Personalizado');
     check(ventas.precioNormal('moldes') === 10000 && ventas.precioNormal('muebles') === 15000 && ventas.precioNormal('helados') === 10000, 'moldes, muebles y postres no cambian de precio');
-    check([[39900, 'personalizado'], [49900, 'personalizado'], [69899, 'personalizado'], [69900, 'llave'], [79900, 'llave'], [100000, 'llave']].every(([m, p]) => S.deMonto(m) === p), 'plan por monto: $39.900/$49.900 Personalizado · $69.900/$79.900 Llave en Mano');
+    check([[34900, 'personalizado'], [49900, 'personalizado'], [59899, 'personalizado'], [59900, 'llave'], [79900, 'llave'], [100000, 'llave']].every(([m, p]) => S.deMonto(m) === p), 'plan por monto: $34.900/$49.900 Personalizado · $59.900/$79.900 Llave en Mano');
     check(S.elegido('quiero el llave en mano') === 'llave' && S.elegido('el de 79 mil') === 'llave' && S.elegido('el diligenciado') === 'llave' && S.elegido('el personalizado') === 'personalizado' && S.elegido('el de $49.900') === 'personalizado' && S.elegido('hola') === null, 'el cliente nombra el plan con palabras o con el precio');
     check(ventas.botonesPitch('sanidad').every((b) => b.title.length <= 20) && ventas.botonesPitch('sanidad').map((b) => b.id).join() === 'plan_personalizado,plan_llave,muestra', 'botones: los 2 planes y la prueba gratis (máximo 20 caracteres)');
     check(fs.existsSync(path.join(__dirname, '../public/descargas/muestras/img/sanidad_1_catalogo.jpg')) && fs.existsSync(path.join(__dirname, '../public/descargas/muestras/img/sanidad_2_planillas.jpg')), 'imágenes del producto en public/descargas/muestras/img');
@@ -143,7 +143,7 @@ const NEGOCIO = {
     o = await txt(B, '¿esto es real o es estafa?');
     check(/pruébalo primero/.test(o[0].t) && o.some((e) => /\/prueba-sanidad/.test(e.t)), 'desconfianza: explica y manda la vista previa');
     o = await txt(B, 'HONESTIDAD');
-    check(o.length === 1 && /\/prueba-sanidad/.test(o[0].t) && ventas.precioDe(store.getLead(B)) === 39900, 'HONESTIDAD: la vista previa y el precio con descuento guardado');
+    check(o.length === 1 && /\/prueba-sanidad/.test(o[0].t) && ventas.precioDe(store.getLead(B)) === 34900, 'HONESTIDAD: la vista previa y el precio con descuento guardado');
 
     // ------------------------------------------------------------------ elegir plan y pagar
     console.log('Elegir plan y pagar');
@@ -223,12 +223,12 @@ const NEGOCIO = {
     store.obtenerConversacion(G).ultimoDelCliente = Date.now() - 2.1 * 3600e3;
     let n = enviados.length; await seg.ejecutarSeguimientos();
     const s1 = enviados.slice(n).filter((e) => e.to === G);
-    check(s1.length === 1 && /\*\$39\.900\* en lugar de \$49\.900/.test(s1[0].t) && /\*\$69\.900\* en lugar de \$79\.900/.test(s1[0].t), 'sin plan: seguimiento 1 con el descuento de los 2 planes');
+    check(s1.length === 1 && /\*\$34\.900\* en lugar de \$49\.900/.test(s1[0].t) && /\*\$59\.900\* en lugar de \$79\.900/.test(s1[0].t), 'sin plan: seguimiento 1 con el descuento de los 2 planes');
     o = await txt(G, '2');
-    check(cuentas(o) && /\$69\.900/.test(cuentas(o).t), '"2" después del descuento: Llave en Mano por $69.900');
-    await pagar(G, 69900, 'G69');
-    check(ocrMinimo === 39900 || ocrMinimo === 49900, 'acepta desde el Personalizado');
-    check(accesos.completoDe(G, 'sanidad').plan === 'llave', 'pagó $69.900: Llave en Mano');
+    check(cuentas(o) && /\$59\.900/.test(cuentas(o).t), '"2" después del descuento: Llave en Mano por $59.900');
+    await pagar(G, 59900, 'G59');
+    check(ocrMinimo === 34900 || ocrMinimo === 49900, 'acepta desde el Personalizado');
+    check(accesos.completoDe(G, 'sanidad').plan === 'llave', 'pagó $59.900: Llave en Mano');
     const H = '573200000007';
     await txt(H, SALUDO, REF);
     await boton(H, 'plan_personalizado', '📋 Plan $49.900');
@@ -238,10 +238,10 @@ const NEGOCIO = {
       await seg.ejecutarSeguimientos();
     }
     const segH = enviados.filter((e) => e.to === H && e.tipo === 'texto').slice(-4).map((e) => e.t);
-    check(/\*\$39\.900\* en lugar de \$49\.900/.test(segH[0]) && /\/prueba-sanidad/.test(segH[1]) && /certificados externos/.test(segH[2]) && /Último mensaje/.test(segH[3]) && /\$39\.900/.test(segH[3]), 'eligió Personalizado: seguimientos con $39.900, la vista previa y la aclaración de certificados');
+    check(/\*\$34\.900\* en lugar de \$49\.900/.test(segH[0]) && /\/prueba-sanidad/.test(segH[1]) && /certificados externos/.test(segH[2]) && /Último mensaje/.test(segH[3]) && /\$34\.900/.test(segH[3]), 'eligió Personalizado: seguimientos con $34.900, la vista previa y la aclaración de certificados');
     check(enviados.some((e) => e.to === H && e.tipo === 'imagen' && /sanidad_2_planillas/.test(e.t)), 'seguimiento 2 con la imagen de las planillas');
-    await pagar(H, 39900, 'H39');
-    check(accesos.completoDe(H, 'sanidad').plan === 'personalizado', 'pagó $39.900: Personalizado');
+    await pagar(H, 34900, 'H34');
+    check(accesos.completoDe(H, 'sanidad').plan === 'personalizado', 'pagó $34.900: Personalizado');
 
     // ------------------------------------------------------------------ cambio de producto
     console.log('Cambio de producto');

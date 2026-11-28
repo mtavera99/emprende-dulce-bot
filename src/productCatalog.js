@@ -62,7 +62,7 @@ const PRODUCTOS = {
   },
 
   // 📋 PLAN DE SANEAMIENTO BÁSICO Y PLANILLAS DE SANIDAD 2026-2027 (Res. 2674 de 2013)
-  // Dos planes (src/sanidad/planes.js): Personalizado $49.900 (seguimiento $39.900) y Llave en Mano $79.900 ($69.900)
+  // Dos planes (src/sanidad/planes.js): Personalizado $49.900 (seguimiento $34.900) y Llave en Mano $79.900 ($59.900)
   sanidad: {
     id: 'sanidad',
     nombre: 'Plan de Saneamiento Básico y Planillas de Sanidad 2026-2027',
@@ -71,7 +71,7 @@ const PRODUCTOS = {
     color: '#0f766e',
     precioPropio: true,
     precio: Number(process.env.PRECIO_SANIDAD) || 49900,
-    precioDescuento: Number(process.env.PRECIO_DESCUENTO_SANIDAD) || 39900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_SANIDAD) || 34900,
     // IDs de la campaña, conjuntos y anuncios de Sanidad en Meta Ads Manager.
     metaIds: [
       '120250671073870743',

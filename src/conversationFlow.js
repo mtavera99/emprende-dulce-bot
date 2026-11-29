@@ -293,6 +293,10 @@ class ConversationFlow {
     if (producto === 'sanidad' && pitchYaEnviado && /^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text))) {
       return await this.enviarMuestra(phone, producto);
     }
+    // Sanidad: preguntas directas sobre Excel / Word / PDF / formato (evita caer en fallback si la IA falla)
+    if (producto === 'sanidad' && pitchYaEnviado && /\b(excel|execel|exel|xlsx|word|docx|formato|archivos?)\b/.test(ventas.normalizar(text))) {
+      return await this.decir(phone, `El *Plan de Saneamiento* viene en *Word (.docx) editable* y en *PDF*, y las *10 planillas + 6 carteles* vienen en *PDF listos para imprimir* con el nombre, NIT y datos de tu negocio (no en Excel, porque ya van armadas para imprimir directo; y en el *Plan Llave en Mano* ya te las entregamos llenas por 4 meses para que solo imprimas y firmes).\n\n¿Te envío el enlace para probar gratis una planilla con los datos de tu local, o prefieres elegir *1* (Personalizado) o *2* (Llave en Mano)? 📋`);
+    }
 
     // E. Pide cómo pagar ("saque número le envío", "a ese número", "dónde pago", "quiero el pack")
     if (ventas.esPedidoPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));

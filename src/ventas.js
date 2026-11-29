@@ -154,13 +154,14 @@ function conocimiento(producto) {
   const p = infoPack(producto);
   if (producto === 'sanidad') {
     const S = require('./sanidad/planes').PLANES;
-    return `PRODUCTO: ${p.nombre}, para restaurantes, panaderías, cafeterías, comidas rápidas, charcuterías y otros negocios de alimentos en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan con los datos del negocio (nombre, NIT o cédula, dirección, ciudad, encargado, manipuladores, neveras y congeladores) que el cliente llena en su enlace o responde por WhatsApp después de pagar.
+    return `PRODUCTO: ${p.nombre}, para restaurantes, panaderías, cafeterías, comidas rápidas, cocinas ocultas, charcuterías y otros negocios de alimentos en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan con los datos del negocio (nombre, NIT o cédula, dirección, ciudad, encargado, manipuladores, neveras y congeladores) que el cliente llena en su enlace o responde por WhatsApp después de pagar.
 PLANES (pago único):
 - ${S.personalizado.nombre}: ${cop(S.personalizado.precio)}. Incluye ${INCLUYE_SANIDAD.personalizado}.
-- ${S.llave.nombre}: ${cop(S.llave.precio)}. Incluye todo lo anterior + las planillas de 4 meses (el tiempo entre visitas de la Secretaría de Salud) ya armadas: cada hoja trae la fecha de cada día o semana, el nombre de cada nevera, las áreas, los manipuladores, los rangos de temperatura y las tareas programadas. Quien compró el Personalizado puede pasar al Llave en Mano pagando la diferencia (${cop(S.llave.precio - S.personalizado.precio)}).
+- ${S.llave.nombre}: ${cop(S.llave.precio)}. Incluye todo lo anterior + las planillas de 4 meses (el tiempo entre visitas de la Secretaría de Salud) ya diligenciadas automáticamente con las fechas de cada día o semana, neveras, temperaturas dentro de norma, limpieza, agua potable, plagas, higiene y personal, listas solo para imprimir y firmar. Si preguntan por ayuda o asesoría para llenar las planillas, recomiéndales el Plan Llave en Mano porque ya se las entregamos llenas. Quien compró el Personalizado puede pasar al Llave en Mano pagando la diferencia (${cop(S.llave.precio - S.personalizado.precio)}).
 CONTENIDO EXACTO: Plan de Saneamiento Básico según el artículo 26 de la Resolución 2674 de 2013 (en PDF y en Word para ajustarlo), con los 4 programas obligatorios: Limpieza y Desinfección (con POES por superficie y equipo y tabla para preparar las soluciones de hipoclorito), Manejo de Residuos Sólidos (bolsas blanca, verde y negra de la Resolución 2184 de 2019 y aceite usado), Control Integral de Plagas y Abastecimiento de Agua Potable. También trae salud y capacitación del personal (programa de 10 horas al año), cronograma de limpieza, cronograma de actividades de 12 meses, 6 carteles, la carpeta de la visita con la lista de certificados externos y estas planillas: ${p.registros.map((r) => `${r.codigo} ${r.titulo}`).join('; ')}.
 VISTA PREVIA GRATIS: antes de pagar, el cliente abre un enlace, escribe el nombre de su negocio y su NIT y descarga gratis la planilla de Recepción de Materias Primas con sus datos. El resto se ve con candado.
-NO INCLUYE (dilo con claridad si preguntan): el certificado de fumigación (lo da una empresa de control de plagas con concepto sanitario), el certificado de lavado del tanque, el certificado médico de los manipuladores ni el curso de manipulación de alimentos: el paquete trae la guía de qué certificados conseguir. Tampoco incluye visitas, asesoría presencial ni trámites ante la Secretaría. No garantiza el concepto favorable: la visita revisa que lo escrito se cumpla en el local. En el Llave en Mano las lecturas de temperatura, las marcas y las firmas NO vienen escritas: cada día se anotan las reales (escribir lecturas inventadas sería falsear un registro sanitario). Cada secretaría puede pedir formatos adicionales; por eso el plan viene también en Word.`;
+CASOS ESPECIALES: Para hogares geriátricos, colegios o guarderías, aclara que sí sirve al 100 % para el área de cocina y alimentación (Res. 2674 de 2013), pero no incluye la parte clínica/enfermería ni residuos hospitalarios (PGIRASA). Para cocinas ocultas o negocios en casa de almuerzos/refrigerios sí sirve perfecto.
+NO INCLUYE (dilo con claridad si preguntan): el certificado de fumigación (lo da una empresa de control de plagas con concepto sanitario), el certificado de lavado del tanque, el certificado médico de los manipuladores ni el curso de manipulación de alimentos: el paquete trae la guía de qué certificados conseguir. Tampoco incluye visitas presenciales ni trámites ante la Secretaría. Cada secretaría puede pedir formatos adicionales; por eso el plan viene también en Word.`;
   }
   if (producto === 'muebles') {
     // Por diseño: cuántas medidas tiene y sus rangos (la lista completa de medidas no cabe en el mensaje a la IA)
@@ -505,7 +506,7 @@ function esPedidoPago(texto) {
   const n = normalizar(texto);
   return /\b(datos|dato|numero|cuenta|llave)\b.*\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
     /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.*\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
-    /\b(como|donde|a donde|a que numero|a cual)\b.*\b(pago|pagar|pagarle|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo)\b/.test(n) ||
+    /\b(como|donde|a donde|a que numero|a cual)\b.*\b(pago|pagar|pagarle|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo|envio|enviar|enviarle|embiar|embiarle|mando|mandar|mandarle|deposito|depositar|giro|girar|paso|pasar)\b/.test(n) ||
     /\b(quiero|voy a)\s+(comprar|pagar|adquirir|consignar|transferir)/.test(n) ||
     /^(por )?(nequi|daviplata|bre b|llave)$/.test(n) ||
     // "saque número le envío", "páseme el número", "deme la cuenta", "cuál es el número"
@@ -567,7 +568,7 @@ function esRechazo(texto) {
 function esPedidoDescuento(texto) {
   const n = normalizar(texto);
   if (n.includes('?') || /\b(sera|todavia|aun|hasta cuando|el lunes|manana|despues)\b/.test(n)) return false;
-  return /\b(quiero|dame|pasame|aprovechar|tomo|acepto|si)\b.*\b(descuento|promo|promocion|oferta|datos actualizados)\b/.test(n) || /^(7|8|12)\s?000$|^(39|69)\s?900$/.test(n.replace(/\s/g, ''));
+  return /\b(quiero|dame|pasame|aprovechar|tomo|acepto|si)\b.*\b(descuento|promo|promocion|oferta|datos actualizados)\b/.test(n) || /^(7|8|12)\s?000$|^(34|39|59|69)\s?900$/.test(n.replace(/\s/g, ''));
 }
 
 // Avisa que ya pagó o que manda el comprobante
@@ -590,7 +591,7 @@ function iaOfreceMuestra(texto) {
 function iaDiceQueEnvio(texto) {
   // Sin las preguntas ("¿Quieres que te envíe…?") ni el subjuntivo "que te envíe", que sin tildes se escribe igual que "te envié"
   const n = normalizar(texto).replace(/¿[^?]*\?/g, ' ').replace(/[^.!?]*\?/g, ' ').replace(/\b(que|si) te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparta|comparti)\b/g, ' ');
-  return /\b(te (lo |la |los |las )?acabo de (enviar|mandar|reenviar|adjuntar|compartir)|te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparti)|ya te (lo |la |los |las )?(envie|mande|reenvie|adjunte)|te (lo |la |los |las )?(estoy enviando|reenvio|adjunto)|aqui (te )?(va|van|tienes) (el|la|los|las) (patron|molde|muestra|pdf|archivo|ficha|plano))\b/.test(n);
+  return /\b(te (lo |la |los |las )?acabo de (enviar|mandar|reenviar|adjuntar|compartir)|te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparti)|ya (el sistema )?te (lo |la |los |las )?(envie|envio|mande|mando|reenvie|reenvio|adjunte|adjunto)|el sistema te (lo |la |los |las )?(envio|mando|adjunto)|te (lo |la |los |las )?(estoy enviando|reenvio|adjunto)|aqui (te )?(va|van|tienes) (el|la|los|las) (patron|molde|muestra|pdf|archivo|ficha|plano))\b/.test(n);
 }
 
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"

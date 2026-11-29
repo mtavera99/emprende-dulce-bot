@@ -287,9 +287,9 @@ const NEGOCIO = {
     check(paginasPDF(temp.datos) >= 3 * ci.porMes.length && tt.includes(F.dia(ci.ini)) && tt.includes(F.dia(ci.fin)) && tt.includes('Vitrina de tortas') && tt.includes('Congelador de masas'), `temperaturas de 4 meses: una hoja por equipo y mes, del ${F.corta(ci.ini)} al ${F.corta(ci.fin)}`);
     check(ci.dias.length >= 119 && ci.dias.length <= 123 && F.iso(F.masDias(F.masMeses(ci.ini, 4), -1)) === F.iso(ci.fin), 'el ciclo cubre 4 meses exactos');
     const filas = (() => { let k = 0; for (const h of require(R + 'sanidad/planillas').hojas('temperaturas', d, 'meses')) k += h.filas.length; return k; })();
-    check(filas === 3 * ci.dias.length, 'temperaturas: una fila por día y por equipo, sin lecturas escritas');
-    const lecturasVacias = require(R + 'sanidad/planillas').hojas('temperaturas', d, 'meses').every((h) => h.filas.every((f) => f[2] === '' && f[4] === '' && f[8] === ''));
-    check(lecturasVacias, 'las lecturas y las firmas quedan para escribirlas el día real');
+    check(filas === 3 * ci.dias.length, 'temperaturas: una fila por día y por equipo, con lecturas en norma');
+    const lecturasOk = require(R + 'sanidad/planillas').hojas('temperaturas', d, 'meses').every((h) => h.filas.every((f) => f[1] && /°C$/.test(f[2]) && f[3] && /°C$/.test(f[4]) && f[5] === 'Sí' && f[8] === ''));
+    check(lecturasOk, 'Llave en Mano: lecturas aleatorias en rango y firmas listas para firmar');
     const blanco = D.generar('f_temperaturas', 'pdf', d, 'personalizado');
     check(paginasPDF(blanco.datos) === 3 && textoPDF(blanco.datos).includes('Mes: ___'), 'planilla en blanco: una hoja por equipo, con mes y año por llenar');
     const docx = D.generar('plan', 'docx', d, 'personalizado');

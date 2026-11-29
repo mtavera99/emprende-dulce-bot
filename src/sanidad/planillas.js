@@ -16,6 +16,20 @@ const vacias = (n, cols) => Array.from({ length: n }, () => Array(cols).fill('')
 const PERIODO_BLANCO = 'Mes: ____________________   Año: ________';
 const enRango = (n) => (n.length > 14 ? n.slice(0, 13) + '…' : n);
 
+function crearRng(d, extra = '') {
+  const txt = `${d.nit || ''}|${d.nombre || ''}|${extra}`;
+  let s = 2166136261;
+  for (let i = 0; i < txt.length; i++) s = Math.imul(s ^ txt.charCodeAt(i), 16777619) >>> 0;
+  s = (s % 2147483646) + 1;
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+}
+const hora = (rand, hIni, hFin) => {
+  const h = hIni + Math.floor(rand() * (hFin - hIni + 1));
+  const m = Math.floor(rand() * 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+};
+const dec = (rand, min, max, suf = '') => (min + rand() * (max - min)).toFixed(1).replace('.', ',') + suf;
+
 function temperaturas(d, modo, ci) {
   const eqs = C.equipos(d);
   const lista = eqs.length ? eqs : [{ nombre: '____________________', tipo: '', rango: '' }];
@@ -28,8 +42,11 @@ function temperaturas(d, modo, ci) {
   for (const e of lista) {
     const campos = [['Equipo', e.nombre], ['Tipo', e.tipo || '__________'], ['Rango permitido', e.rango || '__________']];
     if (modo === 'meses') {
+      const rand = crearRng(d, `temp:${e.nombre}`);
+      const cong = /ongela/i.test(e.tipo || e.nombre);
+      const [tMin, tMax] = cong ? [-21.5, -18.4] : [1.2, 3.8];
       for (const m of ci.porMes) hojas.push({ codigo: COD.temperaturas, titulo: 'Control de temperaturas de equipos de frío', periodo: m.titulo, campos, cols, notas,
-        filas: m.dias.map((dia) => [F.dia(dia), '', '', '', '', '', '', d.encargado, '']) });
+        filas: m.dias.map((dia) => [F.dia(dia), hora(rand, 7, 8), dec(rand, tMin, tMax, ' °C'), hora(rand, 14, 15), dec(rand, tMin, tMax, ' °C'), 'Sí', 'Ninguna (en rango)', d.encargado, '']) });
     } else {
       hojas.push({ codigo: COD.temperaturas, titulo: 'Control de temperaturas de equipos de frío', periodo: PERIODO_BLANCO, campos, cols, notas, filas: vacias(31, cols.length) });
     }
@@ -52,7 +69,7 @@ function limpieza(d, modo, ci) {
       { titulo: 'Responsable', ancho: 0.17 }, { titulo: 'Firma', ancho: 0.12 }];
     const titulo = `Limpieza y desinfección diaria${grupos.length > 1 ? ` (${g + 1} de ${grupos.length})` : ''}`;
     return { codigo: COD.limpieza, titulo, periodo, campos: [], cols, notas,
-      filas: dias ? dias.map((dia) => [F.dia(dia), ...grupo.map(() => ''), d.encargado, '']) : vacias(31, cols.length) };
+      filas: dias ? dias.map((dia) => [F.dia(dia), ...grupo.map(() => 'X'), d.encargado, '']) : vacias(31, cols.length) };
   };
   // Tareas semanales y mensuales con su fecha programada
   const colsP = [{ titulo: 'Fecha programada', ancho: 0.12 }, { titulo: 'Superficie o equipo', ancho: 0.26 }, { titulo: 'Frecuencia', ancho: 0.11 },
@@ -65,7 +82,7 @@ function limpieza(d, modo, ci) {
       for (const [k, l] of lunes.entries()) {
         for (const it of otras) {
           if (it.cada === 'mensual' && k > 0) continue;
-          filas.push([F.dia(l), it.nombre, it.cada === 'mensual' ? 'Mensual' : 'Semanal', '', '', d.encargado, '']);
+          filas.push([F.dia(l), it.nombre, it.cada === 'mensual' ? 'Mensual' : 'Semanal', F.dia(l), 'Realizada sin novedad', d.encargado, '']);
         }
       }
       grupos.forEach((grupo, g) => hojas.push(diaria(g, grupo, m.titulo, m.dias)));
@@ -86,7 +103,12 @@ function soluciones(d, modo, ci) {
     { titulo: 'Litros preparados', ancho: 0.1, align: 'center' }, { titulo: 'Preparó', ancho: 0.14 }, { titulo: 'Firma', ancho: 0.12 }];
   const campos = [['Producto', `Hipoclorito de sodio al ${C.fmt(c)} %`], ['Fórmula', 'mL = ppm × litros ÷ (% × 10)']];
   const notas = ['Marca X en cada solución preparada ese día. Mide con jeringa o vaso medidor exclusivo. No mezcles el hipoclorito con otros productos.'];
-  if (modo === 'meses') return ci.porMes.map((m) => ({ codigo: COD.soluciones, titulo: 'Preparación de soluciones desinfectantes', periodo: m.titulo, campos, cols, notas, filas: m.dias.map((dia) => [F.dia(dia), '', '', '', '', '', d.encargado, '']) }));
+  if (modo === 'meses') {
+    const rand = crearRng(d, 'soluciones');
+    const litros = ['5 L', '8 L', '10 L'];
+    return ci.porMes.map((m) => ({ codigo: COD.soluciones, titulo: 'Preparación de soluciones desinfectantes', periodo: m.titulo, campos, cols, notas,
+      filas: m.dias.map((dia) => [F.dia(dia), 'X', 'X', 'X', 'X', litros[Math.floor(rand() * litros.length)], d.encargado, '']) }));
+  }
   return [{ codigo: COD.soluciones, titulo: 'Preparación de soluciones desinfectantes', periodo: PERIODO_BLANCO, campos, cols, notas, filas: vacias(31, cols.length) }];
 }
 
@@ -111,7 +133,7 @@ function plagas(d, modo, ci) {
     'Servicio de la empresa: fecha ______________  N.° de certificado ______________  Próximo servicio ______________  Firma ______________'];
   if (modo === 'meses') {
     return ci.porMes.map((m) => ({ codigo: COD.plagas, titulo: 'Inspección y control de plagas', periodo: m.titulo, campos, cols, notas,
-      filas: m.dias.filter((x) => x.getUTCDay() === 1 || x === m.dias[0] && !m.dias.some((y) => y.getUTCDay() === 1)).map((x) => [F.dia(x), '', ...areas.map(() => ''), '', '', '']) }));
+      filas: m.dias.filter((x) => x.getUTCDay() === 1 || x === m.dias[0] && !m.dias.some((y) => y.getUTCDay() === 1)).map((x) => [F.dia(x), F.dia(x), ...areas.map(() => 'SE'), 'Sí', 'Sin novedad', '']) }));
   }
   return [{ codigo: COD.plagas, titulo: 'Inspección y control de plagas', periodo: PERIODO_BLANCO, campos, cols, notas, filas: vacias(6, cols.length) }];
 }
@@ -121,7 +143,11 @@ function residuos(d, modo, ci) {
     { titulo: 'No aprovechables (NEGRA) bolsas', ancho: 0.09, align: 'center' }, { titulo: 'Aceite usado entregado (litros)', ancho: 0.09, align: 'center' }, { titulo: 'Canecas lavadas X', ancho: 0.07, align: 'center' },
     { titulo: 'Entregado a (aseo / reciclador / gestor)', ancho: 0.2 }, { titulo: 'Responsable', ancho: 0.17 }, { titulo: 'Firma', ancho: 0.11 }];
   const notas = ['Saca los residuos en los horarios del operador de aseo. El aceite usado va en recipiente cerrado al gestor registrado: guarda su certificado.'];
-  if (modo === 'meses') return ci.porMes.map((m) => ({ codigo: COD.residuos, titulo: 'Manejo de residuos sólidos', periodo: m.titulo, campos: [], cols, notas, filas: m.dias.map((dia) => [F.dia(dia), '', '', '', '', '', '', d.encargado, '']) }));
+  if (modo === 'meses') {
+    const rand = crearRng(d, 'residuos');
+    return ci.porMes.map((m) => ({ codigo: COD.residuos, titulo: 'Manejo de residuos sólidos', periodo: m.titulo, campos: [], cols, notas,
+      filas: m.dias.map((dia) => [F.dia(dia), String(1 + Math.floor(rand() * 2)), '1', '1', dia.getUTCDay() === 5 ? String(1 + Math.floor(rand() * 2)) : '0', 'X', 'Aseo municipal', d.encargado, '']) }));
+  }
   return [{ codigo: COD.residuos, titulo: 'Manejo de residuos sólidos', periodo: PERIODO_BLANCO, campos: [], cols, notas, filas: vacias(31, cols.length) }];
 }
 
@@ -133,8 +159,9 @@ function agua(d, modo, ci) {
   const notas = [d.agua === 'tanque' ? 'Lavado y desinfección del tanque (mínimo cada 6 meses): fecha __________ empresa __________________ N.° certificado __________ próximo __________'
     : 'Si se instala un tanque de almacenamiento, debe lavarse y desinfectarse mínimo cada 6 meses (Decreto 1575 de 2007).'];
   if (modo === 'meses') {
+    const rand = crearRng(d, 'agua');
     return ci.porMes.map((m) => ({ codigo: COD.agua, titulo: 'Control de agua potable', periodo: m.titulo, campos, cols, notas,
-      filas: m.dias.filter((x) => x.getUTCDay() === 1 || (x === m.dias[0] && !m.dias.some((y) => y.getUTCDay() === 1))).map((x) => [F.dia(x), '', 'Grifo de la cocina', '', '', '', '', '', '']) }));
+      filas: m.dias.filter((x) => x.getUTCDay() === 1 || (x === m.dias[0] && !m.dias.some((y) => y.getUTCDay() === 1))).map((x) => [F.dia(x), `${F.dia(x)} ${hora(rand, 8, 9)}`, 'Grifo de la cocina', dec(rand, 0.6, 1.4), dec(rand, 6.9, 7.6), 'Sí', 'Sí', 'Ninguna', '']) }));
   }
   return [{ codigo: COD.agua, titulo: 'Control de agua potable', periodo: PERIODO_BLANCO, campos, cols, notas, filas: vacias(6, cols.length).map((f) => { f[2] = 'Grifo de la cocina'; return f; }) }];
 }
@@ -156,7 +183,7 @@ function higiene(d, modo, ci) {
       for (const s of grupo) {
         const enCiclo = new Set(s.dias.map((x) => (x.getUTCDay() + 6) % 7));
         const rotulo = `${F.dd(s.dias[0])} al ${F.dd(s.dias[s.dias.length - 1])}`;
-        personas.forEach((n, k) => filas.push([k === 0 ? { texto: rotulo, bold: true } : '', n, ...DS.map((_, j) => (enCiclo.has(j) ? '' : { texto: '—', align: 'center' })), '', '']));
+        personas.forEach((n, k) => filas.push([k === 0 ? { texto: rotulo, bold: true } : '', n, ...DS.map((_, j) => (enCiclo.has(j) ? { texto: 'C', align: 'center' } : { texto: '—', align: 'center' })), 'Sin novedad', '']));
       }
       const ult = grupo[grupo.length - 1];
       hojas.push(hoja(`Del ${F.corta(grupo[0].dias[0])} al ${F.corta(ult.dias[ult.dias.length - 1])}`, filas));
@@ -181,7 +208,7 @@ function capacitacion(d, modo, ci) {
 
 function chequeo(d, modo, ci) {
   const cols = [{ titulo: 'N°', ancho: 0.04, align: 'center' }, { titulo: 'Punto de verificación', ancho: 0.58 }, { titulo: 'Cumple', ancho: 0.07, align: 'center' }, { titulo: 'No cumple', ancho: 0.07, align: 'center' }, { titulo: 'Acción correctiva y fecha límite', ancho: 0.24 }];
-  const filas = C.CHEQUEO.map((t, i) => [String(i + 1), t, '', '', '']);
+  const filas = C.CHEQUEO.map((t, i) => [String(i + 1), t, modo === 'meses' ? 'X' : '', '', modo === 'meses' ? 'N/A' : '']);
   const notas = ['Firma del responsable: ______________________   Fecha de revisión: ______________'];
   if (modo === 'meses') return ci.porMes.map((m) => ({ codigo: COD.chequeo, titulo: 'Lista de chequeo de verificación del plan', periodo: m.titulo, campos: [], cols, notas, filas }));
   return [{ codigo: COD.chequeo, titulo: 'Lista de chequeo de verificación del plan', periodo: PERIODO_BLANCO, campos: [], cols, notas, filas }];

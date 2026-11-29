@@ -489,16 +489,19 @@ app.post('/api/chats/:id/dar-acceso', authPanel, async (req, res) => {
   const producto = req.body?.producto || lead.producto || 'helados';
   const volver = (msg) => res.redirect(`/panel/chat?id=${phone}&token=${PANEL_TOKEN}&aviso=${encodeURIComponent(msg)}`);
   try {
-    store.saveLead(phone, { producto, productoFijado: true });
+    const montoManual = Number(req.body?.amount) || 0;
+    const planManual = req.body?.plan ? String(req.body.plan).trim() : null;
+    store.saveLead(phone, { producto, productoFijado: true, ...(planManual ? { plan: planManual } : {}) });
     const pend = store.pedidosDeTelefono(phone).filter((p) => p.status === 'PENDIENTE').pop();
     if (req.body?.venta === '1') {
-      const ped = pend || store.crearPedido(phone, { producto, amount: require('./ventas').precioDe({ ...lead, producto }), notas: 'Venta registrada a mano desde el chat' });
-      store.actualizarPedido(ped.id, { producto });
+      const amount = montoManual || require('./ventas').precioDe({ ...lead, producto, ...(planManual ? { plan: planManual } : {}) });
+      const ped = pend || store.crearPedido(phone, { producto, amount, ...(planManual ? { plan: planManual } : {}), notas: 'Venta registrada a mano desde el chat' });
+      store.actualizarPedido(ped.id, { producto, ...(montoManual ? { amount: montoManual } : {}), ...(planManual ? { plan: planManual } : {}) });
       store.aprobarPedido(ped.id, { aprobadoPor: 'operador' });
-      await conversationFlow.enviarEntregaProducto(phone, store.getSettings(), { pedidoId: ped.id, producto });
+      await conversationFlow.enviarEntregaProducto(phone, store.getSettings(), { pedidoId: ped.id, producto, ...(planManual ? { plan: planManual } : {}) });
       return volver('✅ Venta registrada y acceso completo enviado por WhatsApp');
     }
-    const a = accesos.crear(phone, producto, 'completo', { manual: true });
+    const a = accesos.crear(phone, producto, 'completo', { manual: true, ...(planManual ? { plan: planManual } : {}) });
     store.saveLead(phone, { status: 'PAGADO', accesoToken: a.token });
     const host = process.env.RENDER_EXTERNAL_URL || 'https://emprende-dulce-bot.onrender.com';
     const txt = `¡Listo! 🔓 Te desbloqueamos el acceso completo. Este es tu enlace personal de descarga (guárdalo, es solo tuyo y no vence):\n\n${host}/acceso/${a.token}`;

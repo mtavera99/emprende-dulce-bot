@@ -165,7 +165,16 @@ function renderChat(phone, aviso = '') {
         return `
       <form method="POST" action="/api/chats/${esc(phone)}/dar-acceso?token=${esc(tk)}" onsubmit="return confirm('¿Desbloquear el acceso completo y enviarle su enlace personal por WhatsApp?');" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
         <select name="producto" style="background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">${opts}</select>
-        <label style="font-size: 0.75rem; color: #cbd5e1; display: flex; gap: 4px; align-items: center;"><input type="checkbox" name="venta" value="1" ${pend ? 'checked' : ''}> Registrar como venta${pend ? ' (tiene pedido pendiente)' : ''}</label>
+        <select name="plan" style="background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">
+          <option value="">Plan: auto (según monto)</option>
+          <option value="basico" ${lead.plan === 'basico' ? 'selected' : ''}>🧵 Moldes Básico</option>
+          <option value="emprendedor" ${lead.plan === 'emprendedor' ? 'selected' : ''}>⭐ Moldes Emprendedor</option>
+          <option value="master" ${lead.plan === 'master' ? 'selected' : ''}>👑 Moldes Taller Master</option>
+          <option value="personalizado" ${lead.plan === 'personalizado' ? 'selected' : ''}>📋 Sanidad Personalizado</option>
+          <option value="llave" ${lead.plan === 'llave' ? 'selected' : ''}>🔑 Sanidad Llave en Mano</option>
+        </select>
+        <input type="number" name="amount" placeholder="Monto COP (ej. 17000)" min="0" step="100" style="width: 145px; background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">
+        <label style="font-size: 0.75rem; color: #cbd5e1; display: flex; gap: 4px; align-items: center;"><input type="checkbox" name="venta" value="1" checked> Registrar como venta${pend ? ' (tiene pedido pendiente)' : ''}</label>
         <button type="submit" class="btn btn-green">🔓 Dar acceso completo</button>
       </form>
       <form method="POST" action="/api/chats/${esc(phone)}/extender-prueba?token=${esc(tk)}" style="display: flex; gap: 6px; align-items: center;">

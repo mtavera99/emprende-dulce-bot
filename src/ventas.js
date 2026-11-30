@@ -561,7 +561,7 @@ function esDesconfianza(texto) {
 // Ya no quiere / pide que no le escriban
 function esRechazo(texto) {
   const n = normalizar(texto);
-  if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesa|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
+  if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesa|no (lo |la |los )?(quiero|deseo|voy a) (adquirir|sdquirir|comprar|tomar)(lo|la|los)?|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
   return null;
 }
 
@@ -575,7 +575,7 @@ function esPedidoDescuento(texto) {
 // Avisa que ya pagó o que manda el comprobante
 function esAvisoPago(texto) {
   const n = normalizar(texto);
-  return /\b(ya (pague|transferi|consigne|cancele|envie|mande|hice)|listo el pago|ahi (le|te) (envie|mande)|te (envie|mande) el comprobante|comprobante)\b/.test(n);
+  return /\b(ya (pague|transferi|consigne|cancele|envie|mande|hice|realice|efectue)|ya (hice|realice|efectue|mande|envie) el (pago|pgo|giro|deposito)|listo el (pago|pgo)|ahi (le|te) (envie|mande)|te (envie|mande) el comprobante|comprobante)\b/.test(n);
 }
 
 // "No me llegó", "nada que llega": espera algo (la muestra) que no ve en el chat

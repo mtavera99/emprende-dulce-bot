@@ -330,6 +330,12 @@ class ConversationFlow {
     const nt = ventas.normalizar(text);
     if (lead.step === 'BOTONES_ENVIADOS' && /^(1|uno|comprar|comprar ahora|comprar \d+|quiero comprar)$/.test(nt)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     if (lead.step === 'BOTONES_ENVIADOS' && /^(2|dos)$/.test(nt)) return await this.enviarMuestra(phone, producto);
+    if (/^(buen(os|as) (dias|tardes|noches)|hola|bien gracias|muchas gracias|gracias)( por la info(rmacion)?)?$/.test(nt)) {
+      const cta = producto === 'sanidad'
+        ? `¿Quieres generar gratis tu planilla de prueba en el enlace o elegir el plan *1* (Personalizado) o *2* (Llave en Mano)? 📋`
+        : `Si quieres ver una muestra gratis escribe *MUESTRA*, o dime si te paso los datos de pago 😊`;
+      return await this.decir(phone, `¡Hola! Con mucho gusto 🙌 ${cta}`);
+    }
 
     // J. Respuesta afirmativa corta: depende de lo último que se le preguntó
     if (ventas.esAfirmacion(text)) {
@@ -496,14 +502,26 @@ class ConversationFlow {
     const respaldo = opciones.comprador
       ? `Gracias por escribirnos 🙌 Un asesor te responde en un momento. Tu enlace personal sigue activo: ${opciones.enlace}`
       : `Déjame confirmarte eso y te respondo en un momento 🙌`;
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) {
+    const proveedores = [];
+    if (process.env.GEMINI_API_KEY) {
+      proveedores.push({
+        key: process.env.GEMINI_API_KEY,
+        baseUrl: (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, ''),
+        model: process.env.GEMINI_MODEL || 'gemini-3.1-flash'
+      });
+    }
+    if (process.env.GEMINI_AUDIO_API_KEY && process.env.GEMINI_AUDIO_API_KEY !== process.env.GEMINI_API_KEY) {
+      proveedores.push({
+        key: process.env.GEMINI_AUDIO_API_KEY.trim(),
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        model: (process.env.GEMINI_AUDIO_MODEL || 'gemini-3.8-flash').trim()
+      });
+    }
+    if (!proveedores.length) {
       store.marcarAtendido(phone, false);
       return await this.decir(phone, respaldo);
     }
     try {
-      const baseUrl = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
-      const model = process.env.GEMINI_MODEL || 'gemini-3.1-flash';
       const lead = store.getLead(phone) || {};
       const conv = store.obtenerConversacion(phone);
       const historial = (conv?.messages || []).slice(-8).map(m => `${m.from === 'cliente' ? 'Cliente' : 'Asesora'}: ${String(m.text || '').slice(0, 400)}`).join('\n');
@@ -531,20 +549,30 @@ ${historial}
 
 Cliente: ${userText}
 Sofía:`;
-      const pedir = (conThinking) => fetch(`${baseUrl}/v1beta/models/${model}:generateContent?key=${key}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 600, temperature: 0.3, ...(conThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) }
-        })
-      });
-      let res = await pedir(true);
-      if (!res.ok) res = await pedir(false); // modelos que no aceptan thinkingBudget
-      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-      const data = await res.json();
-      const cand = data?.candidates?.[0] || {};
-      let aiText = (cand.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^Sof[ií]a:\s*/i, '');
+      let cand = {}, aiText = '', ultimoErr = null;
+      for (const prov of proveedores) {
+        try {
+          const pedir = (conThinking) => fetch(`${prov.baseUrl}/v1beta/models/${prov.model}:generateContent?key=${prov.key}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { maxOutputTokens: 600, temperature: 0.3, ...(conThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) }
+            })
+          });
+          let res = await pedir(true);
+          if (!res.ok) res = await pedir(false); // modelos que no aceptan thinkingBudget
+          if (!res.ok) { ultimoErr = new Error(`Gemini HTTP ${res.status}`); continue; }
+          const data = await res.json();
+          cand = data?.candidates?.[0] || {};
+          aiText = (cand.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^Sof[ií]a:\s*/i, '');
+          if (aiText) break;
+          ultimoErr = new Error('Respuesta vacía');
+        } catch (e) {
+          ultimoErr = e;
+        }
+      }
+      if (!aiText) throw ultimoErr || new Error('Sin respuesta de IA');
       // La IA detectó que quiere pagar: se envían las cuentas reales (antes de limpiar, que borra los corchetes)
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
         console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);

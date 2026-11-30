@@ -7,6 +7,7 @@ const accesos = require('./accesos');
 const productCatalog = require('./productCatalog');
 const ventas = require('./ventas');
 const planes = require('./planes');
+const metaCapi = require('./metaCapi');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -969,6 +970,10 @@ Sofía:`;
     const acceso = accesos.crear(phone, producto, 'completo', { pedidoId: pedido && pedido.id, ...(plan ? { plan } : {}) });
     const enlace = `${host}/acceso/${acceso.token}`;
     if (pedido) store.actualizarPedido(pedido.id, { accesoToken: acceso.token });
+    if (pedido && !pedido.capiSent) {
+      store.actualizarPedido(pedido.id, { capiSent: true });
+      metaCapi.sendPurchase({ phone, pedido, lead, producto }).catch(() => {});
+    }
     let confirmMsg = '';
 
     if (producto === 'sanidad') {

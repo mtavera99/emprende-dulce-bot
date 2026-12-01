@@ -140,10 +140,20 @@ function contenidoSanidad() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad };
+function contenidoBioseguridad() {
+  return {
+    titulo: 'Manual de Bioseguridad y PGIRH 2026-2027', emoji: '💈',
+    intro: 'Manual de Bioseguridad y PGIRH (Res. 2827/2006 y 2117/2010) para peluquerías, barberías, spa de uñas y estéticas, con carteles y planillas BIO-01 a BIO-06 con los datos de tu local.',
+    nota: 'Los documentos se generan con los datos de tu establecimiento.',
+    items: [],
+  };
+}
 
-// Planes del producto del acceso (moldes o sanidad)
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad };
+
+// Planes del producto del acceso (moldes, sanidad o bioseguridad)
 function modPlanes(producto) {
+  if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   return producto === 'sanidad' ? require('./sanidad/planes') : require('./planes');
 }
 

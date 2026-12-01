@@ -19,10 +19,11 @@ function preciosPropios(producto) {
   return p && p.precioPropio ? p : null;
 }
 
-// Módulo de planes de cada producto: moldes (src/planes.js) y sanidad (src/sanidad/planes.js)
+// Módulo de planes de cada producto: moldes (src/planes.js), sanidad y bioseguridad
 function planesDe(producto) {
   if (producto === 'moldes') return require('./planes');
   if (producto === 'sanidad') return require('./sanidad/planes');
+  if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -32,11 +33,15 @@ function conPlanes(producto) {
 }
 
 // Moldes con planes (src/planes.js): Emprendedor y Taller Master tienen precio propio; el Básico usa el del panel.
-// Sanidad: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
+// Sanidad y Bioseguridad: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
 function planMoldes(producto, plan) {
   if (producto === 'sanidad') {
     const S = require('./sanidad/planes');
     return S.PLANES[plan] || S.PLANES.personalizado;
+  }
+  if (producto === 'bioseguridad') {
+    const B = require('./bioseguridad/planes');
+    return B.PLANES[plan] || B.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -99,13 +104,27 @@ function manifestMuebles() {
   return m && m.categorias ? { guias: [], bonos: [], ...m } : { categorias: [], guias: [], bonos: [], totales: {}, muestra: {} };
 }
 
-// Qué recibe cada plan de sanidad (para el mensaje de pago y la IA)
+// Qué recibe cada plan de sanidad y bioseguridad (para el mensaje de pago y la IA)
 const INCLUYE_SANIDAD = {
   personalizado: 'el Plan de Saneamiento con los 4 programas, POES, cronogramas, carteles y las 10 planillas con los datos de tu negocio',
   llave: 'el Plan de Saneamiento completo y las planillas de los 4 meses ya armadas con tus fechas, equipos y personal, listas para imprimir',
 };
+const INCLUYE_BIOSEGURIDAD = {
+  personalizado: 'el Manual de Bioseguridad y PGIRH (Res. 2827/2006 y 2117/2010), cronogramas, 6 carteles normativos y las 6 planillas BIO-01 a BIO-06 con los datos de tu salón o barbería',
+  llave: 'el Manual de Bioseguridad y PGIRH completo, 6 carteles y las planillas BIO-01 a BIO-06 de 4 meses ya diligenciadas con tus fechas, esterilización, pesos RH1 y personal, listas para imprimir y firmar',
+};
 
 function infoPack(producto) {
+  if (producto === 'bioseguridad') {
+    return {
+      producto,
+      nombre: 'Manual de Bioseguridad y PGIRH 2026-2027 (Peluquerías, Barberías y Spa de Uñas)',
+      emoji: '💈',
+      queIncluye: INCLUYE_BIOSEGURIDAD.personalizado,
+      incluye: INCLUYE_BIOSEGURIDAD,
+      registros: require('./bioseguridad/contenido').REGISTROS,
+    };
+  }
   if (producto === 'sanidad') {
     return {
       producto,
@@ -152,6 +171,16 @@ function infoPack(producto) {
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
 function conocimiento(producto) {
   const p = infoPack(producto);
+  if (producto === 'bioseguridad') {
+    const B = require('./bioseguridad/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para peluquerías, barberías, spa de uñas (manicure y pedicure), estudios de cejas/pestañas y centros de estética en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del establecimiento (nombre, NIT o cédula, dirección, ciudad, puestos, equipos de esterilización y personal).
+PLANES (pago único):
+- ${B.personalizado.nombre}: ${cop(B.personalizado.precio)}. Incluye ${INCLUYE_BIOSEGURIDAD.personalizado}.
+- ${B.llave.nombre}: ${cop(B.llave.precio)}. Incluye todo lo anterior + las planillas BIO-01 a BIO-06 de 4 meses ya diligenciadas automáticamente con fechas, ciclos de esterilización, limpieza diaria, registro RH1 de bolsa roja y guardián, toallas y chequeo mensual, listas solo para imprimir y firmar. Quien compre el Personalizado puede subir al Llave en Mano pagando la diferencia (${cop(B.llave.precio - B.personalizado.precio)}).
+CONTENIDO EXACTO: Manual de Bioseguridad y PGIRH según Resolución 2827 de 2006, Resolución 2117 de 2010 y Decreto 351 de 2014 (en PDF y en Word .docx editable), protocolos de limpieza/desinfección/esterilización de tijeras, máquinas, cuchillas y alicates, uso obligatorio de EPP, separación de residuos (bolsa roja biosanitarios, guardián rígido cortopunzantes, bolsa blanca y negra), protocolo ante accidente cortopunzante, cronograma anual, 6 carteles normativos imprimibles, checklist de visita IVC de Secretaría de Salud y planillas ${p.registros.map((r) => `${r.codigo} ${r.titulo}`).join('; ')}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente abre un enlace, escribe el nombre y NIT de su salón o barbería y descarga gratis su planilla BIO-01 de Esterilización de Herramientas personalizada.
+NO INCLUYE (dilo con honestidad si preguntan): el contrato o manifiestos de recolección de bolsa roja/guardián (lo expide el gestor ambiental autorizado), certificados de fumigación, cursos de bioseguridad ni vacunas; el paquete trae la guía exacta de qué certificados externos anexar. Tampoco incluye visitas presenciales.`;
+  }
   if (producto === 'sanidad') {
     const S = require('./sanidad/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para restaurantes, panaderías, cafeterías, comidas rápidas, cocinas ocultas, charcuterías y otros negocios de alimentos en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan con los datos del negocio (nombre, NIT o cédula, dirección, ciudad, encargado, manipuladores, neveras y congeladores) que el cliente llena en su enlace o responde por WhatsApp después de pagar.
@@ -204,6 +233,9 @@ function host() {
 
 function imagenes(producto) {
   const h = host();
+  if (producto === 'bioseguridad') {
+    return { catalogo: `${h}/descargas/muestras/img/bioseguridad_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/bioseguridad_2_planillas.jpg` };
+  }
   if (producto === 'sanidad') {
     return { catalogo: `${h}/descargas/muestras/img/sanidad_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/sanidad_2_planillas.jpg` };
   }
@@ -228,7 +260,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (producto === 'sanidad') return []; // la muestra de sanidad es la vista previa interactiva (enlaceVistaPrevia)
+  if (producto === 'sanidad' || producto === 'bioseguridad') return []; // su muestra es la vista previa interactiva (enlaceVistaPrevia)
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -251,13 +283,14 @@ function cuentas(settings) {
 }
 
 // Qué es la muestra gratis, en pocas palabras (para reenvíos y para la IA)
-// Vista previa gratis de sanidad: el cliente genera la planilla de recepción con el nombre y NIT de su negocio
-function enlaceVistaPrevia() {
-  return `${host()}/prueba-sanidad`;
+// Vista previa gratis de sanidad o bioseguridad
+function enlaceVistaPrevia(producto = 'sanidad') {
+  return producto === 'bioseguridad' ? `${host()}/prueba-bioseguridad` : `${host()}/prueba-sanidad`;
 }
 
 function descripcionMuestra(producto) {
-  if (producto === 'sanidad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia()}), donde escribes el nombre y el NIT de tu negocio y descargas tu planilla de recepción de materias primas`;
+  if (producto === 'bioseguridad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('bioseguridad')}), donde escribes el nombre y NIT de tu salón o barbería y descargas gratis tu planilla BIO-01 de esterilización`;
+  if (producto === 'sanidad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('sanidad')}), donde escribes el nombre y el NIT de tu negocio y descargas tu planilla de recepción de materias primas`;
   if (producto === 'moldes') return '2 PDF: la ficha técnica y el molde de la talla M de la Falda Media Campana';
   if (producto === 'muebles') return `1 PDF: el plano completo de la ${(infoPack('muebles').muestra.nombre || 'mesa de noche de 2 cajones').toLowerCase()}`;
   return '1 PDF con 5 recetas de Postres en Vaso';
@@ -301,7 +334,16 @@ function textoPitchSanidad(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* una planilla con el nombre de tu negocio. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchBioseguridad(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'bioseguridad');
+  return `💈 *Manual de Bioseguridad y PGIRH 2026-2027* para peluquerías, barberías, spa de uñas y estéticas (Res. 2827 de 2006 y 2117 de 2010), personalizado con el nombre, NIT y dirección de tu local: protocolos de esterilización, bolsa roja y guardián, 6 carteles normativos y las 6 planillas que revisa la Secretaría de Salud\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: todo personalizado (PDF + Word editable); tu equipo llena las planillas día a día\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: *¿Tienes poco tiempo?* Servicio Plus: ¡llenamos las planillas de *4 meses* por ti con tus fechas, esterilización, residuos RH1 y personal, listas solo para imprimir!\n` +
+    `🎁 Antes de pagar, genera *gratis* una planilla con el nombre de tu salón o barbería. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
+  if (producto === 'bioseguridad') return textoPitchBioseguridad(lead);
   if (producto === 'sanidad') return textoPitchSanidad(lead);
   if (producto === 'moldes' && require('./planes').hayPlanes()) {
     if (lead.plan === 'master' && lead.enfoqueMaster) return textoPlanMaster();
@@ -339,8 +381,8 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (producto === 'sanidad') {
-    const ps = preciosPlanes(!!lead.descuentoPlanes, 'sanidad');
+  if (producto === 'sanidad' || producto === 'bioseguridad') {
+    const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
   if (producto === 'moldes' && require('./planes').hayPlanes()) {
@@ -378,6 +420,12 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Envíame la captura del comprobante por este chat y te llega tu enlace personal con el plan que corresponde al valor ${p.emoji}` +
       (opciones.ofrecerMuestra ? `\n\n_¿Prefieres ver antes una muestra gratis? Escribe *MUESTRA*._` : '');
   }
+  if (producto === 'bioseguridad') {
+    const pl = require('./bioseguridad/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu salón o barbería y descargar ${INCLUYE_BIOSEGURIDAD[pl.id]} 💈` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis una planilla con el nombre de tu local._` : '');
+  }
   if (producto === 'sanidad') {
     const pl = require('./sanidad/planes').info(opciones.plan || 'personalizado');
     return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -394,6 +442,11 @@ function textoPago(producto, settings, precio, opciones = {}) {
 
 function textoDespuesMuestra(producto, precio) {
   const p = infoPack(producto);
+  if (producto === 'bioseguridad') {
+    const [a, b] = preciosPlanes(precio < precioNormal('bioseguridad', 'personalizado'), 'bioseguridad');
+    return `Ahí puedes ver todos los documentos del paquete y generar gratis tu planilla *BIO-01 de Esterilización de Herramientas* con el nombre y NIT de tu local, lista para imprimir 🖨️\n\n` +
+      `Si te gusta, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (4 meses de planillas ya diligenciadas): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'sanidad') {
     const [a, b] = preciosPlanes(precio < precioNormal('sanidad', 'personalizado'), 'sanidad');
     return `Ahí puedes ver todos los documentos del paquete y generar gratis tu planilla de *Recepción de Materias Primas* con el nombre y NIT de tu negocio, lista para imprimir 🖨️\n\n` +
@@ -410,7 +463,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (producto === 'sanidad') {
+  if (producto === 'sanidad' || producto === 'bioseguridad') {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -448,7 +501,30 @@ function textoSeguimientoSanidad(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 📋`;
 }
 
+function textoSeguimientoBioseguridad(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'bioseguridad');
+  const normal = (id) => precioNormal('bioseguridad', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 💈`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo los dos planes de Bioseguridad con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 💈`;
+  }
+  if (paso === 2) {
+    return `Así quedan tus documentos de Bioseguridad con los datos de tu local 👆\n\n¿Quieres generar gratis tu planilla de esterilización? Escribe el nombre y NIT aquí:\n${enlaceVistaPrevia('bioseguridad')}`;
+  }
+  if (paso === 3) {
+    return `Un dato importante 📌 En las visitas de Secretaría de Salud a peluquerías, barberías y spa de uñas revisan el Manual de Bioseguridad (Res. 2827), el PGIRH (bolsa roja y guardián) y las planillas al día.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 💈`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 💈`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'bioseguridad') return textoSeguimientoBioseguridad(paso, precio, lead);
   if (producto === 'sanidad') return textoSeguimientoSanidad(paso, precio, lead);
   const p = infoPack(producto);
   const e = p.emoji;

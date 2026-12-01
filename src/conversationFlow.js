@@ -223,9 +223,9 @@ class ConversationFlow {
 
     // C. HONESTIDAD: acceso de prueba primero
     if (/\b(honestidad|honesto|acceso\s+primero|env[ií]alo\s+primero|verificar\s+primero|p[aá]salo\s+primero|mu[eé]stramelo\s+primero)\b/i.test(text)) {
-      // Sanidad: la prueba primero es la vista previa interactiva (con el precio de descuento guardado)
-      if (producto === 'sanidad') {
-        if (ventas.precioDe(lead) >= ventas.precioNormal('sanidad', lead.plan)) store.setLeadPrecio(phone, ventas.precioDescuento('sanidad', lead.plan));
+      // Sanidad / Bioseguridad: la prueba primero es la vista previa interactiva (con el precio de descuento guardado)
+      if (producto === 'sanidad' || producto === 'bioseguridad') {
+        if (ventas.precioDe(lead) >= ventas.precioNormal(producto, lead.plan)) store.setLeadPrecio(phone, ventas.precioDescuento(producto, lead.plan));
         return await this.enviarMuestra(phone, producto, { reenvio: !!lead.muestraEnviada });
       }
       return await this.enviarHonestidad(phone, settings, producto);
@@ -273,8 +273,8 @@ class ConversationFlow {
       if (planes.enfoqueMaster(`${text} ${ref.headline || ''} ${ref.body || ''}`, ref.source_id)) store.saveLead(phone, { plan: 'master', enfoqueMaster: true });
     }
     // E1. Elige un plan por su nombre o su valor ("el de 15", "quiero el master") o con 1/2/3 después de verlos
-    // Sanidad: el primer mensaje que ya nombra un plan ("quiero el llave en mano") lo deja elegido
-    if (producto === 'sanidad' && !pitchYaEnviado && text.length <= 160 && !/[?¿]/.test(text)) {
+    // Sanidad / Bioseguridad: el primer mensaje que ya nombra un plan ("quiero el llave en mano") lo deja elegido
+    if ((producto === 'sanidad' || producto === 'bioseguridad') && !pitchYaEnviado && text.length <= 160 && !/[?¿]/.test(text)) {
       const ya = pl.elegido(text);
       if (ya) {
         store.saveLead(phone, { plan: ya });
@@ -285,14 +285,18 @@ class ConversationFlow {
     if (conPlanes && pitchYaEnviado) {
       const lista = pl.disponibles();
       const num = (ventas.normalizar(text).match(/^(?:el |plan |opcion )?([1-3])$/) || [])[1];
-      const verPlanes = lead.step === 'PLANES_ENVIADOS' || lead.descuentoPlanes || (producto === 'sanidad' && lead.step !== 'MUESTRA_OFRECIDA');
+      const verPlanes = lead.step === 'PLANES_ENVIADOS' || lead.descuentoPlanes || ((producto === 'sanidad' || producto === 'bioseguridad') && lead.step !== 'MUESTRA_OFRECIDA');
       const plan = (text.length <= 160 && !/[?¿]/.test(text) && pl.elegido(text)) || (num && verPlanes && lista[Number(num) - 1]) || null;
       if (plan && pl.activo(plan)) return await this.elegirPlan(phone, plan, producto);
       if (producto === 'moldes' && num === '3' && lead.step === 'BOTONES_ENVIADOS') return await this.mostrarPlanes(phone);
     }
-    // Sanidad: "PRUEBA", "probar", "demo" → vista previa gratis
-    if (producto === 'sanidad' && pitchYaEnviado && /^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text))) {
+    // Sanidad / Bioseguridad: "PRUEBA", "probar", "demo" → vista previa gratis
+    if ((producto === 'sanidad' || producto === 'bioseguridad') && pitchYaEnviado && /^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text))) {
       return await this.enviarMuestra(phone, producto);
+    }
+    // Bioseguridad: preguntas directas sobre Excel / Word / PDF / formato
+    if (producto === 'bioseguridad' && pitchYaEnviado && /\b(excel|execel|exel|xlsx|word|docx|formato|archivos?)\b/.test(ventas.normalizar(text))) {
+      return await this.decir(phone, `El *Manual de Bioseguridad y PGIRH* viene en *Word (.docx) editable* y en *PDF*, y los *6 carteles + 6 planillas BIO-01 a BIO-06* vienen en *PDF listos para imprimir* con el nombre, NIT y datos de tu salón o barbería (y en el *Plan Llave en Mano* ya te entregamos 4 meses diligenciados para que solo imprimas y firmes).\n\n¿Te envío el enlace para probar gratis tu planilla de esterilización, o prefieres elegir *1* (Personalizado) o *2* (Llave en Mano)? 💈`);
     }
     // Sanidad: preguntas directas sobre Excel / Word / PDF / formato (evita caer en fallback si la IA falla)
     if (producto === 'sanidad' && pitchYaEnviado && /\b(excel|execel|exel|xlsx|word|docx|formato|archivos?)\b/.test(ventas.normalizar(text))) {
@@ -332,8 +336,8 @@ class ConversationFlow {
     if (lead.step === 'BOTONES_ENVIADOS' && /^(1|uno|comprar|comprar ahora|comprar \d+|quiero comprar)$/.test(nt)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     if (lead.step === 'BOTONES_ENVIADOS' && /^(2|dos)$/.test(nt)) return await this.enviarMuestra(phone, producto);
     if (/^(buen(os|as) (dias|tardes|noches)|hola|bien gracias|muchas gracias|gracias)( por la info(rmacion)?)?$/.test(nt)) {
-      const cta = producto === 'sanidad'
-        ? `¿Quieres generar gratis tu planilla de prueba en el enlace o elegir el plan *1* (Personalizado) o *2* (Llave en Mano)? 📋`
+      const cta = (producto === 'sanidad' || producto === 'bioseguridad')
+        ? `¿Quieres generar gratis tu planilla de prueba en el enlace o elegir el plan *1* (Personalizado) o *2* (Llave en Mano)? ${producto === 'bioseguridad' ? '💈' : '📋'}`
         : `Si quieres ver una muestra gratis escribe *MUESTRA*, o dime si te paso los datos de pago 😊`;
       return await this.decir(phone, `¡Hola! Con mucho gusto 🙌 ${cta}`);
     }
@@ -361,7 +365,7 @@ class ConversationFlow {
     const manual = accesos.completoDe(phone);
     // Productos que tiene (el upsell de Emprende Dulce se entrega como 'helados')
     const comprados = new Set(ventasCliente.map((p) => (p.producto === 'upsell_helados' ? 'helados' : p.producto || 'helados')));
-    for (const a of ['moldes', 'helados', 'muebles', 'sanidad']) if (accesos.completoDe(phone, a)) comprados.add(a);
+    for (const a of ['moldes', 'helados', 'muebles', 'sanidad', 'bioseguridad']) if (accesos.completoDe(phone, a)) comprados.add(a);
     let producto = (ventasCliente[ventasCliente.length - 1] || {}).producto || (manual && manual.producto) || (store.getLead(phone) || {}).producto || 'helados';
     if (producto === 'upsell_helados') producto = 'helados';
     // Quien tiene varios packs recibe soporte del que menciona; si no menciona ninguno, del principal (muebles o moldes)
@@ -369,13 +373,14 @@ class ConversationFlow {
       if (/receta|helado|postre|dulce/i.test(text) && comprados.has('helados')) producto = 'helados';
       else if (/mueble|melamina|plano|cl[oó]set|cocina|escritorio/i.test(text) && comprados.has('muebles')) producto = 'muebles';
       else if (/molde|patr[oó]n|costura|ropa/i.test(text) && comprados.has('moldes')) producto = 'moldes';
+      else if (/bioseguridad|peluquer|barber|u[nñ]as|pgirh|2827/i.test(text) && comprados.has('bioseguridad')) producto = 'bioseguridad';
       else if (/saneamiento|sanidad|planilla|restaurante|negocio/i.test(text) && comprados.has('sanidad')) producto = 'sanidad';
       else if (!comprados.has(producto) || producto === 'helados') producto = comprados.has('muebles') ? 'muebles' : comprados.has('moldes') ? 'moldes' : producto;
     }
     const acceso = accesos.crear(phone, producto, 'completo');
     let enlace = `${ventas.host()}/acceso/${acceso.token}`;
-    const NOMBRE_PACK = { helados: '🍰 Tu pack Emprende Dulce (recetas)', moldes: '🧵 Tu Mega Pack de Moldes', muebles: '🪚 Tu Mega Pack de Muebles en Melamina', sanidad: '📋 Tu Plan de Saneamiento' };
-    for (const otro of ['sanidad', 'moldes', 'muebles', 'helados']) {
+    const NOMBRE_PACK = { helados: '🍰 Tu pack Emprende Dulce (recetas)', moldes: '🧵 Tu Mega Pack de Moldes', muebles: '🪚 Tu Mega Pack de Muebles en Melamina', sanidad: '📋 Tu Plan de Saneamiento', bioseguridad: '💈 Tu Manual de Bioseguridad y PGIRH' };
+    for (const otro of ['bioseguridad', 'sanidad', 'moldes', 'muebles', 'helados']) {
       if (otro === producto || !comprados.has(otro)) continue;
       const a2 = accesos.crear(phone, otro, 'completo');
       enlace += `\n\n${NOMBRE_PACK[otro]}:\n${ventas.host()}/acceso/${a2.token}`;
@@ -392,11 +397,11 @@ class ConversationFlow {
     }
     const respaldoDrive = drive ? `\n\n📁 *Si el enlace no te abre*, aquí está todo en Google Drive (ábrelo con la app de Google Drive o en Chrome):\n${drive}` : '';
     if (ventas.esSoporteDescarga(text) || ventas.esAvisoPago(text) || /\b(moldes|recetas|libros|pack|planos|planillas|plan)\b/i.test(text)) {
-      if (producto === 'sanidad') {
+      if (producto === 'sanidad' || producto === 'bioseguridad') {
         return await this.decir(phone, `Ya tienes tu compra activa ✅ Este es tu enlace personal:\n${enlace}\n\n` +
           (acceso.negocio
-            ? `📱 Ábrelo en Chrome o Safari. Ahí están tus documentos con los datos de *${acceso.negocio.nombre}*: cada uno abre en PDF y el plan también viene en Word. Con «Descargar todo» bajas todo en un ZIP.`
-            : `📋 Todavía me faltan los datos de tu negocio para generar los documentos. Llénalos en el formulario del enlace o escribe *DATOS* y te los pregunto por aquí.`) +
+            ? `📱 Ábrelo en Chrome o Safari. Ahí están tus documentos con los datos de *${acceso.negocio.nombre}*: cada uno abre en PDF y el manual también viene en Word. Con «Descargar todo» bajas todo en un ZIP.`
+            : `📋 Todavía me faltan los datos de tu establecimiento para generar los documentos. Llénalos en el formulario del enlace${producto === 'sanidad' ? ' o escribe *DATOS* y te los pregunto por aquí' : ''}.`) +
           `\n\nSi algo no te abre, cuéntame qué te sale y te ayudo 🙌`);
       }
       if (producto === 'muebles') {
@@ -431,18 +436,20 @@ class ConversationFlow {
   async enviarMuestra(phone, producto, opciones = {}) {
     const lead = store.getLead(phone) || {};
     const precio = ventas.precioDe(lead);
-    if (producto === 'sanidad') {
+    if (producto === 'sanidad' || producto === 'bioseguridad') {
       // Vista previa interactiva: el cliente escribe nombre y NIT y genera gratis una planilla real
-      const url = ventas.enlaceVistaPrevia();
+      const url = ventas.enlaceVistaPrevia(producto);
+      const nomPlanilla = producto === 'bioseguridad' ? 'Planilla BIO-01 de Esterilización de Herramientas' : 'Planilla de Recepción de Materias Primas';
       if (lead.muestraEnviada || opciones.reenvio) {
         store.saveLead(phone, { muestraEnviada: true, step: 'MUESTRA_ENVIADA' });
         return await this.decir(phone, `Aquí tienes otra vez la vista previa gratis 🙌\n${url}\n\nÁbrela en Chrome o Safari, escribe el nombre y el NIT de tu negocio y descarga tu planilla. Si te gusta, responde *1* (${ventas.cop(ventas.precioDe({ ...lead, plan: 'personalizado' }))}) o *2* (${ventas.cop(ventas.precioDe({ ...lead, plan: 'llave' }))}).`);
       }
       if (!opciones.sinIntro) {
         await this.decir(phone, `¡Claro! 🎁 Pruébalo gratis antes de pagar 👇`);
-        await this.enviarImagen(phone, ventas.imagenes('sanidad').planilla, 'Así quedan las planillas con los datos de tu negocio');
+        const imgP = ventas.imagenes(producto).planilla;
+        if (imgP) await this.enviarImagen(phone, imgP, 'Así quedan las planillas con los datos de tu negocio');
       }
-      await this.decir(phone, `👉 ${url}\n\nEscribe el nombre y el NIT de tu negocio y se genera al instante tu *Planilla de Recepción de Materias Primas*, lista para imprimir. Ahí mismo ves la lista de todo lo que trae el paquete.`);
+      await this.decir(phone, `👉 ${url}\n\nEscribe el nombre y el NIT de tu negocio y se genera al instante tu *${nomPlanilla}*, lista para imprimir. Ahí mismo ves la lista de todo lo que trae el paquete.`);
       store.saveLead(phone, { muestraEnviada: true, step: 'MUESTRA_ENVIADA', status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO', rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
       return await this.decir(phone, ventas.textoDespuesMuestra(producto, precio));
     }
@@ -533,7 +540,7 @@ class ConversationFlow {
 - NO escribas números de cuenta. Si el cliente quiere comprar o pagar, pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. No le preguntes otra vez si se los envías.
 ${lead.muestraEnviada
     ? `- La muestra gratis (${ventas.descripcionMuestra(producto)}) ya se le envió más arriba en el chat. No la vuelvas a ofrecer; si no la ve, dile que escriba "no me llegó".`
-    : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${producto === 'sanidad' ? 'el enlace para generar una planilla con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
+    : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${producto === 'sanidad' || producto === 'bioseguridad' ? 'el enlace para generar una planilla con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
       const prompt = `Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.
 ${ventas.conocimiento(producto)}
@@ -617,7 +624,7 @@ Sofía:`;
     // Botones: comprar ya o ver la muestra (o los planes de moldes). Si Meta no los acepta, sendButtons manda el texto con las opciones
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
-    const planesVisibles = producto === 'sanidad';
+    const planesVisibles = producto === 'sanidad' || producto === 'bioseguridad';
     store.saveLead(phone, { status: 'INTERESADO', step: planesVisibles ? 'PLANES_ENVIADOS' : 'BOTONES_ENVIADOS', producto, pitchPendiente: false });
   }
 
@@ -853,7 +860,7 @@ Sofía:`;
             ? `¡Recibí tu imagen! 😊 ¿Es un modelo que estás buscando? Cuéntame qué prenda es y te digo si está en el pack.`
             : leadImg.producto === 'muebles'
             ? `¡Recibí tu imagen! 😊 ¿Es un mueble que quieres hacer? Cuéntame cuál es y sus medidas, y te digo qué plano del pack se parece.`
-            : leadImg.producto === 'sanidad'
+            : (leadImg.producto === 'sanidad' || leadImg.producto === 'bioseguridad')
             ? `¡Recibí tu imagen! 😊 ¿Es un acta o un requerimiento de la Secretaría de Salud? Cuéntame qué te pidieron y te digo qué documento del paquete lo cubre.`
             : `¡Recibí tu imagen! 😊 Cuéntame en qué te puedo ayudar.`);
         store.marcarAtendido(phone, false);
@@ -960,7 +967,7 @@ Sofía:`;
     const host = process.env.RENDER_EXTERNAL_URL || 'https://emprende-dulce-bot.onrender.com';
     // Moldes: el plan sale del valor pagado ($8k–$12.999 Básico, $13k–$16.999 Emprendedor, $17k+ Master) o del upgrade pagado
     let plan = null, esUpgrade = false;
-    if (producto === 'moldes' || producto === 'sanidad') {
+    if (producto === 'moldes' || producto === 'sanidad' || producto === 'bioseguridad') {
       const pl = ventas.planesDe(producto);
       esUpgrade = !!(lead && lead.esperaUpgrade);
       plan = opciones.plan || (esUpgrade ? lead.esperaUpgrade : pl.deMonto(pedido && pedido.amount));
@@ -976,7 +983,18 @@ Sofía:`;
     }
     let confirmMsg = '';
 
-    if (producto === 'sanidad') {
+    if (producto === 'bioseguridad') {
+      const B = require('./bioseguridad/planes');
+      const info = B.info(plan);
+      confirmMsg =
+        `¡Pago verificado con éxito en nuestro sistema! 🎉💈\n\n` +
+        (esUpgrade ? `Listo, tu acceso ya está en el *${info.nombre}* 🙌\n\n` : `Bienvenido(a) al *${info.nombre}* del Manual de Bioseguridad y PGIRH 2026-2027.\n\n`) +
+        `📥 *Tu enlace personal (guárdalo, es solo tuyo):*\n${enlace}\n\n` +
+        `📁 *Tu plan incluye:* ${ventas.infoPack('bioseguridad').incluye[info.id]}, más el checklist de visita IVC y la guía de certificados externos (gestor de bolsa roja/guardián, fumigación y curso de bioseguridad).\n\n` +
+        `📝 *Siguiente paso:* abre tu enlace personal, llena los datos de tu salón o barbería y descarga todo tu paquete en PDF, Word y ZIP al instante.` +
+        (info.id === 'personalizado' ? `\n\n_Si más adelante quieres las planillas de 4 meses ya diligenciadas, escríbeme «Llave en Mano» y solo pagas la diferencia (${ventas.cop(B.PLANES.llave.precio - B.PLANES.personalizado.precio)})._` : '');
+      if (esUpgrade && acceso.negocio) confirmMsg += `\n\n✅ Tus planillas de 4 meses ya están listas en tu enlace, con los datos de *${acceso.negocio.nombre}*.`;
+    } else if (producto === 'sanidad') {
       const S = require('./sanidad/planes');
       const info = S.info(plan);
       confirmMsg =

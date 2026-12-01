@@ -101,7 +101,7 @@ function planillasPDF(d, hojas, o = {}) {
     p.texto(lz.m.l + 300, lz.y, 'Firma: _____________________________', { size: 7.4 });
     p.texto(lz.m.l + 500, lz.y, 'Fecha de revisión: _______________', { size: 7.4 });
   }
-  piePaginas(pdf, o.marca || `${d.nombre} · NIT/C.C. ${d.nit} · Plan de Saneamiento Básico · Resolución 2674 de 2013`);
+  piePaginas(pdf, o.marca || `${d.nombre} · NIT/C.C. ${d.nit} · ${o.subtituloCabecera || 'Plan de Saneamiento Básico'} · ${o.normaCabecera || 'Resolución 2674 de 2013'}`);
   return o.objeto ? pdf : pdf.buffer();
 }
 
@@ -110,10 +110,10 @@ function cabeceraPlanilla(l, d, h) {
   const alto = 46;
   const w1 = w * 0.34, w3 = w * 0.2, w2 = w - w1 - w3;
   p.rect(x, l.y, w1, alto, { borde: '#334155', grosor: 0.7 });
-  p.rect(x + w1, l.y, w2, alto, { relleno: AZUL, borde: '#334155', grosor: 0.7 });
+  p.rect(x + w1, l.y, w2, alto, { relleno: h.colorCabecera || AZUL, borde: '#334155', grosor: 0.7 });
   p.rect(x + w1 + w2, l.y, w3, alto, { borde: '#334155', grosor: 0.7 });
   const nom = lineas(d.nombre, 10, true, w1 - 10);
-  p.texto(x + 5, l.y + 4, nom[0], { size: 10, bold: true, color: AZUL });
+  p.texto(x + 5, l.y + 4, nom[0], { size: 10, bold: true, color: h.colorCabecera || AZUL });
   p.texto(x + 5, l.y + 17, `NIT / C.C.: ${d.nit}`, { size: 7.2 });
   const dir = lineas(`${d.direccion} · ${d.ciudad}`, 7.2, false, w1 - 10)[0];
   p.texto(x + 5, l.y + 27, dir, { size: 7.2, color: GRIS });
@@ -123,8 +123,8 @@ function cabeceraPlanilla(l, d, h) {
   p.texto(x + w1 + w2 / 2, l.y + 32, lineas(h.periodo || '', 8, false, w2 - 12)[0] || '', { size: 8, color: '#99f6e4', align: 'center' });
   p.texto(x + w1 + w2 + 5, l.y + 5, `Código: ${h.codigo}`, { size: 7.4, bold: true });
   p.texto(x + w1 + w2 + 5, l.y + 16, 'Versión: 01', { size: 7.2 });
-  p.texto(x + w1 + w2 + 5, l.y + 26, 'Plan de Saneamiento Básico', { size: 6.8, color: GRIS });
-  p.texto(x + w1 + w2 + 5, l.y + 35, 'Res. 2674 de 2013', { size: 6.8, color: GRIS });
+  p.texto(x + w1 + w2 + 5, l.y + 26, h.subtituloCabecera || 'Plan de Saneamiento Básico', { size: 6.8, color: GRIS });
+  p.texto(x + w1 + w2 + 5, l.y + 35, h.normaCabecera || 'Res. 2674 de 2013', { size: 6.8, color: GRIS });
   l.y += alto + 4;
   if (h.campos && h.campos.length) {
     let cx = x;
@@ -162,6 +162,22 @@ function cartelesPDF(d, carteles) {
         ls.forEach((l, i) => p.texto(78, y - 4 + i * 24, l, { size: 19, bold: true, color: '#111827' }));
         y += ls.length * 24 + 22;
       }
+    }
+    if (c.residuosBio) {
+      const filas = [
+        ['ROJA (PELIGROSOS)', '#dc2626', '#ffffff', 'RESIDUOS BIOSANITARIOS', 'Guantes, tapabocas, algodones, gasas, palitos de cera y toallas contaminadas con fluidos o sangre'],
+        ['GUARDIÁN RÍGIDO', '#991b1b', '#ffffff', 'CORTOPUNZANTES (SELLA AL 3/4)', 'Cuchillas de afeitar, navajas, agujas y elementos con filo que puedan cortar o pinchar'],
+        ['BLANCA', '#ffffff', '#111827', 'APROVECHABLES LIMPIOS', 'Plástico, cartón, frascos limpios, papel y envases secos sin residuos químicos ni biológicos'],
+        ['NEGRA', '#111827', '#ffffff', 'ORDINARIOS NO APROVECHABLES', 'Cabello limpio sin fluidos, servilletas sucias, papel higiénico y barrido general']
+      ];
+      for (const [col, fondo, tinta, tit, ej] of filas) {
+        p.rect(50, y, p.w - 100, 102, { relleno: fondo, borde: '#111827', grosor: 1.5 });
+        p.texto(p.w / 2, y + 12, col, { size: 20, bold: true, color: tinta, align: 'center' });
+        p.texto(p.w / 2, y + 40, tit, { size: 12.5, bold: true, color: tinta, align: 'center' });
+        lineas(ej, 11.5, false, p.w - 140).forEach((l, i) => p.texto(p.w / 2, y + 60 + i * 14, l, { size: 11.5, color: tinta, align: 'center' }));
+        y += 116;
+      }
+      p.texto(p.w / 2, y + 6, 'RESIDUOS DE BOLSA ROJA Y GUARDIÁN: entregar exclusivamente al gestor autorizado de residuos peligrosos.', { size: 10.5, bold: true, color: '#991b1b', align: 'center' });
     }
     if (c.residuos) {
       const filas = [['VERDE', '#16a34a', '#ffffff', 'ORGÁNICOS APROVECHABLES', 'Restos de comida, cáscaras, frutas y verduras, cunchos de café'],

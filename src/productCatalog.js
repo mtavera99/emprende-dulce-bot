@@ -61,6 +61,25 @@ const PRODUCTOS = {
     keywords: /(mueble|melamina|carpinter|ebanist|cl[oó]set|vestier|vestidor|alacena|cocinas? integral|escritorio|despiece|tablero|aglomerado|madecentro|zapater[oa]|tocador|repisa|cajonera|organizador de cubos|planos? (de|para) (mueble|cocina|cl[oó]set|cama|escritorio))/i
   },
 
+  // 💈 MANUAL DE BIOSEGURIDAD Y PGIRH PARA PELUQUERÍAS, BARBERÍAS Y SPA DE UÑAS 2026-2027 (Res. 2827/2006)
+  // Dos planes (src/bioseguridad/planes.js): Personalizado $49.900 ($34.900) y Llave en Mano $79.900 ($59.900)
+  bioseguridad: {
+    id: 'bioseguridad',
+    nombre: 'Manual de Bioseguridad y PGIRH 2026-2027 (Peluquerías, Barberías y Uñas)',
+    emoji: '💈',
+    etiqueta: 'Bioseguridad',
+    color: '#9333ea',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_BIOSEGURIDAD) || 49900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_BIOSEGURIDAD) || 34900,
+    metaIds: [
+      '120250716995040743', // Campaña: [COL] - Venta WA - Bioseguridad Peluquerias Barberias $49.900 - CBO
+      '120250716996030743', // Conjunto 1: [B1-INT] - Salones de Belleza, Peluquerias y Cosmetologia 22-60
+      '120250716997060743'  // Conjunto 2: [B2-INT] - Barberias y Estilistas Colombia 22-55
+    ],
+    keywords: /(bioseguridad|peluquer[ií]a|barber[ií]a|sal[oó]n de belleza|spa de u[nñ]as|manicur|pedicur|est[eé]tica|cosmetolog|cejas|pesta[nñ]as|\b2827\b|\b2117\b|pgirh|pgirasa|guardi[aá]n|bolsa roja|cortopunzante|esterilizaci[oó]n)/i
+  },
+
   // 📋 PLAN DE SANEAMIENTO BÁSICO Y PLANILLAS DE SANIDAD 2026-2027 (Res. 2674 de 2013)
   // Dos planes (src/sanidad/planes.js): Personalizado $49.900 (seguimiento $34.900) y Llave en Mano $79.900 ($59.900)
   sanidad: {
@@ -121,6 +140,7 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
+  bioseguridad: /\b(bioseguridad|peluqueria|barberia|salon de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
   sanidad: /\b(saneamiento|sanidad|planillas?|bpm|secretaria de salud)\b/,
   muebles: /\b(muebles?|melamina|carpinter\w*|ebanister\w*)\b/,
   moldes: /\b(moldes?|costura|patron(es)? de costura|modister\w*)\b/,
@@ -134,10 +154,8 @@ function productoPedido(texto) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Orden para las palabras clave: muebles antes que moldes ("pantalla" contiene "pantal"); los
-// productos sin palabras clave (upsell) no se detectan por texto.
-// Sanidad va primero: un restaurante que pregunta por planillas puede nombrar "postres" o "pantalla".
-const ORDEN_PALABRAS = ['sanidad', 'muebles', 'moldes', 'helados'];
+// Orden para las palabras clave: bioseguridad antes que sanidad (una barbería que pide "secretaría de salud" va a bioseguridad).
+const ORDEN_PALABRAS = ['bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

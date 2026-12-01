@@ -117,7 +117,7 @@ class AudioService {
         'Eres un asistente de transcripción para atención al cliente en WhatsApp Colombia.\n' +
         'Transcribe EXACTAMENTE lo que dice esta nota de voz al español, palabra por palabra, tal cual lo que el cliente expresa.\n' +
         'NO agregues introducciones, NO respondas la pregunta del cliente y NO des explicaciones.\n' +
-        'Contexto: Es un cliente interesado en comprar un producto digital en Colombia (moldes de costura, planos de muebles en melamina, plan de saneamiento básico / planillas de sanidad para restaurantes o recetas de postres y helados). Puede preguntar por medios de pago (Nequi, Daviplata), precios, contenido, cómo se descarga o pedir asesoría.\n' +
+        'Contexto: Es un cliente interesado en comprar un producto digital en Colombia (moldes de costura, planos de muebles en melamina, plan de saneamiento básico para restaurantes, manual de bioseguridad y PGIRH para peluquerías/barberías/spa de uñas o recetas de postres y helados). Puede preguntar por medios de pago (Nequi, Daviplata), precios, contenido, cómo se descarga o pedir asesoría.\n' +
         'Si el audio no tiene voz humana, solo tiene ruido blanco, silencio o es totalmente incomprensible, responde exactamente: INAUDIBLE';
 
       const pedir = (conThinking) => fetch(url, {

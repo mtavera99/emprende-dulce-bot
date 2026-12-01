@@ -75,7 +75,13 @@ const PRODUCTOS = {
     metaIds: [
       '120250716995040743', // Campaña: [COL] - Venta WA - Bioseguridad Peluquerias Barberias $49.900 - CBO
       '120250716996030743', // Conjunto 1: [B1-INT] - Salones de Belleza, Peluquerias y Cosmetologia 22-60
-      '120250716997060743'  // Conjunto 2: [B2-INT] - Barberias y Estilistas Colombia 22-55
+      '120250716997060743', // Conjunto 2: [B2-INT] - Barberias y Estilistas Colombia 22-55
+      '120250717275560743', // Anuncio [B1-A1-Carpeta]
+      '120250717276950743', // Anuncio [B1-A2-NeonAlerta]
+      '120250717278760743', // Anuncio [B1-A3-PackZIP]
+      '120250717280840743', // Anuncio [B2-A1-Carpeta]
+      '120250717282620743', // Anuncio [B2-A2-NeonAlerta]
+      '120250717283430743'  // Anuncio [B2-A3-PackZIP]
     ],
     keywords: /(bioseguridad|peluquer[ií]a|barber[ií]a|sal[oó]n de belleza|spa de u[nñ]as|manicur|pedicur|est[eé]tica|cosmetolog|cejas|pesta[nñ]as|\b2827\b|\b2117\b|pgirh|pgirasa|guardi[aá]n|bolsa roja|cortopunzante|esterilizaci[oó]n)/i
   },

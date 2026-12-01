@@ -128,6 +128,7 @@ function headerPlan(a, c) {
 function paginaCompleta(a, opciones = {}) {
   if (a.producto === 'sanidad') return require('./sanidad/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'bioseguridad') return require('./bioseguridad/pagina').paginaCompleta(a, opciones);
+  if (a.producto === 'turismo') return require('./turismo/pagina').paginaCompleta(a, opciones);
   const c = accesos.contenido(a.producto);
   const h = headerPlan(a, c);
   const drive = store.driveDe(a.producto);

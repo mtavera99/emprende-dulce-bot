@@ -149,10 +149,20 @@ function contenidoBioseguridad() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad };
+function contenidoTurismo() {
+  return {
+    titulo: 'Kit RNT + Manual de Sostenibilidad NTS-TS 002', emoji: '🏡',
+    intro: 'Manual de Sostenibilidad Turística (NTS-TS 002), Política ESCNNA, Matriz Legal, 6 carteles para enmarcar y planillas TUR-01 a TUR-06 con los datos de tu alojamiento.',
+    nota: 'Los documentos se generan con los datos y RNT de tu alojamiento.',
+    items: [],
+  };
+}
 
-// Planes del producto del acceso (moldes, sanidad o bioseguridad)
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo };
+
+// Planes del producto del acceso (moldes, sanidad, bioseguridad o turismo)
 function modPlanes(producto) {
+  if (producto === 'turismo') return require('./turismo/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   return producto === 'sanidad' ? require('./sanidad/planes') : require('./planes');
 }

@@ -19,11 +19,12 @@ function preciosPropios(producto) {
   return p && p.precioPropio ? p : null;
 }
 
-// Módulo de planes de cada producto: moldes (src/planes.js), sanidad y bioseguridad
+// Módulo de planes de cada producto: moldes, sanidad, bioseguridad y turismo
 function planesDe(producto) {
   if (producto === 'moldes') return require('./planes');
   if (producto === 'sanidad') return require('./sanidad/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');
+  if (producto === 'turismo') return require('./turismo/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -33,7 +34,7 @@ function conPlanes(producto) {
 }
 
 // Moldes con planes (src/planes.js): Emprendedor y Taller Master tienen precio propio; el Básico usa el del panel.
-// Sanidad y Bioseguridad: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
+// Sanidad, Bioseguridad y Turismo: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
 function planMoldes(producto, plan) {
   if (producto === 'sanidad') {
     const S = require('./sanidad/planes');
@@ -42,6 +43,10 @@ function planMoldes(producto, plan) {
   if (producto === 'bioseguridad') {
     const B = require('./bioseguridad/planes');
     return B.PLANES[plan] || B.PLANES.personalizado;
+  }
+  if (producto === 'turismo') {
+    const T = require('./turismo/planes');
+    return T.PLANES[plan] || T.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -114,7 +119,22 @@ const INCLUYE_BIOSEGURIDAD = {
   llave: 'el Manual de Bioseguridad y PGIRH completo, 6 carteles y las planillas BIO-01 a BIO-06 de 4 meses ya diligenciadas con tus fechas, esterilización, pesos RH1 y personal, listas para imprimir y firmar',
 };
 
+const INCLUYE_TURISMO = {
+  personalizado: 'el Manual de Sostenibilidad Turística (NTS-TS 002) en PDF y Word editable, Política ESCNNA, Matriz Legal, guía de renovación RNT, 6 carteles para enmarcar y las 6 planillas TUR-01 a TUR-06 con los datos de tu alojamiento',
+  llave: 'el Kit RNT + Manual NTS-TS 002 completo, 6 carteles para enmarcar y las planillas TUR-01 a TUR-06 de 4 meses ya diligenciadas (consumos, residuos, mantenimiento, satisfacción y chequeo RNT), listas para imprimir y archivar',
+};
+
 function infoPack(producto) {
+  if (producto === 'turismo') {
+    return {
+      producto,
+      nombre: 'Kit RNT + Manual de Sostenibilidad Turística 2026-2027 (Airbnb y Hoteles)',
+      emoji: '🏡',
+      queIncluye: INCLUYE_TURISMO.personalizado,
+      incluye: INCLUYE_TURISMO,
+      registros: require('./turismo/contenido').REGISTROS,
+    };
+  }
   if (producto === 'bioseguridad') {
     return {
       producto,
@@ -171,6 +191,16 @@ function infoPack(producto) {
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
 function conocimiento(producto) {
   const p = infoPack(producto);
+  if (producto === 'turismo') {
+    const T = require('./turismo/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para viviendas turísticas (Airbnb, apartaestudios, fincas), glampings, hostales y hoteles en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del alojamiento (nombre, NIT o cédula, número RNT, dirección, ciudad, habitaciones y anfitrión).
+PLANES (pago único):
+- ${T.personalizado.nombre}: ${cop(T.personalizado.precio)}. Incluye ${INCLUYE_TURISMO.personalizado}.
+- ${T.llave.nombre}: ${cop(T.llave.precio)}. Incluye todo lo anterior + las planillas TUR-01 a TUR-06 de 4 meses ya diligenciadas (consumos de agua/energía, residuos, mantenimientos, encuestas y autoevaluación NTS-TS 002), listas solo para imprimir y archivar. Quien compre el Personalizado puede subir al Llave en Mano pagando la diferencia (${cop(T.llave.precio - T.personalizado.precio)}).
+CONTENIDO EXACTO: Manual de Sostenibilidad Turística bajo Norma Técnica Sectorial NTS-TS 002 (PDF y Word .docx editable), Política de Sostenibilidad, Cláusula y Aviso Obligatorio ESCNNA (Ley 679/2001), Matriz de Requisitos Legales, Matriz de Aspectos e Impactos, protocolo check-in/TRA/SIRE, cronograma anual, 6 carteles normativos listos para enmarcar, guía de renovación RNT (antes del 31 de marzo) y planillas ${p.registros.map((r) => `${r.codigo} ${r.titulo}`).join('; ')}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente abre un enlace, escribe el nombre y NIT/RNT de su alojamiento y descarga gratis su planilla TUR-01 personalizada.
+NO INCLUYE (dilo con honestidad si preguntan): nosotros no hacemos el trámite directo en Cámara de Comercio (RNT), TRA MinCIT ni Migración Colombia (SIRE); el paquete trae la documentación completa y la guía paso a paso para tener todo al día.`;
+  }
   if (producto === 'bioseguridad') {
     const B = require('./bioseguridad/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para peluquerías, barberías, spa de uñas (manicure y pedicure), estudios de cejas/pestañas y centros de estética en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del establecimiento (nombre, NIT o cédula, dirección, ciudad, puestos, equipos de esterilización y personal).
@@ -233,6 +263,9 @@ function host() {
 
 function imagenes(producto) {
   const h = host();
+  if (producto === 'turismo') {
+    return { catalogo: `${h}/descargas/muestras/img/turismo_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/turismo_2_planillas.jpg` };
+  }
   if (producto === 'bioseguridad') {
     return { catalogo: `${h}/descargas/muestras/img/bioseguridad_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/bioseguridad_2_planillas.jpg` };
   }
@@ -260,7 +293,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (producto === 'sanidad' || producto === 'bioseguridad') return []; // su muestra es la vista previa interactiva (enlaceVistaPrevia)
+  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') return []; // su muestra es la vista previa interactiva (enlaceVistaPrevia)
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -283,12 +316,14 @@ function cuentas(settings) {
 }
 
 // Qué es la muestra gratis, en pocas palabras (para reenvíos y para la IA)
-// Vista previa gratis de sanidad o bioseguridad
+// Vista previa gratis de sanidad, bioseguridad o turismo
 function enlaceVistaPrevia(producto = 'sanidad') {
+  if (producto === 'turismo') return `${host()}/prueba-turismo`;
   return producto === 'bioseguridad' ? `${host()}/prueba-bioseguridad` : `${host()}/prueba-sanidad`;
 }
 
 function descripcionMuestra(producto) {
+  if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
   if (producto === 'bioseguridad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('bioseguridad')}), donde escribes el nombre y NIT de tu salón o barbería y descargas gratis tu planilla BIO-01 de esterilización`;
   if (producto === 'sanidad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('sanidad')}), donde escribes el nombre y el NIT de tu negocio y descargas tu planilla de recepción de materias primas`;
   if (producto === 'moldes') return '2 PDF: la ficha técnica y el molde de la talla M de la Falda Media Campana';
@@ -342,7 +377,16 @@ function textoPitchBioseguridad(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* una planilla con el nombre de tu salón o barbería. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchTurismo(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'turismo');
+  return `🏡 *Kit RNT + Manual de Sostenibilidad Turística 2026-2027* (Norma NTS-TS 002) para Airbnb, viviendas turísticas, glampings y hoteles en Colombia, personalizado con el nombre, NIT y RNT de tu alojamiento: Manual en PDF + Word editable, Política ESCNNA obligatoria, Matriz Legal, 6 carteles para enmarcar y planillas TUR-01 a TUR-06\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: todo personalizado con tus datos; llevas tus planillas mes a mes\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: *¿Tienes poco tiempo?* Servicio Plus: ¡entregamos tus planillas de *4 meses* ya diligenciadas (consumos, residuos, mantenimiento, satisfacción y chequeo RNT), listas para imprimir y archivar!\n` +
+    `🎁 Antes de pagar, genera *gratis* tu planilla con el nombre y RNT de tu alojamiento. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
+  if (producto === 'turismo') return textoPitchTurismo(lead);
   if (producto === 'bioseguridad') return textoPitchBioseguridad(lead);
   if (producto === 'sanidad') return textoPitchSanidad(lead);
   if (producto === 'moldes' && require('./planes').hayPlanes()) {
@@ -381,7 +425,7 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (producto === 'sanidad' || producto === 'bioseguridad') {
+  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
@@ -420,6 +464,12 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Envíame la captura del comprobante por este chat y te llega tu enlace personal con el plan que corresponde al valor ${p.emoji}` +
       (opciones.ofrecerMuestra ? `\n\n_¿Prefieres ver antes una muestra gratis? Escribe *MUESTRA*._` : '');
   }
+  if (producto === 'turismo') {
+    const pl = require('./turismo/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu alojamiento y descargar ${INCLUYE_TURISMO[pl.id]} 🏡` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis una planilla con el nombre y RNT de tu alojamiento._` : '');
+  }
   if (producto === 'bioseguridad') {
     const pl = require('./bioseguridad/planes').info(opciones.plan || 'personalizado');
     return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -442,6 +492,11 @@ function textoPago(producto, settings, precio, opciones = {}) {
 
 function textoDespuesMuestra(producto, precio) {
   const p = infoPack(producto);
+  if (producto === 'turismo') {
+    const [a, b] = preciosPlanes(precio < precioNormal('turismo', 'personalizado'), 'turismo');
+    return `Ahí puedes ver todos los documentos del Kit RNT y generar gratis tu planilla *TUR-01 de Control de Agua y Energía* con el nombre y RNT de tu alojamiento 🖨️\n\n` +
+      `Si te gusta, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (4 meses de planillas ya diligenciadas): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'bioseguridad') {
     const [a, b] = preciosPlanes(precio < precioNormal('bioseguridad', 'personalizado'), 'bioseguridad');
     return `Ahí puedes ver todos los documentos del paquete y generar gratis tu planilla *BIO-01 de Esterilización de Herramientas* con el nombre y NIT de tu local, lista para imprimir 🖨️\n\n` +
@@ -463,7 +518,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (producto === 'sanidad' || producto === 'bioseguridad') {
+  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -523,7 +578,30 @@ function textoSeguimientoBioseguridad(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 💈`;
 }
 
+function textoSeguimientoTurismo(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'turismo');
+  const normal = (id) => precioNormal('turismo', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 🏡`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo los dos planes del Kit RNT + Sostenibilidad con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 🏡`;
+  }
+  if (paso === 2) {
+    return `Así quedan tus documentos de Sostenibilidad NTS-TS 002 con el nombre y RNT de tu alojamiento 👆\n\n¿Quieres probar gratis tu planilla? Escribe el nombre y NIT aquí:\n${enlaceVistaPrevia('turismo')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 Para la renovación anual del RNT (plazo 31 de marzo) y visitas de control de MinCIT/Policía de Turismo te exigen el Manual NTS-TS 002, el aviso ESCNNA visible y el registro de sostenibilidad.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 🏡`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏡`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'turismo') return textoSeguimientoTurismo(paso, precio, lead);
   if (producto === 'bioseguridad') return textoSeguimientoBioseguridad(paso, precio, lead);
   if (producto === 'sanidad') return textoSeguimientoSanidad(paso, precio, lead);
   const p = infoPack(producto);

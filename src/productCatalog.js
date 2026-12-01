@@ -61,6 +61,31 @@ const PRODUCTOS = {
     keywords: /(mueble|melamina|carpinter|ebanist|cl[oó]set|vestier|vestidor|alacena|cocinas? integral|escritorio|despiece|tablero|aglomerado|madecentro|zapater[oa]|tocador|repisa|cajonera|organizador de cubos|planos? (de|para) (mueble|cocina|cl[oó]set|cama|escritorio))/i
   },
 
+  // 🏡 KIT RNT + MANUAL DE SOSTENIBILIDAD TURÍSTICA (NTS-TS 002) PARA AIRBNB, GLAMPINGS Y HOTELES
+  // Dos planes (src/turismo/planes.js): Personalizado $59.900 ($44.900) y Llave en Mano $89.900 ($69.900)
+  turismo: {
+    id: 'turismo',
+    nombre: 'Kit RNT + Manual de Sostenibilidad Turística 2026-2027 (Airbnb y Hoteles)',
+    emoji: '🏡',
+    etiqueta: 'Turismo RNT',
+    color: '#059669',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_TURISMO) || 59900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_TURISMO) || 44900,
+    metaIds: [
+      '120250717565900743', // Campaña: [COL] - Venta WA - Kit RNT Sostenibilidad Airbnb Hoteles $59.900 - CBO
+      '120250717565970743', // Conjunto 1: [T1-INT] - Anfitriones Airbnb y Booking Colombia 25-62
+      '120250717566310743', // Conjunto 2: [T2-INT] - Hoteles, Glampings y Alojamiento Colombia 25-65
+      '120250717567190743', // Anuncio [T1-A1-CarpetaRNT]
+      '120250717567230743', // Anuncio [T1-A2-NeonRNT]
+      '120250717567290743', // Anuncio [T1-A3-PackRNT]
+      '120250717567390743', // Anuncio [T2-A1-CarpetaRNT]
+      '120250717567470743', // Anuncio [T2-A2-NeonRNT]
+      '120250717567500743'  // Anuncio [T2-A3-PackRNT]
+    ],
+    keywords: /(\brnt\b|airbnb|vivienda tur[ií]stica|glamping|hostal|apartahotel|hotel|alojamiento tur[ií]stico|hospedaje|sostenibilidad tur[ií]stica|nts[\s-]*ts[\s-]*002|escnna|mincit|fontur|\btra\b|renta corta)/i
+  },
+
   // 💈 MANUAL DE BIOSEGURIDAD Y PGIRH PARA PELUQUERÍAS, BARBERÍAS Y SPA DE UÑAS 2026-2027 (Res. 2827/2006)
   // Dos planes (src/bioseguridad/planes.js): Personalizado $49.900 ($34.900) y Llave en Mano $79.900 ($59.900)
   bioseguridad: {
@@ -146,6 +171,7 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
+  turismo: /\b(rnt|airbnb|glamping|hotel|hostal|vivienda turistica|sostenibilidad|escnna|nts-ts|002|alojamiento)\b/,
   bioseguridad: /\b(bioseguridad|peluqueria|barberia|salon de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
   sanidad: /\b(saneamiento|sanidad|planillas?|bpm|secretaria de salud)\b/,
   muebles: /\b(muebles?|melamina|carpinter\w*|ebanister\w*)\b/,
@@ -160,8 +186,8 @@ function productoPedido(texto) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Orden para las palabras clave: bioseguridad antes que sanidad (una barbería que pide "secretaría de salud" va a bioseguridad).
-const ORDEN_PALABRAS = ['bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+// Orden para las palabras clave: turismo y bioseguridad antes que sanidad.
+const ORDEN_PALABRAS = ['turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

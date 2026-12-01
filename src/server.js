@@ -126,9 +126,10 @@ app.get(['/acceso/:token', '/prueba/:token'], (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!st.ok) return res.status(st.motivo === 'no_existe' ? 404 : 410).send(paginaAcceso.paginaNoValida(st.motivo, st.acceso));
   accesos.registrarUso(st.acceso.token, 'vistas');
-  // Sanidad y Bioseguridad tienen vista previa pública interactiva
+  // Sanidad, Bioseguridad y Turismo tienen vista previa pública interactiva
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'sanidad') return res.redirect('/prueba-sanidad');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'bioseguridad') return res.redirect('/prueba-bioseguridad');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'turismo') return res.redirect('/prueba-turismo');
   res.send(st.acceso.tipo === 'prueba' ? paginaAcceso.paginaPrueba(st.acceso) : paginaAcceso.paginaCompleta(st.acceso, { guardado: req.query.ok === '1' }));
 });
 
@@ -245,6 +246,8 @@ app.get('/muestra/:file', (req, res) => {
 require('./sanidad/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Manual de Bioseguridad y PGIRH (bioseguridad): peluquerías, barberías, spa de uñas y estéticas
 require('./bioseguridad/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Kit RNT + Sostenibilidad Turística (turismo): Airbnb, viviendas turísticas, glampings y hoteles
+require('./turismo/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

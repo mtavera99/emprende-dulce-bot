@@ -42,11 +42,21 @@ async function ejecutarSeguimientos() {
         ? (process.env[`META_TEMPLATE_REMARKETING_${String(producto).toUpperCase()}`] || process.env.META_TEMPLATE_REMARKETING || '').trim()
         : '';
       if (paso === 4 && templateName) {
-        const templateLang = (process.env.META_TEMPLATE_LANG || 'es').trim();
-        await waService.sendTemplate(phone, templateName, templateLang);
-        store.agregarMensaje(phone, { from: 'bot', text: `[PLANTILLA HSM REMARKETING: ${templateName}]`, type: 'text' });
-        store.registrarSeguimientoEnviado(phone, paso);
-        continue;
+        const idiomas = [...new Set([(process.env.META_TEMPLATE_LANG || '').trim(), 'es', 'es_CO', 'es_ES', 'es_MX'].filter(Boolean))];
+        let enviadoHsm = false;
+        for (const lang of idiomas) {
+          try {
+            await waService.sendTemplate(phone, templateName, lang);
+            store.agregarMensaje(phone, { from: 'bot', text: `[PLANTILLA HSM REMARKETING: ${templateName} (${lang})]`, type: 'text' });
+            store.registrarSeguimientoEnviado(phone, paso);
+            enviadoHsm = true;
+            break;
+          } catch (tplErr) {
+            console.warn(`[SEGUIMIENTO HSM] Falló ${templateName} (${lang}) para +${phone}:`, tplErr.message);
+          }
+        }
+        if (enviadoHsm) continue;
+        // Si falló con todos los idiomas, cae al texto normal de seguimiento 4/4 para no atascar el paso 4
       }
 
       if (paso === 2) {

@@ -11,13 +11,22 @@ class OCRValidator {
 
     const base64Image = imageBuffer.toString('base64');
 
-    // Detección automática de llaves de IA (Gemini, OpenAI o IA_API_KEY unificada)
-    const geminiKey = process.env.GEMINI_API_KEY || (process.env.IA_API_KEY && process.env.IA_API_KEY.startsWith('AIza') ? process.env.IA_API_KEY : (!process.env.OPENAI_API_KEY && process.env.IA_API_KEY && !process.env.IA_API_KEY.startsWith('sk-') ? process.env.IA_API_KEY : null));
+    // Detección automática de llaves de IA (Gemini, GEMINI_AUDIO_API_KEY, OpenAI o IA_API_KEY unificada)
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_AUDIO_API_KEY || (process.env.IA_API_KEY && process.env.IA_API_KEY.startsWith('AIza') ? process.env.IA_API_KEY : (!process.env.OPENAI_API_KEY && process.env.IA_API_KEY && !process.env.IA_API_KEY.startsWith('sk-') ? process.env.IA_API_KEY : null));
     const openaiKey = process.env.OPENAI_API_KEY || (process.env.IA_API_KEY && process.env.IA_API_KEY.startsWith('sk-') ? process.env.IA_API_KEY : null);
 
-    // Opción 1: Google Gemini 1.5/2.5 Flash (Gratuito / ultra económico)
+    // Opción 1: Google Gemini Flash (con respaldo automático a GEMINI_AUDIO_API_KEY directo contra Google)
     if (geminiKey) {
-      return await this._validateWithGemini(base64Image, expected, geminiKey);
+      const r = await this._validateWithGemini(base64Image, expected, geminiKey);
+      const audioKey = (process.env.GEMINI_AUDIO_API_KEY || '').trim();
+      if (!r.isValid && audioKey && audioKey !== geminiKey) {
+        return await this._validateWithGemini(base64Image, expected, audioKey, {
+          baseUrl: 'https://generativelanguage.googleapis.com',
+          model: (process.env.GEMINI_AUDIO_MODEL || 'gemini-3.8-flash').trim()
+        });
+      }
+      if (!r.isValid && openaiKey) return await this._validateWithOpenAI(base64Image, expected, openaiKey);
+      return r;
     }
 
     // Opción 2: OpenAI GPT-4o-mini
@@ -36,11 +45,11 @@ class OCRValidator {
     };
   }
 
-  async _validateWithGemini(base64Image, expected, apiKey) {
+  async _validateWithGemini(base64Image, expected, apiKey, opts = {}) {
     try {
-      const key = apiKey || process.env.GEMINI_API_KEY;
-      const model = process.env.GEMINI_MODEL || "gemini-3.1-flash";
-      const baseUrl = (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
+      const key = (apiKey || process.env.GEMINI_API_KEY || '').trim();
+      const model = (opts.model || process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+      const baseUrl = (opts.baseUrl || process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
       const url = `${baseUrl}/v1beta/models/${model}:generateContent?key=${key}`;
 
       const res = await fetch(url, {

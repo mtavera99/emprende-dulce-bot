@@ -156,7 +156,11 @@ const PRODUCTOS = {
       '120250717278760743', // Anuncio [B1-A3-PackZIP]
       '120250717280840743', // Anuncio [B2-A1-Carpeta]
       '120250717282620743', // Anuncio [B2-A2-NeonAlerta]
-      '120250717283430743'  // Anuncio [B2-A3-PackZIP]
+      '120250717283430743', // Anuncio [B2-A3-PackZIP]
+      '120250734505910743', // Conjunto 3: [B3-ADV] Advantage+ Salones, Peluquerias y Estetica COL 22-65
+      '120250734506890743', // Anuncio [B3-ADV-A1-Carpeta]
+      '120250734506550743', // Anuncio [B3-ADV-A2-NeonAlerta]
+      '120250734506220743'  // Anuncio [B3-ADV-A3-PackZIP]
     ],
     keywords: /(bioseguridad|peluquer[ií]a|barber[ií]a|sal[oó]n de belleza|spa de u[nñ]as|manicur|pedicur|est[eé]tica|cosmetolog|cejas|pesta[nñ]as|\b2827\b|\b2117\b|pgirh|pgirasa|guardi[aá]n|bolsa roja|cortopunzante|esterilizaci[oó]n)/i
   },

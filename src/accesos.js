@@ -167,10 +167,20 @@ function contenidoDrogueria() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria };
+function contenidoOdontologia() {
+  return {
+    titulo: 'Bioseguridad, Esterilización y PGIRASA · Odontología Res. 3100', emoji: '🦷',
+    intro: 'Manual Res. 3100 de 2019, 6 carteles clínicos y planillas ODO-01 a ODO-06 con los datos de tu consultorio odontológico.',
+    nota: 'Los documentos se generan con los datos, NIT y REPS de tu consultorio.',
+    items: [],
+  };
+}
+
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia };
 
 // Planes del producto del acceso
 function modPlanes(producto) {
+  if (producto === 'odontologia') return require('./odontologia/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'turismo') return require('./turismo/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');

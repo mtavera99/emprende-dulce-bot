@@ -131,6 +131,7 @@ app.get(['/acceso/:token', '/prueba/:token'], (req, res) => {
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'bioseguridad') return res.redirect('/prueba-bioseguridad');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'turismo') return res.redirect('/prueba-turismo');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'drogueria') return res.redirect('/prueba-drogueria');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'odontologia') return res.redirect('/prueba-odontologia');
   res.send(st.acceso.tipo === 'prueba' ? paginaAcceso.paginaPrueba(st.acceso) : paginaAcceso.paginaCompleta(st.acceso, { guardado: req.query.ok === '1' }));
 });
 
@@ -251,6 +252,8 @@ require('./bioseguridad/rutas').montar(app, { alGuardar: (a, primera) => convers
 require('./turismo/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Manual de Procesos Res. 1403 (drogueria): droguerías y farmacias minoristas
 require('./drogueria/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Bioseguridad, Esterilización y PGIRASA (odontologia): consultorios odontológicos Res. 3100
+require('./odontologia/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

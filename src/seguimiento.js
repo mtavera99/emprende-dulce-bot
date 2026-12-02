@@ -66,7 +66,7 @@ async function ejecutarSeguimientos() {
           await enviarImagen(phone, img.mapa);
         } else if (producto === 'sanidad') {
           await enviarImagen(phone, img.planilla);
-        } else if (['bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
+        } else if (['bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
           if (img && img.planilla) await enviarImagen(phone, img.planilla);
         } else if (producto === 'muebles') {
           await enviarImagen(phone, img.plano);
@@ -81,7 +81,7 @@ async function ejecutarSeguimientos() {
       }
 
       let texto = ventas.textoSeguimiento(paso, producto, precio, store.getLead(phone) || {});
-      if (paso === 2 && actual.muestraEnviada && !['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
+      if (paso === 2 && actual.muestraEnviada && !['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
         texto = texto.split('\n\n')[0] + `\n\nLa muestra gratis te la envié arriba. ¿Te paso los datos para el pack completo por *${ventas.cop(precio)}*?`;
       }
       await waService.sendTextMessage(phone, texto);

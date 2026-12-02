@@ -61,6 +61,31 @@ const PRODUCTOS = {
     keywords: /(mueble|melamina|carpinter|ebanist|cl[oó]set|vestier|vestidor|alacena|cocinas? integral|escritorio|despiece|tablero|aglomerado|madecentro|zapater[oa]|tocador|repisa|cajonera|organizador de cubos|planos? (de|para) (mueble|cocina|cl[oó]set|cama|escritorio))/i
   },
 
+  // 🦷 KIT DE BIOSEGURIDAD, ESTERILIZACIÓN Y PGIRASA PARA ODONTOLOGÍA (Res. 3100/2019)
+  // Dos planes (src/odontologia/planes.js): Personalizado $69.900 ($54.900) y Llave en Mano $99.900 ($79.900)
+  odontologia: {
+    id: 'odontologia',
+    nombre: 'Bioseguridad, Esterilización y PGIRASA para Odontología 2026-2027 (Res. 3100)',
+    emoji: '🦷',
+    etiqueta: 'Odontología',
+    color: '#0891b2',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_ODONTOLOGIA) || 69900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_ODONTOLOGIA) || 54900,
+    metaIds: [
+      '120250732647530743', // Campaña: [COL] - Venta WA - Bioseguridad Odontologia Res 3100 $69.900 - CBO
+      '120250732647620743', // Conjunto 1: [O1-INT] Odontologos + Clinicas Dentales COL 24-62
+      '120250732648150743', // Conjunto 2: [O2-ADV] Advantage+ Consultorios Odontologicos COL 24-65
+      '120250732648810743', // Anuncio O1-AD1-Carpeta
+      '120250732650380743', // Anuncio O2-AD1-Carpeta
+      '120250732650750743', // Anuncio O1-AD2-Neon
+      '120250732650860743', // Anuncio O2-AD2-Neon
+      '120250732651610743', // Anuncio O1-AD3-Pack
+      '120250732651680743', // Anuncio O2-AD3-Pack
+    ],
+    keywords: /(odontolog|odont[oó]log|cl[ií]nica dental|consultorio dental|salud oral|ortodoncia|endodoncia|autoclave|esporas|indicador biol[oó]gico|spaulding|\b3100\b|\breps\b|habilitaci[oó]n.*salud|unidad odontol[oó]gica)/i
+  },
+
   // 💊 MANUAL DE PROCESOS Y PLANILLAS PARA DROGUERÍAS Y FARMACIAS (Res. 1403/2007)
   // Dos planes (src/drogueria/planes.js): Personalizado $59.900 ($44.900) y Llave en Mano $89.900 ($69.900)
   drogueria: {
@@ -196,6 +221,7 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
+  odontologia: /\b(odontolog\w*|clinica dental|consultorio dental|autoclave|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
   drogueria: /\b(drogueria|farmacia|1403|regente|termohigrometro|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glamping|hotel|hostal|vivienda turistica|sostenibilidad|escnna|nts-ts|002|alojamiento)\b/,
   bioseguridad: /\b(bioseguridad|peluqueria|barberia|salon de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
@@ -212,8 +238,8 @@ function productoPedido(texto) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Orden para las palabras clave: drogueria, turismo y bioseguridad antes que sanidad.
-const ORDEN_PALABRAS = ['drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+// Orden para las palabras clave: odontologia, drogueria, turismo y bioseguridad antes que sanidad.
+const ORDEN_PALABRAS = ['odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

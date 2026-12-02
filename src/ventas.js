@@ -19,13 +19,14 @@ function preciosPropios(producto) {
   return p && p.precioPropio ? p : null;
 }
 
-// Módulo de planes de cada producto: moldes, sanidad, bioseguridad, turismo y drogueria
+// Módulo de planes de cada producto: moldes, sanidad, bioseguridad, turismo, drogueria y odontologia
 function planesDe(producto) {
   if (producto === 'moldes') return require('./planes');
   if (producto === 'sanidad') return require('./sanidad/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   if (producto === 'turismo') return require('./turismo/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
+  if (producto === 'odontologia') return require('./odontologia/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -52,6 +53,10 @@ function planMoldes(producto, plan) {
   if (producto === 'drogueria') {
     const F = require('./drogueria/planes');
     return F.PLANES[plan] || F.PLANES.personalizado;
+  }
+  if (producto === 'odontologia') {
+    const O = require('./odontologia/planes');
+    return O.PLANES[plan] || O.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -134,7 +139,22 @@ const INCLUYE_DROGUERIA = {
   llave: 'el Manual Res. 1403 completo, 6 carteles y las planillas FAR-01 a FAR-06 de 4 meses ya diligenciadas (Temp/Humedad AM y PM, Nevera 2-8 °C, Actas de Recepción Técnica, FEFO y limpieza), listas para imprimir y firmar',
 };
 
+const INCLUYE_ODONTOLOGIA = {
+  personalizado: 'el Manual de Bioseguridad, Esterilización y PGIRASA (Res. 3100/2019 y Dec. 351/2014) en PDF y Word editable, cronograma anual, 6 carteles clínicos, checklist de Habilitación y las 6 planillas ODO-01 a ODO-06 personalizadas con el nombre, NIT y REPS de tu consultorio odontológico',
+  llave: 'el Manual Res. 3100 completo, 6 carteles clínicos y las planillas ODO-01 a ODO-06 de 4 meses ya diligenciadas (Ciclos Autoclave, Test Biológico de Esporas, Limpieza de Unidad Dental, Residuos RH1, Guardián y Temp/Humedad), listas para imprimir y firmar',
+};
+
 function infoPack(producto) {
+  if (producto === 'odontologia') {
+    return {
+      producto,
+      nombre: 'Manual de Bioseguridad, Esterilización y PGIRASA Res. 3100 para Odontología 2026-2027',
+      emoji: '🦷',
+      queIncluye: INCLUYE_ODONTOLOGIA.personalizado,
+      incluye: INCLUYE_ODONTOLOGIA,
+      registros: require('./odontologia/contenido').REGISTROS,
+    };
+  }
   if (producto === 'drogueria') {
     return {
       producto,
@@ -211,6 +231,16 @@ function infoPack(producto) {
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
 function conocimiento(producto) {
   const p = infoPack(producto);
+  if (producto === 'odontologia') {
+    const O = require('./odontologia/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para consultorios odontológicos independientes, clínicas dentales, consultorios de ortodoncia, endodoncia y rehabilitación oral en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del consultorio (nombre, NIT o cédula, código REPS, dirección, ciudad, odontólogo responsable, número de unidades dentales, autoclave y gestor de residuos).
+PLANES (pago único):
+- ${O.personalizado.nombre}: ${cop(O.personalizado.precio)}. Incluye ${INCLUYE_ODONTOLOGIA.personalizado}.
+- ${O.llave.nombre}: ${cop(O.llave.precio)}. Incluye todo lo anterior + las planillas ODO-01 a ODO-06 de 4 meses ya diligenciadas automáticamente (Ciclos de Autoclave 134°C/121°C, Test Biológico de Esporas semanal, Limpieza de Unidad Dental entre pacientes, Residuos Biosanitarios RH1, Guardián Cortopunzantes y Temp/Humedad), listas solo para imprimir y firmar. Quien compre el Personalizado puede subir al Llave en Mano pagando la diferencia (${cop(O.llave.precio - O.personalizado.precio)}).
+CONTENIDO EXACTO: Manual de Bioseguridad, Central de Esterilización (Spaulding) y PGIRASA conforme a la Resolución 3100 de 2019 y Decreto 351 de 2014 (PDF y Word .docx editable), protocolos de limpieza/desinfección de unidad dental, precauciones estándar y EPP, protocolo de accidente con riesgo biológico, ruta de esterilización, manejo de cortopunzantes y residuos biosanitarios, cronograma anual, 6 carteles clínicos normativos, checklist de Habilitación Secretaría de Salud y planillas ${p.registros.map((r) => `${r.codigo} ${r.titulo}`).join('; ')}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente abre un enlace, escribe el nombre y NIT/REPS de su consultorio odontológico y descarga gratis su planilla ODO-01 de Control de Ciclos de Autoclave personalizada.
+NO INCLUYE (dilo con honestidad si preguntan): certificados externos (calibración/mantenimiento del autoclave, pruebas físicas de esporas, manifiestos del gestor PGIRASA, carnés de vacunación Hepatitis B ni licencia de rayos X — el documento trae el checklist para anexar esos soportes a la carpeta).`;
+  }
   if (producto === 'drogueria') {
     const F = require('./drogueria/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para droguerías independientes, farmacias-droguerías, tiendas naturistas y depósitos en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos de la droguería (nombre, NIT o cédula, dirección, ciudad, Director Técnico — Regente o Expendedor —, áreas delimitadas y neveras de cadena de frío).
@@ -293,6 +323,9 @@ function host() {
 
 function imagenes(producto) {
   const h = host();
+  if (producto === 'odontologia') {
+    return { catalogo: `${h}/descargas/muestras/img/odontologia_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/odontologia_2_planillas.jpg` };
+  }
   if (producto === 'drogueria') {
     return { catalogo: `${h}/descargas/muestras/img/drogueria_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/drogueria_2_planillas.jpg` };
   }
@@ -326,7 +359,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) return []; // vista previa interactiva
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) return []; // vista previa interactiva
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -349,14 +382,16 @@ function cuentas(settings) {
 }
 
 // Qué es la muestra gratis, en pocas palabras (para reenvíos y para la IA)
-// Vista previa gratis de sanidad, bioseguridad, turismo o drogueria
+// Vista previa gratis de sanidad, bioseguridad, turismo, drogueria u odontologia
 function enlaceVistaPrevia(producto = 'sanidad') {
+  if (producto === 'odontologia') return `${host()}/prueba-odontologia`;
   if (producto === 'drogueria') return `${host()}/prueba-drogueria`;
   if (producto === 'turismo') return `${host()}/prueba-turismo`;
   return producto === 'bioseguridad' ? `${host()}/prueba-bioseguridad` : `${host()}/prueba-sanidad`;
 }
 
 function descripcionMuestra(producto) {
+  if (producto === 'odontologia') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('odontologia')}), donde escribes el nombre y NIT/REPS de tu consultorio odontológico y descargas gratis tu planilla ODO-01 de Control de Ciclos de Autoclave`;
   if (producto === 'drogueria') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('drogueria')}), donde escribes el nombre y NIT de tu droguería y descargas gratis tu planilla FAR-01 de Temperatura y Humedad`;
   if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
   if (producto === 'bioseguridad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('bioseguridad')}), donde escribes el nombre y NIT de tu salón o barbería y descargas gratis tu planilla BIO-01 de esterilización`;
@@ -428,7 +463,16 @@ function textoPitchDrogueria(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* tu planilla FAR-01 con el nombre y NIT de tu droguería. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchOdontologia(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'odontologia');
+  return `🦷 *Manual de Bioseguridad, Esterilización y PGIRASA 2026-2027 para Consultorios Odontológicos* (Res. 3100 de 2019 y Dec. 351 de 2014), personalizado con el nombre, NIT y código REPS de tu consultorio: Manual en PDF + Word editable, protocolos de autoclave/Spaulding/unidad dental, 6 carteles clínicos, checklist de Habilitación y planillas ODO-01 a ODO-06 (Autoclave, Test de Esporas, Unidad Dental, Residuos RH1, Guardián y Temp/Humedad)\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: todo personalizado con tus datos; tu equipo llena las planillas día a día\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: *¿Tienes poco tiempo?* Servicio Plus: ¡entregamos tus planillas de *4 meses* ya diligenciadas (Autoclave, Esporas, Unidad Dental, RH1 y Guardián), listas para imprimir y firmar!\n` +
+    `🎁 Antes de pagar, genera *gratis* tu planilla ODO-01 con el nombre y NIT de tu consultorio. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
+  if (producto === 'odontologia') return textoPitchOdontologia(lead);
   if (producto === 'drogueria') return textoPitchDrogueria(lead);
   if (producto === 'turismo') return textoPitchTurismo(lead);
   if (producto === 'bioseguridad') return textoPitchBioseguridad(lead);
@@ -469,7 +513,7 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
@@ -508,6 +552,12 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Envíame la captura del comprobante por este chat y te llega tu enlace personal con el plan que corresponde al valor ${p.emoji}` +
       (opciones.ofrecerMuestra ? `\n\n_¿Prefieres ver antes una muestra gratis? Escribe *MUESTRA*._` : '');
   }
+  if (producto === 'odontologia') {
+    const pl = require('./odontologia/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu consultorio odontológico y descargar ${INCLUYE_ODONTOLOGIA[pl.id]} 🦷` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis tu planilla ODO-01 de Control de Autoclave con el nombre y NIT de tu consultorio._` : '');
+  }
   if (producto === 'drogueria') {
     const pl = require('./drogueria/planes').info(opciones.plan || 'personalizado');
     return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -542,6 +592,11 @@ function textoPago(producto, settings, precio, opciones = {}) {
 
 function textoDespuesMuestra(producto, precio) {
   const p = infoPack(producto);
+  if (producto === 'odontologia') {
+    const [a, b] = preciosPlanes(precio < precioNormal('odontologia', 'personalizado'), 'odontologia');
+    return `Ahí puedes ver toda la carpeta Res. 3100 y generar gratis tu planilla *ODO-01 de Control de Ciclos de Autoclave* con el nombre y NIT/REPS de tu consultorio odontológico 🖨️\n\n` +
+      `Si te gusta, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (4 meses de planillas ya diligenciadas): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'drogueria') {
     const [a, b] = preciosPlanes(precio < precioNormal('drogueria', 'personalizado'), 'drogueria');
     return `Ahí puedes ver toda la carpeta Res. 1403 y generar gratis tu planilla *FAR-01 de Temperatura Ambiente y Humedad* con el nombre y NIT de tu droguería 🖨️\n\n` +
@@ -573,7 +628,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -677,7 +732,30 @@ function textoSeguimientoDrogueria(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 💊`;
 }
 
+function textoSeguimientoOdontologia(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'odontologia');
+  const normal = (id) => precioNormal('odontologia', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 🦷`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo los dos planes de Bioseguridad Odontología Res. 3100 con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 🦷`;
+  }
+  if (paso === 2) {
+    return `Así quedan tus planillas Res. 3100 con el nombre y REPS de tu consultorio odontológico 👆\n\n¿Quieres generar gratis tu planilla ODO-01 de Control de Autoclave? Entra aquí:\n${enlaceVistaPrevia('odontologia')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 En visitas de Habilitación (Res. 3100/2019) a consultorios odontológicos siempre revisan el Manual de Bioseguridad, la trazabilidad del autoclave y esporas (ODO-01/ODO-02), desinfección de unidad dental y PGIRASA (RH1).\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 🦷`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🦷`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'odontologia') return textoSeguimientoOdontologia(paso, precio, lead);
   if (producto === 'drogueria') return textoSeguimientoDrogueria(paso, precio, lead);
   if (producto === 'turismo') return textoSeguimientoTurismo(paso, precio, lead);
   if (producto === 'bioseguridad') return textoSeguimientoBioseguridad(paso, precio, lead);

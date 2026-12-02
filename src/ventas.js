@@ -19,12 +19,13 @@ function preciosPropios(producto) {
   return p && p.precioPropio ? p : null;
 }
 
-// Módulo de planes de cada producto: moldes, sanidad, bioseguridad y turismo
+// Módulo de planes de cada producto: moldes, sanidad, bioseguridad, turismo y drogueria
 function planesDe(producto) {
   if (producto === 'moldes') return require('./planes');
   if (producto === 'sanidad') return require('./sanidad/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   if (producto === 'turismo') return require('./turismo/planes');
+  if (producto === 'drogueria') return require('./drogueria/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -34,7 +35,7 @@ function conPlanes(producto) {
 }
 
 // Moldes con planes (src/planes.js): Emprendedor y Taller Master tienen precio propio; el Básico usa el del panel.
-// Sanidad, Bioseguridad y Turismo: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
+// Sanidad, Bioseguridad, Turismo y Droguería: siempre por plan; sin plan elegido vale lo del Plan Personalizado.
 function planMoldes(producto, plan) {
   if (producto === 'sanidad') {
     const S = require('./sanidad/planes');
@@ -47,6 +48,10 @@ function planMoldes(producto, plan) {
   if (producto === 'turismo') {
     const T = require('./turismo/planes');
     return T.PLANES[plan] || T.PLANES.personalizado;
+  }
+  if (producto === 'drogueria') {
+    const F = require('./drogueria/planes');
+    return F.PLANES[plan] || F.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -124,7 +129,22 @@ const INCLUYE_TURISMO = {
   llave: 'el Kit RNT + Manual NTS-TS 002 completo, 6 carteles para enmarcar y las planillas TUR-01 a TUR-06 de 4 meses ya diligenciadas (consumos, residuos, mantenimiento, satisfacción y chequeo RNT), listas para imprimir y archivar',
 };
 
+const INCLUYE_DROGUERIA = {
+  personalizado: 'el Manual de Procesos y Procedimientos (Res. 1403/2007) en PDF y Word editable, cronograma anual, 6 carteles normativos, checklist IVC y las 6 planillas FAR-01 a FAR-06 personalizadas con el nombre, NIT y Director Técnico de tu droguería',
+  llave: 'el Manual Res. 1403 completo, 6 carteles y las planillas FAR-01 a FAR-06 de 4 meses ya diligenciadas (Temp/Humedad AM y PM, Nevera 2-8 °C, Actas de Recepción Técnica, FEFO y limpieza), listas para imprimir y firmar',
+};
+
 function infoPack(producto) {
+  if (producto === 'drogueria') {
+    return {
+      producto,
+      nombre: 'Manual de Procesos Res. 1403 y Planillas para Droguerías 2026-2027',
+      emoji: '💊',
+      queIncluye: INCLUYE_DROGUERIA.personalizado,
+      incluye: INCLUYE_DROGUERIA,
+      registros: require('./drogueria/contenido').REGISTROS,
+    };
+  }
   if (producto === 'turismo') {
     return {
       producto,
@@ -191,6 +211,16 @@ function infoPack(producto) {
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
 function conocimiento(producto) {
   const p = infoPack(producto);
+  if (producto === 'drogueria') {
+    const F = require('./drogueria/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para droguerías independientes, farmacias-droguerías, tiendas naturistas y depósitos en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos de la droguería (nombre, NIT o cédula, dirección, ciudad, Director Técnico — Regente o Expendedor —, áreas delimitadas y neveras de cadena de frío).
+PLANES (pago único):
+- ${F.personalizado.nombre}: ${cop(F.personalizado.precio)}. Incluye ${INCLUYE_DROGUERIA.personalizado}.
+- ${F.llave.nombre}: ${cop(F.llave.precio)}. Incluye todo lo anterior + las planillas FAR-01 a FAR-06 de 4 meses ya diligenciadas automáticamente (Temperatura Ambiente 15-25 °C y Humedad 45-65 % AM y PM, Nevera Cadena de Frío 2-8 °C, Actas de Recepción Técnica, FEFO y limpieza), listas solo para imprimir y firmar. Quien compre el Personalizado puede subir al Llave en Mano pagando la diferencia (${cop(F.llave.precio - F.personalizado.precio)}).
+CONTENIDO EXACTO: Manual de Procesos y Procedimientos conforme a la Resolución 1403 de 2007 y Decreto 780 de 2016 (PDF y Word .docx editable), selección, adquisición, recepción técnica INVIMA, almacenamiento FIFO/FEFO, control ambiental, dispensación, devoluciones, PGIRASA, módulo opcional de inyectología, cronograma anual, 6 carteles normativos, checklist IVC Secretaría de Salud y planillas ${p.registros.map((r) => `${r.codigo} ${r.titulo}`).join('; ')}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente abre un enlace, escribe el nombre y NIT de su droguería y descarga gratis su planilla FAR-01 de Temperatura Ambiente y Humedad personalizada.
+NO INCLUYE (dilo con honestidad si preguntan): certificados externos (calibración ONAC de termohigrómetros, fumigación, manifiestos del gestor PGIRASA ni la credencial del Director Técnico — el documento sale con el espacio listo para la firma del Regente o Expendedor de la droguería).`;
+  }
   if (producto === 'turismo') {
     const T = require('./turismo/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para viviendas turísticas (Airbnb, apartaestudios, fincas), glampings, hostales y hoteles en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del alojamiento (nombre, NIT o cédula, número RNT, dirección, ciudad, habitaciones y anfitrión).
@@ -263,6 +293,9 @@ function host() {
 
 function imagenes(producto) {
   const h = host();
+  if (producto === 'drogueria') {
+    return { catalogo: `${h}/descargas/muestras/img/drogueria_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/drogueria_2_planillas.jpg` };
+  }
   if (producto === 'turismo') {
     return { catalogo: `${h}/descargas/muestras/img/turismo_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/turismo_2_planillas.jpg` };
   }
@@ -293,7 +326,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') return []; // su muestra es la vista previa interactiva (enlaceVistaPrevia)
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) return []; // vista previa interactiva
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -316,13 +349,15 @@ function cuentas(settings) {
 }
 
 // Qué es la muestra gratis, en pocas palabras (para reenvíos y para la IA)
-// Vista previa gratis de sanidad, bioseguridad o turismo
+// Vista previa gratis de sanidad, bioseguridad, turismo o drogueria
 function enlaceVistaPrevia(producto = 'sanidad') {
+  if (producto === 'drogueria') return `${host()}/prueba-drogueria`;
   if (producto === 'turismo') return `${host()}/prueba-turismo`;
   return producto === 'bioseguridad' ? `${host()}/prueba-bioseguridad` : `${host()}/prueba-sanidad`;
 }
 
 function descripcionMuestra(producto) {
+  if (producto === 'drogueria') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('drogueria')}), donde escribes el nombre y NIT de tu droguería y descargas gratis tu planilla FAR-01 de Temperatura y Humedad`;
   if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
   if (producto === 'bioseguridad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('bioseguridad')}), donde escribes el nombre y NIT de tu salón o barbería y descargas gratis tu planilla BIO-01 de esterilización`;
   if (producto === 'sanidad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('sanidad')}), donde escribes el nombre y el NIT de tu negocio y descargas tu planilla de recepción de materias primas`;
@@ -385,7 +420,16 @@ function textoPitchTurismo(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* tu planilla con el nombre y RNT de tu alojamiento. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchDrogueria(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'drogueria');
+  return `💊 *Manual de Procesos y Planillas 2026-2027 para Droguerías y Farmacias* (Res. 1403 de 2007 y Dec. 780 de 2016), personalizado con el nombre, NIT y Director Técnico de tu local: Manual en PDF + Word editable, 6 carteles normativos, checklist IVC y planillas FAR-01 a FAR-06 (Temperatura Ambiente, Humedad, Nevera 2-8 °C, Recepción Técnica y FEFO)\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: todo personalizado con tus datos; tu equipo llena las planillas día a día\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: *¿Tienes poco tiempo?* Servicio Plus: ¡entregamos tus planillas de *4 meses* ya diligenciadas (Temp/Humedad AM y PM, Nevera 2-8 °C, Actas y limpieza), listas para imprimir y firmar!\n` +
+    `🎁 Antes de pagar, genera *gratis* tu planilla FAR-01 con el nombre y NIT de tu droguería. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
+  if (producto === 'drogueria') return textoPitchDrogueria(lead);
   if (producto === 'turismo') return textoPitchTurismo(lead);
   if (producto === 'bioseguridad') return textoPitchBioseguridad(lead);
   if (producto === 'sanidad') return textoPitchSanidad(lead);
@@ -425,7 +469,7 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
@@ -464,6 +508,12 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Envíame la captura del comprobante por este chat y te llega tu enlace personal con el plan que corresponde al valor ${p.emoji}` +
       (opciones.ofrecerMuestra ? `\n\n_¿Prefieres ver antes una muestra gratis? Escribe *MUESTRA*._` : '');
   }
+  if (producto === 'drogueria') {
+    const pl = require('./drogueria/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu droguería y descargar ${INCLUYE_DROGUERIA[pl.id]} 💊` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis tu planilla FAR-01 con el nombre y NIT de tu droguería._` : '');
+  }
   if (producto === 'turismo') {
     const pl = require('./turismo/planes').info(opciones.plan || 'personalizado');
     return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -492,6 +542,11 @@ function textoPago(producto, settings, precio, opciones = {}) {
 
 function textoDespuesMuestra(producto, precio) {
   const p = infoPack(producto);
+  if (producto === 'drogueria') {
+    const [a, b] = preciosPlanes(precio < precioNormal('drogueria', 'personalizado'), 'drogueria');
+    return `Ahí puedes ver toda la carpeta Res. 1403 y generar gratis tu planilla *FAR-01 de Temperatura Ambiente y Humedad* con el nombre y NIT de tu droguería 🖨️\n\n` +
+      `Si te gusta, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (4 meses de planillas ya diligenciadas): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'turismo') {
     const [a, b] = preciosPlanes(precio < precioNormal('turismo', 'personalizado'), 'turismo');
     return `Ahí puedes ver todos los documentos del Kit RNT y generar gratis tu planilla *TUR-01 de Control de Agua y Energía* con el nombre y RNT de tu alojamiento 🖨️\n\n` +
@@ -518,7 +573,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (producto === 'sanidad' || producto === 'bioseguridad' || producto === 'turismo') {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria'].includes(producto)) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -600,7 +655,30 @@ function textoSeguimientoTurismo(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏡`;
 }
 
+function textoSeguimientoDrogueria(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'drogueria');
+  const normal = (id) => precioNormal('drogueria', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 💊`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo los dos planes de Droguería Res. 1403 con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 💊`;
+  }
+  if (paso === 2) {
+    return `Así quedan tus planillas Res. 1403 con el nombre y NIT de tu droguería 👆\n\n¿Quieres generar gratis tu planilla FAR-01 de Temperatura y Humedad? Entra aquí:\n${enlaceVistaPrevia('drogueria')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 En visitas IVC de Secretaría de Salud a droguerías siempre revisan el Manual Res. 1403, las planillas AM/PM de Temperatura, Humedad y Nevera (2-8 °C), y las Actas de Recepción Técnica.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 💊`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 💊`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'drogueria') return textoSeguimientoDrogueria(paso, precio, lead);
   if (producto === 'turismo') return textoSeguimientoTurismo(paso, precio, lead);
   if (producto === 'bioseguridad') return textoSeguimientoBioseguridad(paso, precio, lead);
   if (producto === 'sanidad') return textoSeguimientoSanidad(paso, precio, lead);

@@ -158,10 +158,20 @@ function contenidoTurismo() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo };
+function contenidoDrogueria() {
+  return {
+    titulo: 'Manual de Procesos Res. 1403 · Droguerías', emoji: '💊',
+    intro: 'Manual de Procesos y Procedimientos (Res. 1403 de 2007), 6 carteles normativos y planillas FAR-01 a FAR-06 con los datos de tu droguería.',
+    nota: 'Los documentos se generan con los datos de tu droguería y Director Técnico.',
+    items: [],
+  };
+}
 
-// Planes del producto del acceso (moldes, sanidad, bioseguridad o turismo)
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria };
+
+// Planes del producto del acceso
 function modPlanes(producto) {
+  if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'turismo') return require('./turismo/planes');
   if (producto === 'bioseguridad') return require('./bioseguridad/planes');
   return producto === 'sanidad' ? require('./sanidad/planes') : require('./planes');

@@ -61,6 +61,31 @@ const PRODUCTOS = {
     keywords: /(mueble|melamina|carpinter|ebanist|cl[oó]set|vestier|vestidor|alacena|cocinas? integral|escritorio|despiece|tablero|aglomerado|madecentro|zapater[oa]|tocador|repisa|cajonera|organizador de cubos|planos? (de|para) (mueble|cocina|cl[oó]set|cama|escritorio))/i
   },
 
+  // 💊 MANUAL DE PROCESOS Y PLANILLAS PARA DROGUERÍAS Y FARMACIAS (Res. 1403/2007)
+  // Dos planes (src/drogueria/planes.js): Personalizado $59.900 ($44.900) y Llave en Mano $89.900 ($69.900)
+  drogueria: {
+    id: 'drogueria',
+    nombre: 'Manual de Procesos Res. 1403 y Planillas para Droguerías 2026-2027',
+    emoji: '💊',
+    etiqueta: 'Droguerías',
+    color: '#2563eb',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_DROGUERIA) || 59900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_DROGUERIA) || 44900,
+    metaIds: [
+      '120250732261680743', // Campaña: [COL] - Venta WA - Manual Procesos Droguerias Res 1403 $59.900 - CBO
+      '120250732262520743', // Conjunto 1: [D1-INT] - Droguerias y Sector Salud Colombia 24-62
+      '120250732280360743', // Conjunto 2: [D2-ADV] - Droguerias y Regentes Advantage+ Colombia 24-65
+      '120250732281420743', // Anuncio [D1-A1-Carpeta1403]
+      '120250732283120743', // Anuncio [D1-A2-NeonIVC]
+      '120250732284090743', // Anuncio [D1-A3-Pack1403]
+      '120250732284980743', // Anuncio [D2-A1-Carpeta1403]
+      '120250732286070743', // Anuncio [D2-A2-NeonIVC]
+      '120250732287360743'  // Anuncio [D2-A3-Pack1403]
+    ],
+    keywords: /(droguer[ií]a|farmacia|farmac[eé]utic|regente|expendedor de drogas|\b1403\b|termohigr[oó]metro|humedad relativa|cadena de fr[ií]o|recepci[oó]n t[eé]cnica|dispensaci[oó]n|inyectolog[ií]a|\bfefo\b|semaforizaci[oó]n|medicamentos vencidos)/i
+  },
+
   // 🏡 KIT RNT + MANUAL DE SOSTENIBILIDAD TURÍSTICA (NTS-TS 002) PARA AIRBNB, GLAMPINGS Y HOTELES
   // Dos planes (src/turismo/planes.js): Personalizado $59.900 ($44.900) y Llave en Mano $89.900 ($69.900)
   turismo: {
@@ -171,6 +196,7 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
+  drogueria: /\b(drogueria|farmacia|1403|regente|termohigrometro|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glamping|hotel|hostal|vivienda turistica|sostenibilidad|escnna|nts-ts|002|alojamiento)\b/,
   bioseguridad: /\b(bioseguridad|peluqueria|barberia|salon de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
   sanidad: /\b(saneamiento|sanidad|planillas?|bpm|secretaria de salud)\b/,
@@ -186,8 +212,8 @@ function productoPedido(texto) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// Orden para las palabras clave: turismo y bioseguridad antes que sanidad.
-const ORDEN_PALABRAS = ['turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+// Orden para las palabras clave: drogueria, turismo y bioseguridad antes que sanidad.
+const ORDEN_PALABRAS = ['drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

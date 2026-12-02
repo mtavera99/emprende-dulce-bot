@@ -130,6 +130,7 @@ app.get(['/acceso/:token', '/prueba/:token'], (req, res) => {
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'sanidad') return res.redirect('/prueba-sanidad');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'bioseguridad') return res.redirect('/prueba-bioseguridad');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'turismo') return res.redirect('/prueba-turismo');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'drogueria') return res.redirect('/prueba-drogueria');
   res.send(st.acceso.tipo === 'prueba' ? paginaAcceso.paginaPrueba(st.acceso) : paginaAcceso.paginaCompleta(st.acceso, { guardado: req.query.ok === '1' }));
 });
 
@@ -248,6 +249,8 @@ require('./sanidad/rutas').montar(app, { alGuardar: (a, primera) => conversation
 require('./bioseguridad/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Kit RNT + Sostenibilidad Turística (turismo): Airbnb, viviendas turísticas, glampings y hoteles
 require('./turismo/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Manual de Procesos Res. 1403 (drogueria): droguerías y farmacias minoristas
+require('./drogueria/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

@@ -426,7 +426,7 @@ const store = {
     const ahora = Date.now();
     const M = 60 * 1000;
     const H = 60 * M;
-    const ESPERA = { 1: 25 * M, 2: 3 * H, 3: 6 * H, 4: 18 * H };
+    const ESPERA = { 1: 25 * M, 2: 2 * H, 3: 6 * H, 4: 18 * H };
     const candidatos = [];
 
     for (const [phone, lead] of Object.entries(leads)) {

@@ -131,7 +131,14 @@ const PRODUCTOS = {
       '120250717567290743', // Anuncio [T1-A3-PackRNT]
       '120250717567390743', // Anuncio [T2-A1-CarpetaRNT]
       '120250717567470743', // Anuncio [T2-A2-NeonRNT]
-      '120250717567500743'  // Anuncio [T2-A3-PackRNT]
+      '120250717567500743', // Anuncio [T2-A3-PackRNT]
+      '120250750012900743', // Campaña VENTAS CAPI: [COL] - VENTAS CAPI - Kit RNT Sostenibilidad Airbnb Hoteles $59.900 - CBO
+      '120250750013280743', // Conjunto 1: [T1-SALES-INT] Airbnb, Booking y Hoteles COL 25-65
+      '120250750014000743', // Conjunto 2: [T2-SALES-ADV] Advantage+ Alojamientos Turisticos COL 25-65
+      '120250750016040743', // Anuncio [T1-SALES-A1-CarpetaRNT]
+      '120250750016640743', // Anuncio [T1-SALES-A3-PackRNT]
+      '120250750017500743', // Anuncio [T2-SALES-A1-CarpetaRNT]
+      '120250750018880743'  // Anuncio [T2-SALES-A3-PackRNT]
     ],
     keywords: /(\brnt\b|airbnb|vivienda tur[ií]stica|glamping|hostal|apartahotel|hotel|alojamiento tur[ií]stico|hospedaje|sostenibilidad tur[ií]stica|nts[\s-]*ts[\s-]*002|escnna|mincit|fontur|\btra\b|renta corta)/i
   },

@@ -84,4 +84,63 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
   }
 }
 
-module.exports = { sendPurchase, getConfig, sha256 };
+/**
+ * Envía un evento InitiateCheckout a Meta CAPI cuando el cliente pide los datos de pago.
+ * Nunca lanza excepciones para no afectar el flujo de WhatsApp.
+ */
+async function sendInitiateCheckout({ phone, value, lead, producto }) {
+  const cfg = getConfig();
+  if (!cfg.enabled) return { ok: false, skipped: true, reason: 'META_CAPI_TOKEN no configurado' };
+
+  try {
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    const val = Number(value) || 0;
+    if (!cleanPhone || val <= 0) return { ok: false, skipped: true, reason: 'Datos incompletos' };
+
+    const ref = (lead && lead.referral) || {};
+    const ctwaClid = (lead && lead.ctwaClid) || ref.ctwa_clid || null;
+    const prodId = producto || (lead && lead.producto) || 'moldes';
+    const eventId = `ic_${prodId}_${cleanPhone}_${Math.floor(Date.now() / (6 * 3600 * 1000))}`;
+
+    const userData = { ph: [sha256(cleanPhone)], country: [sha256('co')] };
+    if (ctwaClid) userData.ctwa_clid = String(ctwaClid);
+
+    const event = {
+      event_name: 'InitiateCheckout',
+      event_time: Math.floor(Date.now() / 1000),
+      event_id: eventId,
+      action_source: ctwaClid ? 'business_messaging' : 'other',
+      user_data: userData,
+      custom_data: {
+        currency: 'COP',
+        value: val,
+        content_name: prodId,
+        content_ids: [prodId],
+        content_type: 'product'
+      }
+    };
+    if (ctwaClid) event.messaging_channel = 'whatsapp';
+
+    const payload = { data: [event] };
+    if (cfg.testCode) payload.test_event_code = cfg.testCode;
+
+    const url = `https://graph.facebook.com/${API_VERSION}/${cfg.pixelId}/events?access_token=${encodeURIComponent(cfg.token)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error(`[META CAPI IC ERROR] HTTP ${res.status}:`, JSON.stringify(body).slice(0, 250));
+      return { ok: false, status: res.status, error: body };
+    }
+    console.log(`[META CAPI] ✅ InitiateCheckout enviado ($${val} COP, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'})`);
+    return { ok: true, events_received: body.events_received };
+  } catch (err) {
+    console.error('[META CAPI IC ERROR]:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256 };

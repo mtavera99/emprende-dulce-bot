@@ -687,6 +687,11 @@ Sofía:`;
       planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null }));
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', precioOfrecido: ventas.precioDe(lead) === monto ? monto : (lead.precioOfrecido || monto), precioProducto: lead.producto || null,
       rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
+    // Disparar InitiateCheckout a Meta CAPI (máx. 1 vez por producto) para alimentar campañas de Ventas CAPI
+    if (lead.capiIcProducto !== (lead.producto || 'helados')) {
+      store.saveLead(phone, { capiIcProducto: lead.producto || 'helados' });
+      metaCapi.sendInitiateCheckout({ phone, value: monto, lead, producto: lead.producto || 'helados' }).catch(() => {});
+    }
     // El pedido solo se crea cuando el cliente envía el comprobante (handleImageMessage).
   }
 

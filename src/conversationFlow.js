@@ -324,8 +324,8 @@ class ConversationFlow {
     const ofrecioDatos = lead.step === 'DATOS_OFRECIDOS' || (ultBot && ventas.ofreceDatosPago(ultBot.text || ''));
     if (pitchYaEnviado && ofrecioDatos && ventas.aceptaDatosPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
 
-    // F. Pide el descuento que se le ofreció en el seguimiento
-    const ofrecioDescuento = (lead.precioOfrecido && lead.precioOfrecido < ventas.precioNormal(producto, lead.plan)) || (lead.seguimientosEnviados || 0) >= 1;
+    // F. Pide el descuento que se le ofreció en el seguimiento (ahora el descuento entra en el paso 2)
+    const ofrecioDescuento = (lead.precioOfrecido && lead.precioOfrecido < ventas.precioNormal(producto, lead.plan)) || (lead.seguimientosEnviados || 0) >= 2;
     if (ofrecioDescuento && ventas.esPedidoDescuento(text)) {
       if (conPlanes && !lead.plan) store.saveLead(phone, { descuentoPlanes: true });
       if (!lead.precioOfrecido || ventas.precioDe(lead) >= ventas.precioNormal(producto, lead.plan)) store.setLeadPrecio(phone, ventas.precioDescuento(producto, lead.plan));

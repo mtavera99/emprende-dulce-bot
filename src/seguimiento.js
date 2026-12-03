@@ -30,8 +30,9 @@ async function ejecutarSeguimientos() {
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || store.compradorDe(phone, actual.producto) || accesos.completoDe(phone, actual.producto) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
-      // El descuento se ofrece desde el paso 1; quien ya tenía un precio menor (p. ej. $7.000) lo conserva
-      if (paso === 1 || paso === 3) {
+      // Paso 1 (25 min): muestra visual / vista previa gratis SIN descuento (protege precio lleno mientras está caliente)
+      // Paso 2 (3 h) y Paso 3 (6 h): ahí sí entra el descuento; quien ya tenía un precio menor lo conserva
+      if (paso === 2 || paso === 3) {
         // Moldes con planes y sin plan elegido: el descuento se muestra en los 3 planes; se acepta desde el del Básico
         if (ventas.conPlanes(producto) && !actual.plan) store.saveLead(phone, { descuentoPlanes: true });
         if (!actual.precioOfrecido || ventas.precioDe(actual) >= ventas.precioNormal(producto, actual.plan)) store.setLeadPrecio(phone, ventas.precioDescuento(producto, actual.plan));
@@ -59,7 +60,7 @@ async function ejecutarSeguimientos() {
         // Si falló con todos los idiomas, cae al texto normal de seguimiento 4/4 para no atascar el paso 4
       }
 
-      if (paso === 2) {
+      if (paso === 1) {
         const img = ventas.imagenes(producto);
         if (producto === 'moldes') {
           await enviarImagen(phone, img.portada);
@@ -80,8 +81,10 @@ async function ejecutarSeguimientos() {
         store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
       }
 
-      let texto = ventas.textoSeguimiento(paso, producto, precio, store.getLead(phone) || {});
-      if (paso === 2 && actual.muestraEnviada && !['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
+      // En ventas.textoSeguimiento: plantilla 2 = muestra visual/prueba gratis, plantilla 1 = oferta con descuento
+      const pasoTexto = paso === 1 ? 2 : paso === 2 ? 1 : paso;
+      let texto = ventas.textoSeguimiento(pasoTexto, producto, precio, store.getLead(phone) || {});
+      if (paso === 1 && actual.muestraEnviada && !['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
         texto = texto.split('\n\n')[0] + `\n\nLa muestra gratis te la envié arriba. ¿Te paso los datos para el pack completo por *${ventas.cop(precio)}*?`;
       }
       await waService.sendTextMessage(phone, texto);

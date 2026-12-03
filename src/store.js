@@ -424,8 +424,9 @@ const store = {
   //   si ya pasaron 18 h se salta directo al último paso. El horario de silencio lo controla seguimiento.js
   obtenerCandidatosSeguimiento() {
     const ahora = Date.now();
-    const H = 60 * 60 * 1000;
-    const ESPERA = { 1: 2 * H, 2: 4 * H, 3: 6 * H, 4: 18 * H };
+    const M = 60 * 1000;
+    const H = 60 * M;
+    const ESPERA = { 1: 25 * M, 2: 3 * H, 3: 6 * H, 4: 18 * H };
     const candidatos = [];
 
     for (const [phone, lead] of Object.entries(leads)) {

@@ -225,10 +225,10 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
-  odontologia: /\b(odontolog\w*|clinica dental|consultorio dental|autoclave|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
-  drogueria: /\b(drogueria|farmacia|1403|regente|termohigrometro|cadena de frio|inyectologia|recepcion tecnica)\b/,
-  turismo: /\b(rnt|airbnb|glamping|hotel|hostal|vivienda turistica|sostenibilidad|escnna|nts-ts|002|alojamiento)\b/,
-  bioseguridad: /\b(bioseguridad|peluqueria|barberia|salon de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
+  odontologia: /\b(odontolog\w*|clinicas? dentales?|consultorios? (dentales?|odontolog\w*)|autoclaves?|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
+  drogueria: /\b(droguerias?|farmacias?|1403|regentes?|termohigrometros?|cadena de frio|inyectologia|recepcion tecnica)\b/,
+  turismo: /\b(rnt|airbnb|glampings?|hoteles?|hostales?|viviendas? turisticas?|sostenibilidad|escnna|nts-ts|002|alojamientos?)\b/,
+  bioseguridad: /\b(bioseguridad|peluquerias?|barberias?|salones? de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
   sanidad: /\b(saneamiento|sanidad|planillas?|bpm|secretaria de salud)\b/,
   muebles: /\b(muebles?|melamina|carpinter\w*|ebanister\w*)\b/,
   moldes: /\b(moldes?|costura|patron(es)? de costura|modister\w*)\b/,

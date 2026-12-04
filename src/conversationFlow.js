@@ -290,9 +290,13 @@ class ConversationFlow {
       if (plan && pl.activo(plan)) return await this.elegirPlan(phone, plan, producto);
       if (producto === 'moldes' && num === '3' && lead.step === 'BOTONES_ENVIADOS') return await this.mostrarPlanes(phone);
     }
-    // Sanidad / Bioseguridad / Turismo / Droguería / Odontología: "PRUEBA", "probar", "demo" → vista previa gratis
-    if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto) && pitchYaEnviado && /^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text))) {
+    // Sanidad / Bioseguridad / Turismo / Droguería / Odontología: "PRUEBA", "probar", "demo", "quiero la prueba gratis..." → vista previa gratis al instante
+    if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto) && pitchYaEnviado && (/^(la |una |quiero (la |una )?|ver (la )?)?(prueba|probar|demo|vista previa)( gratis)?$/.test(ventas.normalizar(text)) || /\b(prueba gratis|vista previa|probar gratis|quiero la prueba|muestra gratis)\b/.test(ventas.normalizar(text)))) {
       return await this.enviarMuestra(phone, producto);
+    }
+    // Si ya vio el pitch/seguimiento y vuelve a escribir "quiero mi plan / manual / kit" sin hacer pregunta → enviar datos de pago directo
+    if (pitchYaEnviado && !/[?¿]/.test(text) && /\bquiero (mi |el |la )?(plan|manual|kit|paquete|pack)\b/.test(ventas.normalizar(text)) && !/\b(info|informacion|saber|pregun|duda)\b/.test(ventas.normalizar(text))) {
+      return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     }
     // Odontología: preguntas directas sobre Excel / Word / PDF / formato
     if (producto === 'odontologia' && pitchYaEnviado && /\b(excel|execel|exel|xlsx|word|docx|formato|archivos?)\b/.test(ventas.normalizar(text))) {
@@ -552,7 +556,7 @@ class ConversationFlow {
       const reglasVenta = opciones.comprador
         ? `- ESTE CLIENTE YA COMPRÓ. Nunca le pidas pago ni le des datos de cuenta. Ayúdalo con la descarga, la impresión o dudas del contenido. Su enlace personal es: ${opciones.enlace}`
         : `- Precio que se le ofreció a este cliente: ${ventas.cop(precio)} pago único.
-- NO escribas números de cuenta. Si el cliente quiere comprar o pagar, pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. No le preguntes otra vez si se los envías.
+- NO escribas números de cuenta. Si el cliente quiere comprar o pagar, dice "lo quiero", "quiero mi plan/manual/pack", pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. NUNCA respondas "¡De una! Te lo dejo en..." sin enviar ${MARCA_PAGO}. No le preguntes otra vez si se los envías.
 ${lead.muestraEnviada
     ? `- La muestra gratis (${ventas.descripcionMuestra(producto)}) ya se le envió más arriba en el chat. No la vuelvas a ofrecer; si no la ve, dile que escriba "no me llegó".`
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto) ? 'el enlace para generar una planilla con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}

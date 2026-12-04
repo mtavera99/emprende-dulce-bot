@@ -61,6 +61,54 @@ const PRODUCTOS = {
     keywords: /(mueble|melamina|carpinter|ebanist|cl[oó]set|vestier|vestidor|alacena|cocinas? integral|escritorio|despiece|tablero|aglomerado|madecentro|zapater[oa]|tocador|repisa|cajonera|organizador de cubos|planos? (de|para) (mueble|cocina|cl[oó]set|cama|escritorio))/i
   },
 
+  // 🚗 KIT DE DERECHOS DE PETICIÓN PARA FOTOMULTAS Y PRESCRIPCIÓN DE COMPARENDOS (Ley 769 / Sentencia C-038)
+  fotomultas: {
+    id: 'fotomultas',
+    nombre: 'Kit Fotomultas y Prescripción de Comparendos Colombia (Ley 769 / C-038)',
+    emoji: '🚗',
+    etiqueta: 'Fotomultas',
+    color: '#0284c7',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_FOTOMULTAS) || 39900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_FOTOMULTAS) || 29900,
+    metaIds: [
+      '120250764464220743', // Campaña: [COL] - Venta WA - Kit Fotomultas y Comparendos $39.900 - CBO
+      '120250764464660743', // Conjunto 1: [FM1-INT] Motocicletas y Automoviles COL 21-62
+      '120250764465000743', // Conjunto 2: [FM2-ADV] Advantage+ Conductores COL 21-65
+      '120250764465780743', // Anuncio FM1-AD1-Carpeta
+      '120250764466070743', // Anuncio FM2-AD1-Carpeta
+      '120250764466310743', // Anuncio FM1-AD2-Neon
+      '120250764466500743', // Anuncio FM2-AD2-Neon
+      '120250764466830743', // Anuncio FM1-AD3-Pack
+      '120250764466970743', // Anuncio FM2-AD3-Pack
+    ],
+    keywords: /(fotomulta|foto\s*multa|comparendo|simit|prescripci[oó]n.*(multa|comparendo|tr[aá]nsito)|c[\s-]*038|ley\s*769|multa.*tr[aá]nsito|secretar[ií]a de movilidad|fotodetecci[oó]n)/i
+  },
+
+  // 🏠 KIT BLINDAJE JURÍDICO PARA PROPIETARIOS / ARRENDADORES (Ley 820 de 2003)
+  arriendos: {
+    id: 'arriendos',
+    nombre: 'Kit Blindaje Jurídico para Propietarios / Arrendadores (Ley 820 de 2003)',
+    emoji: '🏠',
+    etiqueta: 'Arriendos',
+    color: '#0f766e',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_ARRIENDOS) || 49900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_ARRIENDOS) || 34900,
+    metaIds: [
+      '120250764467420743', // Campaña: [COL] - Venta WA - Kit Arrendadores Ley 820 $49.900 - CBO
+      '120250764467480743', // Conjunto 1: [AR1-INT] Propietarios Bienes Raices COL 26-65
+      '120250764483770743', // Conjunto 2: [AR2-ADV] Advantage+ Arrendadores COL 25-65
+      '120250764484320743', // Anuncio AR1-AD1-Carpeta
+      '120250764484450743', // Anuncio AR2-AD1-Carpeta
+      '120250764485940743', // Anuncio AR1-AD2-Neon
+      '120250764486360743', // Anuncio AR2-AD2-Neon
+      '120250764487310743', // Anuncio AR1-AD3-Pack
+      '120250764487680743', // Anuncio AR2-AD3-Pack
+    ],
+    keywords: /(arriendo|arrendamiento|arrendador|inquilino|ley\s*820|contrato de arriendo|pagar[eé].*arriendo|acta de entrega.*inmueble|codeudor|arrendar (mi|un) (apartamento|casa|local))/i
+  },
+
   // 🦷 KIT DE BIOSEGURIDAD, ESTERILIZACIÓN Y PGIRASA PARA ODONTOLOGÍA (Res. 3100/2019)
   // Dos planes (src/odontologia/planes.js): Personalizado $69.900 ($54.900) y Llave en Mano $99.900 ($79.900)
   odontologia: {
@@ -232,6 +280,8 @@ const PRODUCTOS = {
 // Palabras que nombran el producto sin ambigüedad. Con ellas el cliente puede pasar de un producto a otro
 // aunque ya tuviera uno (por ejemplo, quien preguntó por moldes y ahora pide muebles).
 const PIDE = {
+  fotomultas: /\b(fotomultas?|foto multas?|comparendos?|simit|c-?038|ley 769|fotodeteccion|multas? de transito)\b/,
+  arriendos: /\b(arriendos?|arrendamientos?|arrendadores?|inquilinos?|ley 820|contrato de arriendo)\b/,
   odontologia: /\b(odontolog\w*|clinicas? dentales?|consultorios? (dentales?|odontolog\w*)|autoclaves?|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
   drogueria: /\b(droguerias?|farmacias?|1403|regentes?|termohigrometros?|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glampings?|hoteles?|hostales?|viviendas? turisticas?|sostenibilidad|escnna|nts-ts|002|alojamientos?)\b/,
@@ -250,7 +300,7 @@ function productoPedido(texto) {
 }
 
 // Orden para las palabras clave: odontologia, drogueria, turismo y bioseguridad antes que sanidad.
-const ORDEN_PALABRAS = ['odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

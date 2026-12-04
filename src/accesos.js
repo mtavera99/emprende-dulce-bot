@@ -176,10 +176,30 @@ function contenidoOdontologia() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia };
+function contenidoFotomultas() {
+  return {
+    titulo: 'Kit Fotomultas y Prescripción de Comparendos · Ley 769', emoji: '🚗',
+    intro: 'Derecho de Petición de Prescripción, Revocatoria Sentencia C-038, Tutela, Recurso y Guía de radicación PQRSD personalizados con tu cédula y placa.',
+    nota: 'Los documentos se generan en PDF y Word editable con los datos de tu comparendo.',
+    items: [],
+  };
+}
+
+function contenidoArriendos() {
+  return {
+    titulo: 'Kit Blindaje para Propietarios · Arrendamiento Ley 820', emoji: '🏠',
+    intro: 'Contrato Vivienda Ley 820, Contrato Local Comercial, Acta de Inventario, Pagaré, Carta de Instrucciones y 4 Cartas Legales personalizados.',
+    nota: 'Los documentos se generan en PDF y Word editable con los datos de tu inmueble.',
+    items: [],
+  };
+}
+
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia, fotomultas: contenidoFotomultas, arriendos: contenidoArriendos };
 
 // Planes del producto del acceso
 function modPlanes(producto) {
+  if (producto === 'fotomultas') return require('./fotomultas/planes');
+  if (producto === 'arriendos') return require('./arriendos/planes');
   if (producto === 'odontologia') return require('./odontologia/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'turismo') return require('./turismo/planes');

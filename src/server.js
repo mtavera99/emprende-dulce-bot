@@ -132,6 +132,8 @@ app.get(['/acceso/:token', '/prueba/:token'], (req, res) => {
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'turismo') return res.redirect('/prueba-turismo');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'drogueria') return res.redirect('/prueba-drogueria');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'odontologia') return res.redirect('/prueba-odontologia');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'fotomultas') return res.redirect('/prueba-fotomultas');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'arriendos') return res.redirect('/prueba-arriendos');
   res.send(st.acceso.tipo === 'prueba' ? paginaAcceso.paginaPrueba(st.acceso) : paginaAcceso.paginaCompleta(st.acceso, { guardado: req.query.ok === '1' }));
 });
 
@@ -254,6 +256,10 @@ require('./turismo/rutas').montar(app, { alGuardar: (a, primera) => conversation
 require('./drogueria/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Bioseguridad, Esterilización y PGIRASA (odontologia): consultorios odontológicos Res. 3100
 require('./odontologia/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Kit Fotomultas y Prescripción de Comparendos (fotomultas): Ley 769/2002 + Sentencia C-038/2020
+require('./fotomultas/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Kit Blindaje para Propietarios / Arrendadores (arriendos): Ley 820 de 2003
+require('./arriendos/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

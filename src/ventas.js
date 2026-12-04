@@ -27,6 +27,8 @@ function planesDe(producto) {
   if (producto === 'turismo') return require('./turismo/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'odontologia') return require('./odontologia/planes');
+  if (producto === 'fotomultas') return require('./fotomultas/planes');
+  if (producto === 'arriendos') return require('./arriendos/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -57,6 +59,14 @@ function planMoldes(producto, plan) {
   if (producto === 'odontologia') {
     const O = require('./odontologia/planes');
     return O.PLANES[plan] || O.PLANES.personalizado;
+  }
+  if (producto === 'fotomultas') {
+    const FM = require('./fotomultas/planes');
+    return FM.PLANES[plan] || FM.PLANES.personalizado;
+  }
+  if (producto === 'arriendos') {
+    const AR = require('./arriendos/planes');
+    return AR.PLANES[plan] || AR.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -144,7 +154,35 @@ const INCLUYE_ODONTOLOGIA = {
   llave: 'el Manual Res. 3100 completo, 6 carteles clínicos y las planillas ODO-01 a ODO-06 de 4 meses ya diligenciadas (Ciclos Autoclave, Test Biológico de Esporas, Limpieza de Unidad Dental, Residuos RH1, Guardián y Temp/Humedad), listas para imprimir y firmar',
 };
 
+const INCLUYE_FOTOMULTAS = {
+  personalizado: 'el Derecho de Petición de Prescripción (>3 años, Art. 159 Ley 769), la Solicitud de Revocatoria Directa por Indebida Notificación y Sentencia C-038/2020 (PDF y Word editable) y la Guía de radicación gratuita PQRSD/SIMIT personalizados con tu cédula, placa y comparendo',
+  llave: 'todo el Plan Personalizado + la Acción de Tutela por silencio administrativo (15 días hábiles) + la Solicitud de Audiencia Virtual / Recurso de Reposición en PDF y Word editable, todo personalizado con tus datos',
+};
+
+const INCLUYE_ARRIENDOS = {
+  personalizado: 'el Contrato de Arrendamiento Vivienda Urbana blindado (Ley 820/2003), el Contrato de Local Comercial y el Acta de Entrega e Inventario Detallado (PDF y Word editable) personalizados con los datos de tu inmueble',
+  llave: 'todo el Plan Personalizado + Pagaré con Espacios en Blanco + Carta de Instrucciones (Art. 622 C.Co.) + Pack de 4 Cartas Legales (Mora, Preaviso 3 meses, Incremento IPC y Paz y Salvo) + Checklist Anti-Morosos, todo en PDF y Word editable',
+};
+
 function infoPack(producto) {
+  if (producto === 'fotomultas') {
+    return {
+      producto,
+      nombre: 'Kit de Derechos de Petición para Fotomultas y Prescripción de Comparendos Colombia (Ley 769 / C-038)',
+      emoji: '🚗',
+      queIncluye: INCLUYE_FOTOMULTAS.personalizado,
+      incluye: INCLUYE_FOTOMULTAS,
+    };
+  }
+  if (producto === 'arriendos') {
+    return {
+      producto,
+      nombre: 'Kit Blindaje Jurídico para Propietarios / Arrendadores Colombia (Ley 820 de 2003)',
+      emoji: '🏠',
+      queIncluye: INCLUYE_ARRIENDOS.personalizado,
+      incluye: INCLUYE_ARRIENDOS,
+    };
+  }
   if (producto === 'odontologia') {
     return {
       producto,
@@ -231,6 +269,24 @@ function infoPack(producto) {
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
 function conocimiento(producto) {
   const p = infoPack(producto);
+  if (producto === 'fotomultas') {
+    const FM = require('./fotomultas/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para conductores y motociclistas en Colombia con fotomultas o comparendos en SIMIT. Es digital: se entrega por este chat con un enlace personal donde ingresas tu nombre, cédula, placa, número y fecha de comparendo y Secretaría de Movilidad, y descargas al instante tus documentos listos para radicar gratis por internet.
+PLANES (pago único):
+- ${FM.personalizado.nombre}: ${cop(FM.personalizado.precio)}. Incluye ${INCLUYE_FOTOMULTAS.personalizado}.
+- ${FM.llave.nombre}: ${cop(FM.llave.precio)}. Incluye ${INCLUYE_FOTOMULTAS.llave}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente entra al enlace, escribe su placa y fecha del comparendo y descarga gratis su Diagnóstico Preliminar en PDF.
+NO INCLUYE (dilo con honestidad): representación presencial de abogado ni garantía absoluta de eliminación (son formatos jurídicos personalizados bajo Ley 769/2002 y Sentencia C-038/2020; la decisión final la toma la Secretaría de Movilidad o el juez según las pruebas del expediente).`;
+  }
+  if (producto === 'arriendos') {
+    const AR = require('./arriendos/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para propietarios de apartamentos, casas, apartaestudios o locales en Colombia que arriendan directo sin inmobiliaria. Es digital: se entrega por este chat con un enlace personal donde ingresas los datos de tu inmueble y descargas al instante tus contratos y formatos en PDF y Word editable.
+PLANES (pago único):
+- ${AR.personalizado.nombre}: ${cop(AR.personalizado.precio)}. Incluye ${INCLUYE_ARRIENDOS.personalizado}.
+- ${AR.llave.nombre}: ${cop(AR.llave.precio)}. Incluye ${INCLUYE_ARRIENDOS.llave}.
+VISTA PREVIA GRATIS: antes de pagar, el cliente entra al enlace, escribe su nombre y dirección del inmueble y descarga gratis su Acta de Entrega e Inventario en PDF.
+NO INCLUYE (dilo con honestidad): gastos de notaría (autenticación de firmas) ni representación judicial en demandas.`;
+  }
   if (producto === 'odontologia') {
     const O = require('./odontologia/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para consultorios odontológicos independientes, clínicas dentales, consultorios de ortodoncia, endodoncia y rehabilitación oral en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del consultorio (nombre, NIT o cédula, código REPS, dirección, ciudad, odontólogo responsable, número de unidades dentales, autoclave y gestor de residuos).
@@ -323,6 +379,12 @@ function host() {
 
 function imagenes(producto) {
   const h = host();
+  if (producto === 'fotomultas') {
+    return { catalogo: `${h}/descargas/muestras/img/fotomultas_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/fotomultas_2_pack.jpg` };
+  }
+  if (producto === 'arriendos') {
+    return { catalogo: `${h}/descargas/muestras/img/arriendos_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/arriendos_2_pack.jpg` };
+  }
   if (producto === 'odontologia') {
     return { catalogo: `${h}/descargas/muestras/img/odontologia_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/odontologia_2_planillas.jpg` };
   }
@@ -359,7 +421,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) return []; // vista previa interactiva
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) return []; // vista previa interactiva
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -384,6 +446,8 @@ function cuentas(settings) {
 // Qué es la muestra gratis, en pocas palabras (para reenvíos y para la IA)
 // Vista previa gratis de sanidad, bioseguridad, turismo, drogueria u odontologia
 function enlaceVistaPrevia(producto = 'sanidad') {
+  if (producto === 'fotomultas') return `${host()}/prueba-fotomultas`;
+  if (producto === 'arriendos') return `${host()}/prueba-arriendos`;
   if (producto === 'odontologia') return `${host()}/prueba-odontologia`;
   if (producto === 'drogueria') return `${host()}/prueba-drogueria`;
   if (producto === 'turismo') return `${host()}/prueba-turismo`;
@@ -391,6 +455,8 @@ function enlaceVistaPrevia(producto = 'sanidad') {
 }
 
 function descripcionMuestra(producto) {
+  if (producto === 'fotomultas') return `el enlace de la prueba gratis (${enlaceVistaPrevia('fotomultas')}), donde escribes tu placa y fecha del comparendo y descargas gratis tu Diagnóstico Preliminar en PDF`;
+  if (producto === 'arriendos') return `el enlace de la prueba gratis (${enlaceVistaPrevia('arriendos')}), donde escribes los datos de tu inmueble y descargas gratis tu Acta de Entrega e Inventario en PDF`;
   if (producto === 'odontologia') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('odontologia')}), donde escribes el nombre y NIT/REPS de tu consultorio odontológico y descargas gratis tu planilla ODO-01 de Control de Ciclos de Autoclave`;
   if (producto === 'drogueria') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('drogueria')}), donde escribes el nombre y NIT de tu droguería y descargas gratis tu planilla FAR-01 de Temperatura y Humedad`;
   if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
@@ -471,7 +537,25 @@ function textoPitchOdontologia(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* tu planilla ODO-01 con el nombre y NIT de tu consultorio. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchFotomultas(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'fotomultas');
+  return `🚗 *Kit de Derechos de Petición para Fotomultas y Prescripción de Comparendos* (Ley 769/2002 y Sentencia C-038/2020), personalizado al instante con tu Nombre, Cédula, Placa y Comparendo — sin pagar $300.000 a tramitadores:\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: Derecho de Petición de Prescripción (>3 años) + Revocatoria Directa Sentencia C-038 (PDF y Word editable) + Guía para radicar gratis por internet\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: Todo lo anterior + *Acción de Tutela* (si no responden en 15 días hábiles) + *Recurso de Reposición / Solicitud de Audiencia Virtual* (PDF y Word)\n` +
+    `🎁 Antes de pagar, genera *gratis* tu Diagnóstico Preliminar con tu placa y fecha del comparendo. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
+function textoPitchArriendos(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'arriendos');
+  return `🏠 *Kit Blindaje Jurídico para Propietarios que Arriendan Directo* (Ley 820 de 2003), personalizado al instante con los datos de tu apartamento, casa o local — sin pagar $450.000 en abogado ni inmobiliaria:\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: Contrato Vivienda Ley 820 blindado + Contrato Local Comercial + Acta de Entrega e Inventario (PDF y Word editable)\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: Todo lo anterior + *Pagaré en Blanco + Carta de Instrucciones* + *4 Cartas Legales* (Mora, Preaviso 3 meses, Incremento IPC y Paz y Salvo) + *Checklist Anti-Morosos*\n` +
+    `🎁 Antes de pagar, genera *gratis* tu Acta de Entrega e Inventario con la dirección de tu inmueble. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
+  if (producto === 'fotomultas') return textoPitchFotomultas(lead);
+  if (producto === 'arriendos') return textoPitchArriendos(lead);
   if (producto === 'odontologia') return textoPitchOdontologia(lead);
   if (producto === 'drogueria') return textoPitchDrogueria(lead);
   if (producto === 'turismo') return textoPitchTurismo(lead);
@@ -513,7 +597,7 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
@@ -551,6 +635,18 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Transfiere el valor del plan que quieras:\n${opciones.planes.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}*`).join('\n')}\n\n` +
       `Envíame la captura del comprobante por este chat y te llega tu enlace personal con el plan que corresponde al valor ${p.emoji}` +
       (opciones.ofrecerMuestra ? `\n\n_¿Prefieres ver antes una muestra gratis? Escribe *MUESTRA*._` : '');
+  }
+  if (producto === 'fotomultas') {
+    const pl = require('./fotomultas/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar tu cédula, placa y comparendo y descargar ${INCLUYE_FOTOMULTAS[pl.id]} 🚗` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes tu diagnóstico gratis? Escribe *PRUEBA* y lo generas con tu placa._` : '');
+  }
+  if (producto === 'arriendos') {
+    const pl = require('./arriendos/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu inmueble y descargar ${INCLUYE_ARRIENDOS[pl.id]} 🏠` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis tu Acta de Inventario._` : '');
   }
   if (producto === 'odontologia') {
     const pl = require('./odontologia/planes').info(opciones.plan || 'personalizado');
@@ -592,6 +688,16 @@ function textoPago(producto, settings, precio, opciones = {}) {
 
 function textoDespuesMuestra(producto, precio) {
   const p = infoPack(producto);
+  if (producto === 'fotomultas') {
+    const [a, b] = preciosPlanes(precio < precioNormal('fotomultas', 'personalizado'), 'fotomultas');
+    return `Ahí puedes generar *gratis* tu Diagnóstico Preliminar con tu placa y fecha del comparendo 🚗\n\n` +
+      `Si te sirve, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (incluye Tutela + Recurso): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
+  if (producto === 'arriendos') {
+    const [a, b] = preciosPlanes(precio < precioNormal('arriendos', 'personalizado'), 'arriendos');
+    return `Ahí puedes generar *gratis* tu Acta de Entrega e Inventario con la dirección de tu inmueble 🏠\n\n` +
+      `Si te sirve, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (incluye Pagaré + 4 Cartas Legales): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'odontologia') {
     const [a, b] = preciosPlanes(precio < precioNormal('odontologia', 'personalizado'), 'odontologia');
     return `Ahí puedes ver toda la carpeta Res. 3100 y generar gratis tu planilla *ODO-01 de Control de Ciclos de Autoclave* con el nombre y NIT/REPS de tu consultorio odontológico 🖨️\n\n` +
@@ -628,7 +734,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -754,7 +860,53 @@ function textoSeguimientoOdontologia(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🦷`;
 }
 
+function textoSeguimientoFotomultas(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'fotomultas');
+  const normal = (id) => precioNormal('fotomultas', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 🚗`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el Kit Fotomultas con descuento de hoy:\n${lista}\n\nResponde *1* o *2* y te paso los datos 🚗`;
+  }
+  if (paso === 2) {
+    return `Así quedan tus Derechos de Petición y Revocatoria C-038 listos para radicar gratis 👆\n\n¿Quieres generar *gratis* tu Diagnóstico Preliminar con tu placa? Entra aquí:\n${enlaceVistaPrevia('fotomultas')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 En Colombia los comparendos prescriben a los 3 años (Art. 159 Ley 769) y las fotomultas sin identificación plena del conductor o mal notificadas vulneran la Sentencia C-038/2020. No tienes que pagar $300.000 a un tramitador para radicar tus peticiones.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 🚗`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🚗`;
+}
+
+function textoSeguimientoArriendos(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'arriendos');
+  const normal = (id) => precioNormal('arriendos', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 🏠`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el Kit Blindaje para Propietarios (Ley 820) con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 🏠`;
+  }
+  if (paso === 2) {
+    return `Así quedan tu Contrato Ley 820, Pagaré y Acta de Inventario personalizados con tu inmueble 👆\n\n¿Quieres descargar *gratis* tu Acta de Entrega e Inventario? Entra aquí:\n${enlaceVistaPrevia('arriendos')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 Un contrato de papelería sin codeudor solidario, cláusula penal ejecutiva ni Pagaré con Carta de Instrucciones te puede costar meses de arriendo perdido si el inquilino incumple.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 🏠`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏠`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'fotomultas') return textoSeguimientoFotomultas(paso, precio, lead);
+  if (producto === 'arriendos') return textoSeguimientoArriendos(paso, precio, lead);
   if (producto === 'odontologia') return textoSeguimientoOdontologia(paso, precio, lead);
   if (producto === 'drogueria') return textoSeguimientoDrogueria(paso, precio, lead);
   if (producto === 'turismo') return textoSeguimientoTurismo(paso, precio, lead);

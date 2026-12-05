@@ -436,6 +436,17 @@ function documentosMuestra(producto) {
 }
 
 // ---------------------------------------------------------------------------- textos
+// QR de Nequi / Bre-B para pagar escaneando: QR_PAGO_URL en Render o la imagen en public/descargas/pago/
+function qrPagoUrl() {
+  const env = (process.env.QR_PAGO_URL || '').trim();
+  if (env) return env;
+  const fs = require('fs'), path = require('path');
+  for (const f of ['qr_nequi.png', 'qr_nequi.jpg']) {
+    if (fs.existsSync(path.join(__dirname, '../public/descargas/pago', f))) return `${host()}/descargas/pago/${f}`;
+  }
+  return null;
+}
+
 function cuentas(settings) {
   const num = settings.nequiNumero || '3058742138';
   return `💚 *Nequi / Llave / Bre-B:* \`${num}\`\n` +
@@ -1137,5 +1148,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

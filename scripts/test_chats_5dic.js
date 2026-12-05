@@ -72,6 +72,17 @@ const texto = (out) => out.map((e) => e.t).join(' ');
   out = await txt(d, 'Gracias por tu mensaje. En este momento no podemos responder, pero lo haremos lo antes posible 💬');
   check(out.length === 0, 'no le contesta a una respuesta automática');
 
+  // 5. QR de pago: si está configurado, va una sola vez después de las cuentas
+  process.env.QR_PAGO_URL = 'https://ejemplo.test/qr.png';
+  const e = '573001230005';
+  store.saveLead(e, { producto: 'moldes', status: 'INTERESADO', step: 'BOTONES_ENVIADOS', pitchPendiente: false, productoFijado: true });
+  store.agregarMensaje(e, { from: 'bot', text: 'pitch' });
+  out = await txt(e, 'Sí');
+  check(/Nequi/.test(texto(out)) && out.some((x) => x.tipo === 'imagen' && /qr\.png/.test(x.t)), 'con QR_PAGO_URL: cuentas + imagen del QR');
+  out = await flow.sendPaymentDetails(e, flow.getSettings(), 10000).then(() => enviados.slice(-1));
+  check(!(out[0].tipo === 'imagen'), 'el QR no se repite');
+  delete process.env.QR_PAGO_URL;
+
   console.log(fallos ? `\n✘ ${fallos} fallo(s)` : '\n✔ Todo bien');
   process.exit(fallos ? 1 : 0);
 })();

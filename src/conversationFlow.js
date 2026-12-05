@@ -858,6 +858,16 @@ Sofía:`;
     const linkPago = ventas.linkPago(lead.producto, lead.plan);
     if (linkPago) textoPago += `\n\n💳 ¿Prefieres pagar con *tarjeta o PSE*? Paga aquí: ${linkPago}\nY me envías la captura del pago aprobado.`;
     await this.decir(phone, textoPago);
+    // QR de Nequi / Bre-B: se manda una sola vez por cliente, justo después de las cuentas
+    const qr = ventas.qrPagoUrl();
+    if (qr && !lead.qrPagoEnviado) {
+      try {
+        const pie = '📲 ¿Más fácil con QR? Guarda esta imagen y en Nequi toca *$ → Código QR → Escanear → Imagen*, elige el QR, pon el valor y paga. También sirve en cualquier banco con Bre-B.';
+        await waService.sendImage(phone, qr, pie);
+        store.agregarMensaje(phone, { from: 'bot', text: `🖼️ [Imagen] QR de pago\n${pie}` });
+        store.saveLead(phone, { qrPagoEnviado: true });
+      } catch (e) { console.error(`[FLOW] No se pudo enviar el QR a +${phone}:`, e.message); }
+    }
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', precioOfrecido: ventas.precioDe(lead) === monto ? monto : (lead.precioOfrecido || monto), precioProducto: lead.producto || null,
       rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     // Disparar InitiateCheckout a Meta CAPI (máx. 1 vez por producto) para alimentar campañas de Ventas CAPI

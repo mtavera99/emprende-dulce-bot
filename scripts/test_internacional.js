@@ -141,6 +141,11 @@ function firmar(cuerpo, id = 'msg_' + Math.random().toString(36).slice(2), ts = 
   o = await txt(EC2, 'como pago?');
   check(o.some((e) => e.tipo === 'botones' && /Qué plan prefieres/.test(e.t)), 'pide pagar sin elegir plan: pregunta cuál con botones');
 
+  // 8b. Anuncio "muestra gratis": el primer mensaje ya pide la muestra → PDF de una y precios en dólares
+  const MX2 = '5215598765432';
+  o = await txt(MX2, 'Hola, quiero la muestra gratis de patrones 🎁');
+  check(o.some((e) => e.tipo === 'doc') && /US\$9\.99/.test(todo(o)) && sinPesos(o), 'primer mensaje "muestra gratis": envía el PDF y luego los precios en USD');
+
   // 9. Seguimientos: en dólares; el 4 con descuento 6.99 y el "1" después usa ese precio
   const EC3 = '593971111111';
   await txt(EC3, 'Hola, info de los patrones');

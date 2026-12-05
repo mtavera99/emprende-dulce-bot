@@ -693,7 +693,14 @@ Sofía:`;
       const p = internacional.pais(phone);
       store.saveLead(phone, { intl: true, pais: p && p.codigo, producto: 'moldes' });
     }
-    if (!pitchYaEnviado) return await this.enviarPitchIntl(phone);
+    if (!pitchYaEnviado) {
+      // Anuncio "muestra gratis": si el primer mensaje ya pide la muestra, se envía de una (luego van los precios)
+      if (ventas.esPedidoMuestra(text)) {
+        store.saveLead(phone, { status: 'INTERESADO', producto: 'moldes', pitchPendiente: false, intl: true });
+        return await this.enviarMuestra(phone, 'moldes');
+      }
+      return await this.enviarPitchIntl(phone);
+    }
     const n = ventas.normalizar(text);
     const plan = text.length <= 80 && !/[?¿]/.test(text) ? internacional.elegido(text) : null;
     if (plan) return await this.enviarLinkIntl(phone, plan);

@@ -34,7 +34,8 @@
 - Guía de activación y campañas MX/EC: `docs/CAMPANAS_INTL_MOLDES.md`.
 - **Whop configurado:** negocio renombrado a Novika, producto "Patrones de Costura PDF" (`prod_JZIawHrFZQz05`), webhook a `/webhooks/whop` activo, 4 variables WHOP_* en Render. Probado: el bot genera links de US$9.99 / 4.99 / 6.99.
 - **Campañas MX/EC ENCENDIDAS el 5-dic** (por pedido del dueño, antes del KYC de Whop): `[MX] Moldes USD - WA` (120250769614990743, $20.000/día) y `[EC] Moldes USD - WA` (120250769615750743, $15.000/día). Un anuncio estático cada una con imagen corregida a "Pago único: US$9.99" (copia local en `creatives/moldes_intl/`, carpeta fuera de Git). IDs agregados a `metaIds` de moldes.
-- Los videos "Master Moldes" **no sirven** fuera de Colombia: llevan "$10.000 PESOS" en pantalla y uno muestra la caja "AZ creativo" (marca de un competidor; no reusarlo en ningún país).
+- 5-dic: se sumaron 2 piezas por país (3 en total): video 2 reeditado (letrero cubierto con US$9.99 y cortado en 31 s, antes de que la voz diga el precio en pesos) y estático "Muestra GRATIS por WhatsApp". Si el primer mensaje pide la muestra, el bot la envía de una.
+- Los videos "Master Moldes" originales **no sirven** fuera de Colombia: llevan "$10.000 PESOS" en pantalla y uno muestra la caja "AZ creativo" (marca de un competidor; no reusarlo en ningún país).
 - `META_WABA_ID` ya está en Render.
 
 ## Pendientes

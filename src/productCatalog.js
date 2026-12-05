@@ -45,7 +45,11 @@ const PRODUCTOS = {
       '120250769615460743', // Anuncio: [MX] Estático +2.400 patrones US$9.99
       '120250769615750743', // Campaña: [EC] Moldes USD - WA
       '120250769615950743', // Conjunto: [EC] Mujeres - Costura - Ecuador
-      '120250769616460743'  // Anuncio: [EC] Estático +2.400 moldes US$9.99
+      '120250769616460743', // Anuncio: [EC] Estático +2.400 moldes US$9.99
+      '120250769713890743', // Anuncio: [MX] Video 31s patrones US$9.99
+      '120250769714210743', // Anuncio: [MX] Estático muestra gratis
+      '120250769714510743', // Anuncio: [EC] Video 31s moldes US$9.99
+      '120250769714610743'  // Anuncio: [EC] Estático muestra gratis
     ],
     // Detección por palabras clave en titular del anuncio o mensaje del cliente
     keywords: /(molde|patr[oó]n|costur|confecci|ropa|vestid|blusa|pantal|panties|lencer|coser|modist|talla|imprimir.*casa|hoja carta)/i

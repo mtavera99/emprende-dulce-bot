@@ -177,7 +177,7 @@ async function linkPago(phone, planId, lead = {}) {
   if (varianteFija && precio === pl.usd) body.variant_id = varianteFija;
   else {
     body.variant = { product_id: process.env.WHOP_PRODUCT_ID, initial_price: precio, currency: 'usd', billing_type: 'one_time',
-      title: `${pl.nombre} · Patrones de Costura PDF`, visibility: 'hidden' };
+      title: `Patrones PDF ${pl.nombre}`.slice(0, 30), visibility: 'hidden' };
   }
   const res = await fetch(`${API()}/checkout_configurations`, {
     method: 'POST',

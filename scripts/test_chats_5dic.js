@@ -83,6 +83,27 @@ const texto = (out) => out.map((e) => e.t).join(' ');
   check(!(out[0].tipo === 'imagen'), 'el QR no se repite');
   delete process.env.QR_PAGO_URL;
 
+  // 6. Lead de odontología pregunta "¿De qué planillas hablas?": no se pasa a Sanidad
+  const f = '573001230006';
+  store.saveLead(f, { producto: 'odontologia', status: 'INTERESADO', step: 'SEGUIMIENTO_3', pitchPendiente: false });
+  store.agregarMensaje(f, { from: 'bot', text: '[PLANTILLA HSM RECUPERACIÓN: seguimiento_odontologia_2026]' });
+  out = await txt(f, 'De que planillas hablas?');
+  check(store.getLead(f).producto === 'odontologia' && !/Saneamiento/.test(texto(out)), '"planillas" no cambia odontología a Sanidad');
+
+  // 7. Ya se le ofrecieron los datos y hace otra pregunta: se responde la duda, no se mandan las cuentas
+  process.env.GEMINI_API_KEY = 'prueba';
+  const fetchOrig = global.fetch;
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'No necesitas un ingeniero: tú misma lo presentas impreso en la visita, ya va con los datos de tu spa. ¿Te paso los datos para aprovechar la promo de $34.900?' }] } }] }) });
+  const g = '573001230007';
+  store.saveLead(g, { producto: 'bioseguridad', status: 'INTERESADO', step: 'DATOS_OFRECIDOS', pitchPendiente: false, productoFijado: true });
+  store.agregarMensaje(g, { from: 'bot', text: 'La norma pide revisarlo al menos una vez al año. ¿Te paso los datos para aprovechar la promo de $34.900?' });
+  out = await txt(g, 'Te pregunto y el manual lo da algún ingeniero o cómo puedo yo pasarlo en caso tal una visita');
+  check(/ingeniero/.test(texto(out)) && !/Nequi/.test(texto(out)) && !/Te paso los datos/.test(texto(out)), 'pregunta tras la oferta: responde la duda sin cuentas ni repetir la oferta');
+  // ...pero un "listo, de una" sí recibe las cuentas
+  out = await txt(g, 'Listo de una');
+  check(/Nequi/.test(texto(out)), '"Listo de una" tras la oferta: manda las cuentas');
+  global.fetch = fetchOrig; delete process.env.GEMINI_API_KEY;
+
   console.log(fallos ? `\n✘ ${fallos} fallo(s)` : '\n✔ Todo bien');
   process.exit(fallos ? 1 : 0);
 })();

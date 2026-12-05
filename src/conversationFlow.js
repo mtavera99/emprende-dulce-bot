@@ -672,10 +672,15 @@ Sofía:`;
         // No preguntar dos veces seguidas "¿te paso los datos?": si ya se le preguntó, se le mandan
         const previos = (conv?.messages || []).filter((m) => m.from !== 'cliente').slice(-3);
         if (previos.some((m) => ventas.ofreceDatosPago(m.text || ''))) {
-          console.warn(`[FLOW IA] Iba a preguntar otra vez por los datos a +${phone}; se envían.`);
-          return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
-        }
-        store.saveLead(phone, { step: 'DATOS_OFRECIDOS' });
+          // Si el cliente hizo una pregunta, se responde sin volver a ofrecer los datos (no se le mandan cuentas a una duda)
+          const sinOferta = ventas.quitarOfertaDatos(aiText);
+          if (ventas.aceptaDatosPago(userText) || !sinOferta) {
+            console.warn(`[FLOW IA] Iba a preguntar otra vez por los datos a +${phone}; se envían.`);
+            return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
+          }
+          console.warn(`[FLOW IA] Pregunta de +${phone} respondida sin repetir la oferta de datos.`);
+          aiText = sinOferta;
+        } else store.saveLead(phone, { step: 'DATOS_OFRECIDOS' });
       }
       if (!opciones.comprador) {
         // La IA no envía archivos: si dice que mandó la muestra, se manda de verdad (o se recuerda dónde está)

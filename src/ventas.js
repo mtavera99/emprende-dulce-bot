@@ -1020,6 +1020,15 @@ function ofreceDatosPago(texto) {
     /\b(datos|cuentas) (de pago|para (pagar|la transferencia))\b.{0,20}\?/.test(n);
 }
 
+// Quita de una respuesta de la IA la frase que vuelve a ofrecer los datos de pago ("¿Te paso los datos…?").
+// Devuelve '' si no queda nada útil.
+function quitarOfertaDatos(texto) {
+  const partes = String(texto || '').split(/(?<=[.!?…])\s+|\n+/);
+  const quedan = partes.filter((p) => p.trim() && !ofreceDatosPago(p));
+  const r = quedan.join(' ').replace(/\s+/g, ' ').trim();
+  return r.length >= 15 ? r : '';
+}
+
 // Respuesta a "¿te paso los datos?": cualquier intención de seguir ("quiero el diseño", "o cómo", "dale", "sí")
 // que no sea un no, una duda de confianza ni otra pregunta larga
 function aceptaDatosPago(texto) {
@@ -1147,6 +1156,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

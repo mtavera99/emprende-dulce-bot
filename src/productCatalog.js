@@ -297,7 +297,8 @@ const PIDE = {
   drogueria: /\b(droguerias?|farmacias?|1403|regentes?|termohigrometros?|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glampings?|hoteles?|hostales?|viviendas? turisticas?|sostenibilidad|escnna|nts-ts|002|alojamientos?)\b/,
   bioseguridad: /\b(bioseguridad|peluquerias?|barberias?|salones? de belleza|spa de unas|manicure|pedicure|pgirh|2827)\b/,
-  sanidad: /\b(saneamiento|sanidad|planillas?|bpm|secretaria de salud)\b/,
+  // "planillas" no: todos los kits traen planillas ("¿de qué planillas hablas?" en odontología no es pedir Sanidad)
+  sanidad: /\b(saneamiento|sanidad|bpm|secretaria de salud)\b/,
   muebles: /\b(muebles?|melamina|carpinter\w*|ebanister\w*)\b/,
   moldes: /\b(moldes?|costura|patron(es)? de costura|modister\w*)\b/,
   helados: /\b(helad\w*|postres?|reposter\w*)\b/,

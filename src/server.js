@@ -265,6 +265,8 @@ require('./arriendos/rutas').montar(app, { alGuardar: (a, primera) => conversati
 require('./kits').montar(app);
 // Webhook de Whop: pagos internacionales en dólares → venta + entrega automática por WhatsApp
 require('./internacional').montar(app, conversationFlow);
+// Recuperación de leads de la caída 2→5 dic (simulacro con GET; envío con POST ...&enviar=1)
+require('./recuperacion').montar(app, authPanel);
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

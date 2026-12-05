@@ -82,6 +82,8 @@ class ConversationFlow {
     if (msgType === 'text') {
       const text = (message.text?.body || '').trim();
       store.agregarMensaje(phone, { from: 'cliente', text, type: 'text' });
+      // Respuesta automática de WhatsApp Business del cliente ("en este momento no podemos responder"): no se contesta
+      if (ventas.esRespuestaAutomatica(text)) { console.log(`[FLOW] Respuesta automática de ${phone}: no se contesta.`); return; }
       return await this.handleTextMessage(phone, text, message);
     }
 
@@ -240,7 +242,9 @@ class ConversationFlow {
       if (lead.step === 'ESPERA_DATOS_MUESTRA') {
         const datos = kits.leerDatos(producto, text);
         if (datos) return await this.enviarMuestraChat(phone, producto, datos);
-        const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk);
+        // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
+        const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
+          /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk);
         if (!esPregunta && text.length <= 120 && !lead.muestraReintento) {
           store.saveLead(phone, { muestraReintento: true });
           return await this.decir(phone, kits.textoPedirDatos(producto, true));
@@ -397,6 +401,11 @@ class ConversationFlow {
       if (step === 'MUESTRA_OFRECIDA' && !lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
       if (step === 'DATOS_PAGO_ENVIADOS') {
         const ult = this.ultimoDelBot(phone);
+        // Responde "sí" al mensaje de disculpa de la caída, que prometía la información (y la muestra en los kits)
+        if (ult && /falla t[eé]cnica/.test(ult.text || '')) {
+          if (kits.esKit(producto) && !lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
+          return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
+        }
         const yaRecordado = ult && /captura del comprobante/.test(ult.text || '') && !/Nequi/.test(ult.text || '');
         if (yaRecordado) return; // no repetir lo mismo
         return await this.decir(phone, `¡Perfecto! 🙌 Quedo pendiente de la *captura del comprobante* para enviarte tu enlace.`);

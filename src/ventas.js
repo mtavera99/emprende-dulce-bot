@@ -1069,6 +1069,14 @@ function iaDiceQueEnvio(texto) {
 }
 
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"
+// Respuesta automática de WhatsApp Business ("Gracias por tu mensaje. En este momento no podemos responder…")
+function esRespuestaAutomatica(texto) {
+  const n = normalizar(texto);
+  return /\b(en este momento|por el momento|ahora) no (podemos|puedo|estamos|estoy) (responder|atender|disponibles?)\b/.test(n) ||
+    /\bgracias por (tu|su) mensaje\b.*\b(lo antes posible|pronto|en breve|mas tarde)\b/.test(n) ||
+    /\b(mensaje|respuesta) automatic[oa]\b/.test(n) || /\bfuera (del|de) horario\b/.test(n);
+}
+
 function esPagoPospuesto(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || /\bsera que\b/.test(n) || esAvisoPago(texto)) return false;
@@ -1129,5 +1137,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

@@ -31,12 +31,16 @@
 ## Cambios del 2026-12-05
 - **Moldes internacional (`src/internacional.js`):** números de México, Ecuador y resto de LatAm reciben oferta en USD (Completo US$9.99 / Básico US$4.99, descuento a US$6.99 solo en el último seguimiento), link de pago de Whop creado por API y entrega automática por webhook `POST /webhooks/whop` (firma verificada). CAPI reporta en USD y con el país del número. Prueba: `node scripts/test_internacional.js` (42 comprobaciones).
 - **Sin Whop configurado** el bot responde "en un momento te envío tu link" y marca el chat para atención manual.
-- Guía de activación y campañas MX/EC: `docs/CAMPANAS_INTL_MOLDES.md`. Campañas **aún no creadas** (se crean después de configurar Whop).
+- Guía de activación y campañas MX/EC: `docs/CAMPANAS_INTL_MOLDES.md`.
+- **Whop configurado:** negocio renombrado a Novika, producto "Patrones de Costura PDF" (`prod_JZIawHrFZQz05`), webhook a `/webhooks/whop` activo, 4 variables WHOP_* en Render. Probado: el bot genera links de US$9.99 / 4.99 / 6.99.
+- **Campañas creadas por API, PAUSADAS** (en revisión de Meta): `[MX] Moldes USD - WA` (120250769614990743, $20.000/día) y `[EC] Moldes USD - WA` (120250769615750743, $15.000/día). Un anuncio estático cada una con imagen corregida a "Pago único: US$9.99" (copia local en `creatives/moldes_intl/`, carpeta fuera de Git). IDs agregados a `metaIds` de moldes.
+- Los videos "Master Moldes" **no sirven** fuera de Colombia: llevan "$10.000 PESOS" en pantalla y uno muestra la caja "AZ creativo" (marca de un competidor; no reusarlo en ningún país).
 - `META_WABA_ID` ya está en Render.
 
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).
-1. **Whop:** renombrar el negocio (hoy "Github"), KYC y retiros, crear producto "Patrones de Costura PDF", API key y webhook; cargar `WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET`, `WHOP_ACCOUNT_ID`, `WHOP_PRODUCT_ID` en Render. Luego crear campañas MX/EC según `docs/CAMPANAS_INTL_MOLDES.md` y sumar sus IDs a `metaIds` de moldes.
+1. **Whop:** completar KYC y método de retiro (solo el dueño). Después, prender las campañas MX/EC (regla: 7 días sin tocar; se apaga el país que gaste ~$60.000 sin venta). Hacer versiones de video sin precio en pesos.
+1b. **Seguridad:** rotar la API key de Render y el token de Meta Ads que se pegaron en el chat del 5-dic; Meta pidió reautenticar la cuenta publicitaria.
 2. **Link de pago:** crear link en Wompi/Bold/Mercado Pago y ponerlo en `LINK_PAGO_SANIDAD` (y demás). El OCR está hecho para Nequi/Daviplata: un comprobante de pasarela puede quedar en revisión manual.
 3. Revisar en 48-72 h: conversaciones → muestra en chat → pago por kit (export `/api/chats/exportar`).
 4. Turismo: relanzar fuerte del 26-dic al 31-mar (renovación RNT) con creativos "Renueva tu RNT 2027".

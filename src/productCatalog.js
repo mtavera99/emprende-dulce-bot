@@ -38,7 +38,14 @@ const PRODUCTOS = {
       '120250544614590743', // Anuncio 2: [A2-IMAGEN] - Banner Azul Moldes 10.000
       '120250544654690743', // Anuncio 3: [A3-IMAGEN] - Poster Taller Modistería 10.000
       '120250669096430743', // Anuncio Master $20.000 directo (1)
-      '120250669096410743'  // Anuncio Master $20.000 directo (2)
+      '120250669096410743', // Anuncio Master $20.000 directo (2)
+      // Internacional en dólares (Whop) — src/internacional.js
+      '120250769614990743', // Campaña: [MX] Moldes USD - WA
+      '120250769615070743', // Conjunto: [MX] Mujeres - Costura - México
+      '120250769615460743', // Anuncio: [MX] Estático +2.400 patrones US$9.99
+      '120250769615750743', // Campaña: [EC] Moldes USD - WA
+      '120250769615950743', // Conjunto: [EC] Mujeres - Costura - Ecuador
+      '120250769616460743'  // Anuncio: [EC] Estático +2.400 moldes US$9.99
     ],
     // Detección por palabras clave en titular del anuncio o mensaje del cliente
     keywords: /(molde|patr[oó]n|costur|confecci|ropa|vestid|blusa|pantal|panties|lencer|coser|modist|talla|imprimir.*casa|hoja carta)/i

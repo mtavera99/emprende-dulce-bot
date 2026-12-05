@@ -38,6 +38,12 @@
 - Los videos "Master Moldes" originales **no sirven** fuera de Colombia: llevan "$10.000 PESOS" en pantalla y uno muestra la caja "AZ creativo" (marca de un competidor; no reusarlo en ningún país).
 - `META_WABA_ID` ya está en Render.
 
+## Incidente 2-dic → 5-dic
+- Desde el **2-dic ~14:00 COT** faltaba `META_PHONE_NUMBER_ID` en Render: el bot recibía mensajes pero **no enviaba nada** (logs "[WA DEV] Simulación envío…"). Causa del origen desconocida (no aparece en eventos de Render).
+- **Arreglado el 5-dic 11:00 COT:** se cargaron `META_PHONE_NUMBER_ID` y `BOT_WHATSAPP`; verificado con entregas reales (sent/delivered/read) a leads de MX y EC.
+- Si las ventas caen a cero de golpe, revisar primero en los logs si aparece "Simulación envío".
+- Aparte: desde el 30-nov las plantillas HSM de seguimiento fallan con "Template name does not exist" (#132001) — revisar los nombres en `META_TEMPLATE_REMARKETING_*`.
+
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).
 1. **Whop:** completar KYC y método de retiro (solo el dueño). Después, prender las campañas MX/EC (regla: 7 días sin tocar; se apaga el país que gaste ~$60.000 sin venta). Hacer versiones de video sin precio en pesos.

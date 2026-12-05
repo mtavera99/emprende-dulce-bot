@@ -862,7 +862,7 @@ Sofía:`;
     const qr = ventas.qrPagoUrl();
     if (qr && !lead.qrPagoEnviado) {
       try {
-        const pie = '📲 ¿Más fácil con QR? Guarda esta imagen y en Nequi toca *$ → Código QR → Escanear → Imagen*, elige el QR, pon el valor y paga. También sirve en cualquier banco con Bre-B.';
+        const pie = '📲 ¿Más fácil con QR? Guarda esta imagen y en Nequi toca *$ → Código QR → Escanear → Imagen*, elige el QR, pon el valor y paga.';
         await waService.sendImage(phone, qr, pie);
         store.agregarMensaje(phone, { from: 'bot', text: `🖼️ [Imagen] QR de pago\n${pie}` });
         store.saveLead(phone, { qrPagoEnviado: true });

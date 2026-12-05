@@ -41,6 +41,7 @@
 ## Incidente 2-dic → 5-dic
 - Desde el **2-dic ~14:00 COT** faltaba `META_PHONE_NUMBER_ID` en Render: el bot recibía mensajes pero **no enviaba nada** (logs "[WA DEV] Simulación envío…"). Causa del origen desconocida (no aparece en eventos de Render).
 - **Arreglado el 5-dic 11:00 COT:** se cargaron `META_PHONE_NUMBER_ID` y `BOT_WHATSAPP`; verificado con entregas reales (sent/delivered/read) a leads de MX y EC.
+- **Recuperación enviada el 5-dic ~11:50 COT** (`src/recuperacion.js`, `/api/recuperacion`): 112 leads de la ventana (28 texto de disculpa, ~84 plantilla HSM del producto con descuento guardado), 0 fallidos; nadie había pagado en la ventana. Cada lead queda marcado `recuperacion5dic` (no se repite). Medir respuestas y ventas de este grupo en 48 h.
 - Si las ventas caen a cero de golpe, revisar primero en los logs si aparece "Simulación envío".
 - Aparte: desde el 30-nov las plantillas HSM de seguimiento fallan con "Template name does not exist" (#132001) — revisar los nombres en `META_TEMPLATE_REMARKETING_*`.
 

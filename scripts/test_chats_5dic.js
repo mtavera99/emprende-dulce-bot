@@ -104,6 +104,34 @@ const texto = (out) => out.map((e) => e.t).join(' ');
   check(/Nequi/.test(texto(out)), '"Listo de una" tras la oferta: manda las cuentas');
   global.fetch = fetchOrig; delete process.env.GEMINI_API_KEY;
 
+  // 8. Fotomultas: el cliente cuenta su caso en vez de dar los datos → no se le contesta "no alcancé a leer"
+  const kitsM = require(R + 'kits');
+  const h = '573001230008';
+  store.saveLead(h, { producto: 'fotomultas', status: 'INTERESADO', step: 'ESPERA_DATOS_MUESTRA', pitchPendiente: false, productoFijado: true });
+  store.agregarMensaje(h, { from: 'bot', text: 'Escríbeme tu nombre, tu cédula y la placa' });
+  out = await txt(h, 'Tengo una indebida notificación');
+  check(out.length && !/No alcancé a leer/.test(texto(out)), 'fotomultas: "Tengo una indebida notificación" no recibe el reintento');
+  // 9. Solo el nombre: igual se arma la muestra
+  out = await txt(h, 'William salinas');
+  check(out.some((x) => x.tipo === 'doc'), 'fotomultas: con solo el nombre se envía la muestra en PDF');
+  // 10. Primer mensaje que pide muestra y precios: el gancho trae el precio desde
+  const i2 = '573001230009';
+  out = await flow.handleIncomingMessage(i2, { type: 'text', text: { body: 'Quiero mi diagnóstico gratis y precios del Kit Fotomultas' } }).then(() => enviados.filter((x) => x.to === i2));
+  check(out.some((x) => /Planes desde \*\$/.test(x.t)), 'primer mensaje con "precios": el gancho muestra el precio desde');
+  // 11. Seguimiento 1 de fotomultas/arriendos no habla de "negocio"
+  check(!/negocio/.test(kitsM.textoSeguimientoKit(1, 'fotomultas', {}, require(R + 'ventas'))) &&
+    !/negocio/.test(kitsM.textoSeguimientoKit(1, 'arriendos', {}, require(R + 'ventas'))), 'seguimiento 1 de fotomultas y arriendos sin "negocio"');
+  // 12. La muestra de fotomultas trae la ruta y la lista de documentos (antes salían vacías)
+  const R2 = require(R + 'sanidad/render');
+  let bloquesVistos = [];
+  const origDoc = R2.documentoPDF;
+  R2.documentoPDF = (d) => { bloquesVistos = d.bloques; return origDoc(d); };
+  const pdf = require(R + 'fotomultas/documentos').muestra({ nombre: 'Prueba', cedula: '1' });
+  R2.documentoPDF = origDoc;
+  const sinListas = origDoc({ titulo: 'x', negocio: 'x', encabezadoIzq: 'x', encabezadoDer: 'x', pie: 'x', bloques: bloquesVistos.filter((b) => b.t !== 'lista' && b.t !== 'caja') });
+  const conListas = origDoc({ titulo: 'x', negocio: 'x', encabezadoIzq: 'x', encabezadoDer: 'x', pie: 'x', bloques: bloquesVistos });
+  check(pdf.length > 0 && conListas.length > sinListas.length + 300, 'la muestra de fotomultas dibuja la ruta y la lista de documentos (lista/caja)');
+
   console.log(fallos ? `\n✘ ${fallos} fallo(s)` : '\n✔ Todo bien');
   process.exit(fallos ? 1 : 0);
 })();

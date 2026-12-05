@@ -33,6 +33,9 @@ function tabla(cols, filas, o = {}) {
 }
 
 function bloques(bs) {
+  // 'lista' y 'caja' (Fotomultas y Arriendos) = 'ul' y título + 'nota'
+  bs = bs.flatMap((b) => b.t === 'lista' ? [{ ...b, t: 'ul' }]
+    : b.t === 'caja' ? [...(b.titulo ? [{ t: 'h3', texto: b.titulo }] : []), { t: 'nota', texto: b.texto }] : [b]);
   return bs.map((b) => {
     switch (b.t) {
       case 'portada':

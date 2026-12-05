@@ -126,7 +126,7 @@ function diagnosticoMuestra(d) {
     ? 'ALTA PROBABILIDAD DE PRESCRIPCIÓN (Art. 159 Ley 769/2002): Han transcurrido 3 años o más. Documento prioritario: Derecho de Petición de Prescripción.'
     : 'RUTA RECOMENDADA — REVOCATORIA SENTENCIA C-038/2020 E INDEBIDA NOTIFICACIÓN: Solicitar prueba de plena identificación del conductor y guía de notificación en 3 días hábiles.';
   return [
-    { t: 'portada', kicker: `DIAGNÓSTICO GRATUITO Y CARÁTULA PERSONALIZADA · ${VERSION}`, titulo: `Placa ${d.placa} · Comparendo ${d.comparendo}`, subtitulo: `Titular: ${d.nombre} · C.C. ${d.cedula}`, campos: [['Fecha comparendo', fComp], ['Tiempo transcurrido', `${d.anios} años`], ['Entidad', d.secretaria], ['Generado el', hoy]] },
+    { t: 'portada', kicker: `DIAGNÓSTICO GRATUITO Y CARÁTULA PERSONALIZADA · ${VERSION}`, titulo: d.placa && d.placa !== '[placa]' ? `Placa ${d.placa} · Comparendo ${d.comparendo}` : `Diagnóstico de ${d.nombre}`, subtitulo: `Titular: ${d.nombre} · C.C. ${d.cedula}`, campos: [['Fecha comparendo', fComp], ['Tiempo transcurrido', `${d.anios} años`], ['Entidad', d.secretaria], ['Generado el', hoy]] },
     { t: 'h1', texto: 'Diagnóstico preliminar de tu comparendo', salto: false },
     { t: 'caja', titulo: 'Ruta jurídica sugerida según tu fecha', texto: ruta },
     { t: 'h2', texto: 'Documentos que incluye el Kit Completo personalizado con tus datos' },

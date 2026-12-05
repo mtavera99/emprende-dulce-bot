@@ -25,7 +25,14 @@ function documentoPDF(doc) {
     l.pag.texto(l.pag.w - l.m.r, 30, doc.encabezadoDer, { size: 7.2, color: GRIS, align: 'right' });
     l.pag.linea(l.m.l, 42, l.pag.w - l.m.r, 42, { color: VERDE, grosor: 0.8 });
   };
+  // 'lista' y 'caja' (usados por Fotomultas y Arriendos) se dibujan como 'ul' y como título + 'nota'
+  const lista = [];
   for (const b of doc.bloques) {
+    if (b.t === 'lista') lista.push({ ...b, t: 'ul' });
+    else if (b.t === 'caja') { if (b.titulo) lista.push({ t: 'h3', texto: b.titulo }); lista.push({ t: 'nota', texto: b.texto }); }
+    else lista.push(b);
+  }
+  for (const b of lista) {
     switch (b.t) {
       case 'portada': {
         enPortada = true;

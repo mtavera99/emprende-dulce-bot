@@ -77,7 +77,7 @@ function muestra(entrada) {
   const canonNum = Number(String(entrada.canon || '').replace(/\D/g, '')) || 1200000;
   const d = {
     nombre: entrada.nombre,
-    cedula: entrada.cedula || entrada.nit,
+    cedula: entrada.cedula || entrada.nit || '[C.C.]',
     inquilino: '[Nombre del Arrendatario]',
     cedulaInquilino: '[C.C.]',
     direccion: entrada.direccion || 'Dirección del inmueble',

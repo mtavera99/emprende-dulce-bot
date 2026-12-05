@@ -57,6 +57,7 @@ const INFO = {
     regalo: 'Diagnóstico Preliminar de tu fotomulta',
     pide: 'tu *nombre*, tu *cédula* y la *placa* del vehículo',
     ejemplo: 'Carlos Pérez 1020304050 ABC123',
+    deQuien: 'cada conductor',
   },
   arriendos: {
     emoji: '🏠',
@@ -64,6 +65,7 @@ const INFO = {
     regalo: 'Acta de Entrega e Inventario',
     pide: 'tu *nombre*, tu *cédula* y la *dirección del inmueble*',
     ejemplo: 'Ana Gómez 43123456 Calle 10 # 20-30 Medellín',
+    deQuien: 'cada propietario',
   },
 };
 
@@ -74,9 +76,11 @@ function info(producto) {
 // ---------------------------------------------------------------------------
 // Mensajes
 // ---------------------------------------------------------------------------
-function textoGancho(producto) {
+// desde: precio más bajo, cuando el primer mensaje ya pedía los precios ("diagnóstico gratis y precios")
+function textoGancho(producto, desde = 0) {
   const i = info(producto);
-  return `¡Hola! 👋 ${i.gancho}.\n\n` +
+  const precio = desde ? `💰 Planes desde *$${Math.round(desde).toLocaleString('es-CO')}*, pago único.\n\n` : '';
+  return `¡Hola! 👋 ${i.gancho}.\n\n` + precio +
     `🎁 Antes de pagar nada, te regalo tu *${i.regalo}* hecha con tus datos, para que veas cómo queda.\n\n` +
     `¿Te la armo? 👇`;
 }
@@ -138,7 +142,7 @@ function textoSeguimientoKit(paso, producto, lead, ventas) {
       return `${nombre ? `*${nombre}*, ¿` : '¿'}ya revisaste tu ${i.regalo}? 👆 Así quedan *todos* los documentos del paquete con tus datos.\n\n` +
         (elegido ? `¿Te paso los datos para el *${elegido.nombre}* (${cop(ventas.precioDe(lead))})?` : `${listaNormal}\n\nResponde *1* o *2* y te los armo hoy.`);
     }
-    return `Así quedan los documentos con los datos de cada negocio 👆\n\n¿Te armo gratis tu *${i.regalo}*? Escríbeme ${i.pide}.`;
+    return `Así quedan los documentos con los datos de ${i.deQuien || 'cada negocio'} 👆\n\n¿Te armo gratis tu *${i.regalo}*? Escríbeme ${i.pide}.`;
   }
   if (paso === 2) {
     const dato = ventas.textoSeguimiento(3, producto, ventas.precioDe(lead), lead).split('\n\n')[0];
@@ -172,6 +176,18 @@ function limpiarNombre(t) {
     .slice(0, 80);
 }
 
+// "William Salinas", "ana maria gomez": 2 a 5 palabras, solo letras y sin palabras de frase
+const NO_NOMBRE = new Set(['tengo', 'una', 'un', 'me', 'mi', 'mis', 'de', 'del', 'la', 'el', 'los', 'las', 'hace', 'no', 'si', 'quiero', 'multa', 'multas',
+  'fotomulta', 'fotomultas', 'comparendo', 'comparendos', 'informacion', 'precio', 'precios', 'gracias', 'hola', 'por', 'favor', 'que', 'como', 'para',
+  'con', 'es', 'son', 'esta', 'pero', 'ya', 'muestra', 'gratis', 'diagnostico', 'kit', 'carro', 'moto', 'casa', 'apartamento', 'inquilino', 'arriendo',
+  'notificacion', 'indebida', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'ok', 'listo', 'vale', 'bueno', 'claro', 'perfecto', 'megusta', 'gusta']);
+function pareceNombre(t) {
+  const s = String(t || '').trim();
+  if (!/^[A-Za-zÁÉÍÓÚÑÜáéíóúñü.' ]+$/.test(s)) return false;
+  const pal = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+  return pal.length >= 2 && pal.length <= 5 && pal.every((w) => w.length >= 2 && !NO_NOMBRE.has(w));
+}
+
 function leerDatos(producto, texto) {
   let t = String(texto || '').replace(/\s+/g, ' ').trim();
   if (t.length < 4 || t.length > 300 || /[?¿]/.test(t)) return null;
@@ -196,7 +212,15 @@ function leerDatos(producto, texto) {
   const nums = [...t.matchAll(/\d[\d.\- ]{3,18}\d/g)].map((m) => ({ txt: m[0], dig: m[0].replace(/\D/g, '') }))
     .filter((n) => n.dig.length >= 5 && n.dig.length <= 15)
     .sort((a, b) => b.dig.length - a.dig.length);
-  if (!nums.length) return null;
+  if (!nums.length) {
+    // Fotomultas y Arriendos: con el nombre basta (cédula, placa o dirección quedan en blanco en la muestra)
+    if ((producto === 'fotomultas' || producto === 'arriendos') && pareceNombre(t)) {
+      datos.nombre = limpiarNombre(t);
+      datos.cedula = '';
+      return datos;
+    }
+    return null;
+  }
   const doc = nums[0];
   t = t.replace(doc.txt, ' ');
   const nombre = limpiarNombre(t);
@@ -204,7 +228,6 @@ function leerDatos(producto, texto) {
   datos.nombre = nombre;
   if (producto === 'fotomultas' || producto === 'arriendos') datos.cedula = doc.txt.replace(/[^\d-]/g, '');
   else datos.nit = doc.txt.replace(/[^\d.\-]/g, '').replace(/^[.\-]+|[.\-]+$/g, '');
-  if (producto === 'fotomultas' && !datos.placa) return null;
   return datos;
 }
 
@@ -254,5 +277,5 @@ function montar(app) {
 
 module.exports = {
   KITS, esKit, info, textoGancho, botonesGancho, textoPedirDatos, textoDespuesMuestraChat,
-  textoRescateKit, textoSeguimientoKit, leerDatos, generarPdf, crearEnlace, montar, _MUESTRAS: MUESTRAS,
+  textoRescateKit, textoSeguimientoKit, leerDatos, pareceNombre, generarPdf, crearEnlace, montar, _MUESTRAS: MUESTRAS,
 };

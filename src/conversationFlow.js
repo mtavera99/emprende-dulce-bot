@@ -244,7 +244,10 @@ class ConversationFlow {
         if (datos) return await this.enviarMuestraChat(phone, producto, datos);
         // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
         const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
-          /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk);
+          /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk) ||
+          // Cuenta su caso ("tengo una multa de hace 4 años", "indebida notificación", "el inquilino no paga"): lo responde la IA
+          /\b(tengo|tenia|multas?|fotomultas?|comparendos?|notific\w*|prescri\w*|vendi\w*|embarg\w*|inquilin\w*|arrendatari\w*|no paga|me deben|deuda|demanda\w*|abogad\w*|hace \d+)\b/.test(nk) ||
+          nk.split(' ').length > 8;
         if (!esPregunta && text.length <= 120 && !lead.muestraReintento) {
           store.saveLead(phone, { muestraReintento: true });
           return await this.decir(phone, kits.textoPedirDatos(producto, true));
@@ -377,7 +380,11 @@ class ConversationFlow {
     if (!pitchYaEnviado) {
       const n0 = ventas.normalizar(text);
       const pidePrecio = /\b(precio|precios|cuanto|valor|costo|vale|planes)\b/.test(n0) && !/\b(gratis|muestra|prueba|diagnostico)\b/.test(n0);
-      if (kits.esKit(producto) && !pidePrecio) return await this.enviarGanchoKit(phone, producto);
+      if (kits.esKit(producto) && !pidePrecio) {
+        // "Quiero mi diagnóstico gratis y precios": el regalo primero, pero ya con el precio desde
+        const pideAmbos = /\b(precio|precios|cuanto|valor|costo|vale|planes)\b/.test(n0);
+        return await this.enviarGanchoKit(phone, producto, pideAmbos);
+      }
       return await this.sendMainPitch(phone, settings, null, producto);
     }
 
@@ -780,10 +787,11 @@ Sofía:`;
   }
 
   // Kits: primer mensaje corto (gancho + regalo), sin precios
-  async enviarGanchoKit(phone, producto) {
+  async enviarGanchoKit(phone, producto, conPrecio = false) {
     const img = ventas.imagenes(producto);
     if (img.catalogo) await this.enviarImagen(phone, img.catalogo);
-    const texto = kits.textoGancho(producto);
+    const desde = conPrecio ? Math.min(...ventas.preciosPlanes(false, producto).map((x) => Number(x.valor) || Infinity)) : 0;
+    const texto = kits.textoGancho(producto, Number.isFinite(desde) ? desde : 0);
     const botones = kits.botonesGancho();
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });

@@ -76,8 +76,8 @@ function muestra(entrada) {
   const anios = aniosTranscurridos(fc);
   const d = {
     nombre: entrada.nombre,
-    cedula: entrada.cedula || entrada.nit,
-    placa: String(entrada.placa || 'ABC123').toUpperCase(),
+    cedula: entrada.cedula || entrada.nit || '[C.C.]',
+    placa: entrada.placa ? String(entrada.placa).toUpperCase() : '[placa]',
     comparendo: entrada.comparendo || '00000000',
     fechaComparendo: fc,
     secretaria: entrada.secretaria || 'Secretaría de Movilidad',
@@ -87,12 +87,12 @@ function muestra(entrada) {
     prescrito: anios >= 3,
   };
   return R.documentoPDF({
-    titulo: `Diagnóstico Gratuito Fotomulta · Placa ${d.placa}`,
+    titulo: entrada.placa ? `Diagnóstico Gratuito Fotomulta · Placa ${d.placa}` : 'Diagnóstico Gratuito Fotomulta',
     negocio: d.nombre,
     bloques: C.diagnosticoMuestra(d),
     encabezadoIzq: `${d.nombre} · C.C. ${d.cedula} · Placa ${d.placa}`,
     encabezadoDer: `Diagnóstico Preliminar · ${C.VERSION}`,
-    pie: `Muestra gratuita generada para ${d.nombre} · Placa ${d.placa}`,
+    pie: `Muestra gratuita generada para ${d.nombre}${entrada.placa ? ` · Placa ${d.placa}` : ''}`,
   });
 }
 

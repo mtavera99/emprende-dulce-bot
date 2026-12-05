@@ -3,6 +3,7 @@ const waService = require('./whatsappService');
 const ventas = require('./ventas');
 const accesos = require('./accesos');
 const kits = require('./kits');
+const internacional = require('./internacional');
 
 const ACTIVO = process.env.SEGUIMIENTO_ACTIVO !== '0'; // Activo por defecto
 
@@ -30,6 +31,22 @@ async function ejecutarSeguimientos() {
       const actual = store.getLead(phone) || {};
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || store.compradorDe(phone, actual.producto) || accesos.completoDe(phone, actual.producto) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
+
+      // Moldes internacional: seguimientos en dólares con link de Whop; el descuento solo en el último (18 h)
+      if (actual.intl && producto === 'moldes' && internacional.activo()) {
+        if (paso === 1) {
+          const img = ventas.imagenes('moldes');
+          if (!actual.muestraEnviada) { await enviarImagen(phone, img.portada); await enviarImagen(phone, img.mapa); }
+        }
+        if (paso === 4) store.saveLead(phone, { intlDescuento: true });
+        store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
+        const textoIntl = internacional.textoSeguimiento(paso, store.getLead(phone) || {}, phone);
+        await waService.sendTextMessage(phone, textoIntl);
+        store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${textoIntl}`, type: 'text' });
+        store.registrarSeguimientoEnviado(phone, paso);
+        console.log(`[SEGUIMIENTO] Paso ${paso} (moldes internacional) enviado a +${phone}`);
+        continue;
+      }
 
       // Paso 1 (25 min): muestra visual / vista previa gratis SIN descuento (protege precio lleno mientras está caliente)
       // Paso 2 (3 h) y Paso 3 (6 h): ahí sí entra el descuento; quien ya tenía un precio menor lo conserva

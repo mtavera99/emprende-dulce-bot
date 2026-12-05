@@ -17,7 +17,8 @@ const exportarChats = require('./exportarChats');
 const zipLector = require('./zipLector');
 
 const app = express();
-app.use(express.json({ limit: '10mb' }));
+// rawBody: el webhook de Whop verifica la firma sobre los bytes exactos del cuerpo
+app.use(express.json({ limit: '10mb', verify: (req, _res, buf) => { if (req.url.startsWith('/webhooks/')) req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const PORT = process.env.PORT || 3000;
@@ -262,6 +263,8 @@ require('./fotomultas/rutas').montar(app, { alGuardar: (a, primera) => conversat
 require('./arriendos/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Muestras de los kits generadas desde el chat de WhatsApp (enlace temporal que descarga Meta)
 require('./kits').montar(app);
+// Webhook de Whop: pagos internacionales en dólares → venta + entrega automática por WhatsApp
+require('./internacional').montar(app, conversationFlow);
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

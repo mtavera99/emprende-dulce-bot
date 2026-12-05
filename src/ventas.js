@@ -628,6 +628,7 @@ function linkPago(producto, plan) {
 function textoRescate(tipo, producto, lead = {}) {
   const kits = require('./kits');
   if (kits.esKit(producto)) return kits.textoRescateKit(tipo, producto, lead);
+  if (lead && lead.intl && producto === 'moldes') return require('./internacional').textoRescate(tipo, lead);
   return tipo === 'muestra'
     ? `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi la muestra te gustó y quieres el pack completo, responde *sí* y te paso los datos de pago.`
     : `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi ya transferiste, envíame la captura del comprobante y te llega tu enlace enseguida.`;

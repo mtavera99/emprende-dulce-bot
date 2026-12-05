@@ -17,13 +17,21 @@ function sha256(val) {
   return crypto.createHash('sha256').update(String(val || '').trim().toLowerCase()).digest('hex');
 }
 
+// País del número (México, Ecuador...) o Colombia por defecto
+function paisDe(cleanPhone) {
+  try {
+    const p = require('./internacional').pais(cleanPhone);
+    return p ? p.codigo.toLowerCase() : 'co';
+  } catch (_) { return 'co'; }
+}
+
 // Datos del cliente para que Meta empareje el evento con quien hizo clic en el anuncio.
 // Sin ctwa_clid + whatsapp_business_account_id la calidad de coincidencia de Purchase queda en 0/10.
 function datosUsuario(cleanPhone, ctwaClid) {
   const userData = {
     ph: [sha256(cleanPhone)],
     external_id: [sha256(cleanPhone)],
-    country: [sha256('co')]
+    country: [sha256(paisDe(cleanPhone))]
   };
   if (ctwaClid) {
     userData.ctwa_clid = String(ctwaClid);
@@ -50,7 +58,10 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
 
   try {
     const cleanPhone = String(phone || '').replace(/\D/g, '');
-    const value = Number(pedido && pedido.amount) || 0;
+    // Ventas en dólares (Whop): se reporta el valor real en USD
+    const enUsd = !!(pedido && pedido.moneda === 'USD' && Number(pedido.montoUsd) > 0);
+    const value = enUsd ? Number(pedido.montoUsd) : (Number(pedido && pedido.amount) || 0);
+    const currency = enUsd ? 'USD' : 'COP';
     if (!cleanPhone || value <= 0) return { ok: false, skipped: true, reason: 'Datos incompletos' };
 
     const ref = (lead && lead.referral) || {};
@@ -67,7 +78,7 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
       action_source: ctwaClid ? 'business_messaging' : 'other',
       user_data: userData,
       custom_data: {
-        currency: 'COP',
+        currency,
         value,
         content_name: prodId,
         content_ids: [prodId],
@@ -90,7 +101,7 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
       console.error(`[META CAPI ERROR] HTTP ${res.status}:`, JSON.stringify(body).slice(0, 250));
       return { ok: false, status: res.status, error: body };
     }
-    console.log(`[META CAPI] ✅ Purchase enviado ($${value} COP, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'}, events_received=${body.events_received})`);
+    console.log(`[META CAPI] ✅ Purchase enviado (${value} ${currency}, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'}, events_received=${body.events_received})`);
     return { ok: true, events_received: body.events_received, fbtrace_id: body.fbtrace_id };
   } catch (err) {
     console.error('[META CAPI ERROR]:', err.message);
@@ -102,7 +113,7 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
  * Envía un evento InitiateCheckout a Meta CAPI cuando el cliente pide los datos de pago.
  * Nunca lanza excepciones para no afectar el flujo de WhatsApp.
  */
-async function sendInitiateCheckout({ phone, value, lead, producto }) {
+async function sendInitiateCheckout({ phone, value, lead, producto, currency = 'COP' }) {
   const cfg = getConfig();
   if (!cfg.enabled) return { ok: false, skipped: true, reason: 'META_CAPI_TOKEN no configurado' };
 
@@ -125,7 +136,7 @@ async function sendInitiateCheckout({ phone, value, lead, producto }) {
       action_source: ctwaClid ? 'business_messaging' : 'other',
       user_data: userData,
       custom_data: {
-        currency: 'COP',
+        currency,
         value: val,
         content_name: prodId,
         content_ids: [prodId],
@@ -148,7 +159,7 @@ async function sendInitiateCheckout({ phone, value, lead, producto }) {
       console.error(`[META CAPI IC ERROR] HTTP ${res.status}:`, JSON.stringify(body).slice(0, 250));
       return { ok: false, status: res.status, error: body };
     }
-    console.log(`[META CAPI] ✅ InitiateCheckout enviado ($${val} COP, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'})`);
+    console.log(`[META CAPI] ✅ InitiateCheckout enviado (${val} ${currency}, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'})`);
     return { ok: true, events_received: body.events_received };
   } catch (err) {
     console.error('[META CAPI IC ERROR]:', err.message);

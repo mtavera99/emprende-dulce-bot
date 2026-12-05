@@ -1,0 +1,260 @@
+// ============================================================================
+// Venta internacional de Moldes (México, Ecuador y demás países fuera de Colombia)
+// ----------------------------------------------------------------------------
+// Quien escribe desde un número que no es de Colombia y llega por Moldes recibe el embudo en dólares:
+//   pitch corto con 2 planes → link de pago de Whop (tarjeta, Apple/Google Pay) creado para él →
+//   Whop avisa al webhook /webhooks/whop → el bot registra la venta y entrega su enlace /acceso/<token>.
+// No hay Nequi, ni comprobantes, ni OCR: el pago lo confirma Whop.
+//
+// Variables (Render):
+//   WHOP_API_KEY, WHOP_WEBHOOK_SECRET (ws_...), WHOP_ACCOUNT_ID (biz_...), WHOP_PRODUCT_ID (prod_...)
+//   Opcionales: WHOP_VARIANT_BASICO / WHOP_VARIANT_COMPLETO (plan_...), WHOP_LINK_BASICO / WHOP_LINK_COMPLETO
+//   (link fijo si no hay API), INTL_PRECIO_BASICO (4.99), INTL_PRECIO_COMPLETO (9.99),
+//   INTL_PRECIO_COMPLETO_DESCUENTO (6.99), INTL_TASA_COP (3900), INTERNACIONAL_ACTIVO=0 para apagarlo.
+// ============================================================================
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+// Prefijo → país. Colombia (57) no está: allá sigue el flujo de siempre en pesos.
+const PAISES = {
+  '52': { codigo: 'MX', nombre: 'México', bandera: '🇲🇽', moneda: 'MXN', porUsd: 18.5, local: (v) => `$${Math.round(v)} MXN` },
+  '593': { codigo: 'EC', nombre: 'Ecuador', bandera: '🇪🇨', moneda: 'USD', porUsd: 1, local: null },
+  '51': { codigo: 'PE', nombre: 'Perú', bandera: '🇵🇪', moneda: 'PEN', porUsd: 3.75, local: (v) => `S/ ${Math.round(v)}` },
+  '56': { codigo: 'CL', nombre: 'Chile', bandera: '🇨🇱', moneda: 'CLP', porUsd: 950, local: (v) => `$${Math.round(v / 100) * 100} CLP` },
+  '54': { codigo: 'AR', nombre: 'Argentina', bandera: '🇦🇷', moneda: 'USD', porUsd: 1, local: null },
+  '591': { codigo: 'BO', nombre: 'Bolivia', bandera: '🇧🇴', moneda: 'USD', porUsd: 1, local: null },
+  '502': { codigo: 'GT', nombre: 'Guatemala', bandera: '🇬🇹', moneda: 'USD', porUsd: 1, local: null },
+  '503': { codigo: 'SV', nombre: 'El Salvador', bandera: '🇸🇻', moneda: 'USD', porUsd: 1, local: null },
+  '504': { codigo: 'HN', nombre: 'Honduras', bandera: '🇭🇳', moneda: 'USD', porUsd: 1, local: null },
+  '505': { codigo: 'NI', nombre: 'Nicaragua', bandera: '🇳🇮', moneda: 'USD', porUsd: 1, local: null },
+  '506': { codigo: 'CR', nombre: 'Costa Rica', bandera: '🇨🇷', moneda: 'USD', porUsd: 1, local: null },
+  '507': { codigo: 'PA', nombre: 'Panamá', bandera: '🇵🇦', moneda: 'USD', porUsd: 1, local: null },
+  '1': { codigo: 'US', nombre: 'Estados Unidos', bandera: '🇺🇸', moneda: 'USD', porUsd: 1, local: null },
+  '34': { codigo: 'ES', nombre: 'España', bandera: '🇪🇸', moneda: 'USD', porUsd: 1, local: null },
+  '598': { codigo: 'UY', nombre: 'Uruguay', bandera: '🇺🇾', moneda: 'USD', porUsd: 1, local: null },
+  '595': { codigo: 'PY', nombre: 'Paraguay', bandera: '🇵🇾', moneda: 'USD', porUsd: 1, local: null },
+  '58': { codigo: 'VE', nombre: 'Venezuela', bandera: '🇻🇪', moneda: 'USD', porUsd: 1, local: null },
+  '1809': { codigo: 'DO', nombre: 'República Dominicana', bandera: '🇩🇴', moneda: 'USD', porUsd: 1, local: null }
+};
+const PREFIJOS = Object.keys(PAISES).sort((a, b) => b.length - a.length);
+
+function activo() { return process.env.INTERNACIONAL_ACTIVO !== '0'; }
+
+function pais(phone) {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d || d.startsWith('57')) return null;
+  const pre = PREFIJOS.find((p) => d.startsWith(p));
+  return pre ? { prefijo: pre, ...PAISES[pre] } : null;
+}
+
+// Solo Moldes se vende afuera: un número extranjero que pregunta por un kit colombiano sigue el flujo normal
+function esInternacional(phone, producto = 'moldes') {
+  return activo() && producto === 'moldes' && !!pais(phone);
+}
+
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
+function planes() {
+  return {
+    basico: { id: 'basico', planAcceso: 'basico', nombre: 'Plan Básico', usd: num(process.env.INTL_PRECIO_BASICO, 4.99), emoji: '🧵' },
+    completo: { id: 'completo', planAcceso: 'master', nombre: 'Plan Completo', usd: num(process.env.INTL_PRECIO_COMPLETO, 9.99), emoji: '👑',
+      descuento: num(process.env.INTL_PRECIO_COMPLETO_DESCUENTO, 6.99) }
+  };
+}
+function usd(v) { return `US$${Number(v).toFixed(2)}`; }
+// "US$9.99 (≈ $185 MXN)"
+function precioTexto(v, p) {
+  const extra = p && p.local ? ` (≈ ${p.local(v * p.porUsd)})` : '';
+  return `*${usd(v)}*${extra}`;
+}
+
+function moldesDe(plan) {
+  try { return require('./planes').moldesDe(plan); } catch (_) { return plan === 'master' ? 5258 : 2420; }
+}
+const miles = (n) => Number(n).toLocaleString('es-CO');
+
+// Plan que nombra el cliente: "el completo", "el de 9.99", "el básico", "1", "2"
+function elegido(texto) {
+  const n = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\$/g, '');
+  if (/^(1|uno|el 1|opcion 1)$/.test(n.trim()) || /\b(completo|master|todo|el mas completo|premium|9[.,]99|el de 9|el de 10)\b/.test(n)) return 'completo';
+  if (/^(2|dos|el 2|opcion 2)$/.test(n.trim()) || /\b(basico|sencillo|el mas barato|4[.,]99|el de 4|el de 5)\b/.test(n)) return 'basico';
+  return null;
+}
+
+// ---------------------------------------------------------------------------- textos
+function textoPitch(phone) {
+  const p = pais(phone);
+  const pl = planes();
+  const bas = moldesDe('basico'), comp = moldesDe('master');
+  return `${p ? p.bandera + ' ' : ''}¡Hola! Bienvenida 🙌 Este es el *Mega Pack de Patrones de Costura en PDF* para imprimir en casa (hoja Carta o A4), con todas las tallas.\n\n` +
+    `👑 *1. Plan Completo* ${precioTexto(pl.completo.usd, p)} ⭐ _el más elegido_\n` +
+    `+${miles(comp)} patrones: vestidos, blusas, pantalones, faldas, deportiva en licra, lencería, corsetería, infantil, bebé, mascotas, bolsos, uniformes y *tallas grandes 3XL–5XL* + bonos (manual de costura, guía de telas, tabla de medidas y calculadora de costos para vender tus prendas).\n\n` +
+    `🧵 *2. Plan Básico* ${precioTexto(pl.basico.usd, p)}\n` +
+    `+${miles(bas)} patrones de las 10 colecciones principales + los 4 bonos.\n\n` +
+    `💳 Pago único y seguro con tarjeta de débito o crédito, Apple Pay o Google Pay. Recibes tu acceso aquí mismo al instante, de por vida.\n\n` +
+    `¿Cuál prefieres? También te puedo enviar *gratis* un patrón completo para que veas la calidad 🎁`;
+}
+function botonesPitch() {
+  const pl = planes();
+  return [
+    { id: 'intl_completo', title: `👑 Completo ${usd(pl.completo.usd)}`.slice(0, 20) },
+    { id: 'intl_basico', title: `🧵 Básico ${usd(pl.basico.usd)}`.slice(0, 20) },
+    { id: 'muestra', title: '🎁 Muestra gratis' }
+  ];
+}
+function textoLink(phone, planId, precio, url) {
+  const p = pais(phone);
+  const pl = planes()[planId];
+  return `¡Excelente elección! ${pl.emoji} *${pl.nombre}* por ${precioTexto(precio, p)} (pago único).\n\n` +
+    `👉 Paga aquí, es seguro: ${url}\n\n` +
+    `Aceptamos tarjeta de débito o crédito, Apple Pay y Google Pay. Apenas se apruebe el pago te llega por este chat tu *enlace personal de descarga* automáticamente (1 a 2 minutos) 🙌`;
+}
+function textoDespuesMuestra(phone) {
+  const p = pais(phone);
+  const pl = planes();
+  return `Así de completo viene cada patrón 👆 Imprimes al 100 %, unes las hojas por las marcas y cortas.\n\n` +
+    `Si te gustó, el *Plan Completo* (+${miles(moldesDe('master'))} patrones) queda en ${precioTexto(pl.completo.usd, p)} y el *Básico* en ${precioTexto(pl.basico.usd, p)}. Responde *1* o *2* y te envío tu link de pago 🧵`;
+}
+function textoAvisoPago() {
+  return `¡Gracias! 🙌 El pago se confirma solo: apenas Whop lo aprueba te llega aquí tu enlace de descarga (1 a 2 minutos). ` +
+    `Si ya pasaron más de 5 minutos y no te llegó, escríbeme el *correo* con el que pagaste y lo reviso de inmediato.`;
+}
+function textoImagen() {
+  return `Recibí tu imagen 🙌 Si es un comprobante: aquí no hace falta enviarlo, el pago con el link se confirma solo y tu enlace llega automáticamente. ` +
+    `Si pagaste y no te ha llegado en 5 minutos, escríbeme el *correo* con el que pagaste y lo reviso.`;
+}
+function textoRescate(tipo, lead = {}) {
+  return tipo === 'muestra'
+    ? `¿Pudiste abrir el patrón de muestra? 🙌 Si te gustó, responde *1* (Completo) o *2* (Básico) y te paso tu link de pago.`
+    : `¿Tuviste algún problema con el pago? 🙌 Si tu tarjeta no pasó, prueba con Apple Pay o Google Pay, o cuéntame qué te salió y te ayudo.`;
+}
+function textoSeguimiento(paso, lead = {}, phone = '') {
+  const p = pais(phone || lead.phone);
+  const pl = planes();
+  if (paso === 1) return `¿Ya viste cómo vienen los patrones? 👆 Cada uno trae todas las tallas a escala real para imprimir en casa.\n\nResponde *1* (Completo ${usd(pl.completo.usd)}) o *2* (Básico ${usd(pl.basico.usd)}) y te paso tu link de pago 🧵`;
+  if (paso === 2) return `Dato real: con un solo vestido o un conjunto de licra que vendas ya recuperas lo que cuesta el pack 💸\n\nEl *Plan Completo* trae +${miles(moldesDe('master'))} patrones y la calculadora de costos para ponerle precio a tus prendas. ¿Te paso el link? Responde *1*.`;
+  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Puedes pagar con tarjeta de débito, crédito, Apple Pay o Google Pay, y el acceso es de por vida (lo descargas cuando quieras).\n\nResponde *1* (Completo) o *2* (Básico).`;
+  return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo el *Plan Completo* en ${precioTexto(pl.completo.descuento, p)} en lugar de ${usd(pl.completo.usd)}.\n\nResponde *1* y te envío el link con ese precio 🎁`;
+}
+// Reglas para la IA cuando conversa con un cliente de afuera
+function reglasIA(phone, lead = {}) {
+  const p = pais(phone);
+  const pl = planes();
+  const precioComp = lead.intlDescuento ? pl.completo.descuento : pl.completo.usd;
+  return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Los precios son SOLO en dólares: Plan Completo ${usd(precioComp)} (+${miles(moldesDe('master'))} patrones, tallas grandes, corsetería y licra) y Plan Básico ${usd(pl.basico.usd)} (+${miles(moldesDe('basico'))} patrones). Pago único.
+- Se paga con un link seguro (tarjeta de débito o crédito, Apple Pay, Google Pay). NUNCA menciones Nequi, Daviplata, Bancolombia, transferencias, pesos colombianos ni COP.
+- Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía su link.
+- No digas que eres de Colombia ni hables de envíos: es un producto digital que llega por este chat.`;
+}
+
+// ---------------------------------------------------------------------------- Whop
+const API = () => (process.env.WHOP_API_URL || 'https://api.whop.com/api/v1').replace(/\/$/, '');
+function whopListo() { return !!(process.env.WHOP_API_KEY && process.env.WHOP_ACCOUNT_ID && (process.env.WHOP_PRODUCT_ID || process.env.WHOP_VARIANT_BASICO)); }
+
+// Precio que se le cobra según el plan y si ya se le ofreció el descuento final
+function precioPara(planId, lead = {}) {
+  const pl = planes()[planId] || planes().completo;
+  return planId === 'completo' && lead.intlDescuento ? pl.descuento : pl.usd;
+}
+
+// Link de pago para este cliente: checkout de Whop con su teléfono en la metadata (así el webhook sabe a quién entregar)
+async function linkPago(phone, planId, lead = {}) {
+  const pl = planes()[planId] || planes().completo;
+  const precio = precioPara(pl.id, lead);
+  const fijo = (process.env[`WHOP_LINK_${pl.id.toUpperCase()}`] || '').trim();
+  if (!whopListo()) {
+    if (fijo) return { url: fijo, precio, fijo: true };
+    throw new Error('Whop no está configurado (WHOP_API_KEY, WHOP_ACCOUNT_ID, WHOP_PRODUCT_ID)');
+  }
+  const varianteFija = (process.env[`WHOP_VARIANT_${pl.id.toUpperCase()}`] || '').trim();
+  const wa = String(process.env.BOT_WHATSAPP || '').replace(/\D/g, '');
+  const body = {
+    account_id: process.env.WHOP_ACCOUNT_ID,
+    mode: 'payment',
+    metadata: { phone: String(phone), producto: 'moldes', plan: pl.id, planAcceso: pl.planAcceso, usd: String(precio) },
+    ...(wa ? { redirect_url: `https://wa.me/${wa}?text=${encodeURIComponent('Ya pagué ✅')}` } : {})
+  };
+  if (varianteFija && precio === pl.usd) body.variant_id = varianteFija;
+  else {
+    body.variant = { product_id: process.env.WHOP_PRODUCT_ID, initial_price: precio, currency: 'usd', billing_type: 'one_time',
+      title: `${pl.nombre} · Patrones de Costura PDF`, visibility: 'hidden' };
+  }
+  const res = await fetch(`${API()}/checkout_configurations`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHOP_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `${phone}-${pl.id}-${precio}-${Math.floor(Date.now() / 60000)}` },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.purchase_url) {
+    console.error(`[WHOP] No se pudo crear el checkout (HTTP ${res.status}):`, JSON.stringify(data).slice(0, 300));
+    if (fijo) return { url: fijo, precio, fijo: true };
+    throw new Error(`Whop HTTP ${res.status}`);
+  }
+  return { url: data.purchase_url, precio, id: data.id };
+}
+
+// Firma Standard Webhooks: HMAC-SHA256 de "{id}.{timestamp}.{cuerpo}" en base64, con tolerancia de 5 minutos.
+// Whop indica usar el secreto ws_... tal cual; por compatibilidad también se acepta la clave decodificada en base64.
+function firmaValida(raw, headers, secreto = process.env.WHOP_WEBHOOK_SECRET, ahora = Date.now()) {
+  if (!secreto || !raw) return false;
+  const id = headers['webhook-id'], ts = headers['webhook-timestamp'], sig = headers['webhook-signature'];
+  if (!id || !ts || !sig) return false;
+  if (Math.abs(ahora / 1000 - Number(ts)) > 300) return false;
+  const contenido = `${id}.${ts}.${Buffer.isBuffer(raw) ? raw.toString('utf8') : raw}`;
+  const claves = [Buffer.from(secreto, 'utf8')];
+  const sinPrefijo = secreto.replace(/^(ws|whsec)_/, '');
+  try { const b = Buffer.from(sinPrefijo, 'base64'); if (b.length) claves.push(b); } catch (_) {}
+  const esperadas = claves.map((k) => crypto.createHmac('sha256', k).update(contenido).digest('base64'));
+  const recibidas = String(sig).split(' ').map((s) => s.split(',')[1]).filter(Boolean);
+  return recibidas.some((r) => esperadas.some((e) => r.length === e.length && crypto.timingSafeEqual(Buffer.from(r), Buffer.from(e))));
+}
+
+// webhook-id ya procesados (Whop reintenta y puede repetir)
+function archivoVistos() { return path.join(require('./store').dataDir(), 'whop_webhooks.json'); }
+function yaVisto(id) {
+  let vistos = {};
+  try { vistos = JSON.parse(fs.readFileSync(archivoVistos(), 'utf8')); } catch (_) {}
+  if (vistos[id]) return true;
+  vistos[id] = Date.now();
+  const limite = Date.now() - 30 * 24 * 3600 * 1000;
+  for (const k of Object.keys(vistos)) if (vistos[k] < limite) delete vistos[k];
+  try { fs.writeFileSync(archivoVistos(), JSON.stringify(vistos)); } catch (_) {}
+  return false;
+}
+
+// Pago aprobado: pedido VERIFICADO en el panel (en pesos de referencia) + entrega por WhatsApp
+async function procesarPago(pago, flow) {
+  const store = require('./store');
+  const meta = pago.metadata || {};
+  const phone = String(meta.phone || '').replace(/\D/g, '');
+  if (!phone) { console.warn(`[WHOP] Pago ${pago.id} sin teléfono en la metadata; revisar a mano en Whop.`); return null; }
+  if (store.todosLosPedidos().some((o) => o.reference === pago.id)) { console.log(`[WHOP] Pago ${pago.id} ya registrado.`); return null; }
+  const montoUsd = Number((pago.usd_total && pago.usd_total.amount) || (pago.total && pago.total.amount) || meta.usd) || 0;
+  const tasa = num(process.env.INTL_TASA_COP, 3900);
+  const planAcceso = meta.planAcceso || 'basico';
+  const p = pais(phone);
+  store.saveLead(phone, { producto: 'moldes', productoFijado: true, intl: true, pais: p && p.codigo, plan: planAcceso });
+  const ped = store.crearPedido(phone, { producto: 'moldes', amount: Math.round(montoUsd * tasa), plan: planAcceso, paymentMethod: 'WHOP',
+    reference: pago.id, moneda: 'USD', montoUsd, pais: p && p.codigo, email: undefined, notas: `Whop ${usd(montoUsd)} · ${meta.plan || ''}` });
+  store.aprobarPedido(ped.id, { reference: pago.id, aprobadoPor: 'whop' });
+  await flow.enviarEntregaProducto(phone, store.getSettings(), { pedidoId: ped.id, producto: 'moldes', plan: planAcceso, sinUpsell: true });
+  console.log(`[WHOP] ✅ Venta ${ped.id} de +${phone} por ${usd(montoUsd)} entregada (${planAcceso}).`);
+  return store.obtenerPedido(ped.id);
+}
+
+function montar(app, flow) {
+  app.post('/webhooks/whop', (req, res) => {
+    const raw = req.rawBody;
+    if (!firmaValida(raw, req.headers)) { console.warn('[WHOP] Webhook con firma inválida o sin WHOP_WEBHOOK_SECRET'); return res.status(401).send('firma'); }
+    const id = req.headers['webhook-id'];
+    res.status(200).send('ok');
+    if (yaVisto(id)) return;
+    const ev = req.body || {};
+    if (ev.type !== 'payment.succeeded' || !ev.data) return;
+    procesarPago(ev.data, flow).catch((e) => console.error('[WHOP] Error procesando el pago:', e.message));
+  });
+}
+
+module.exports = { PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
+  textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
+  firmaValida, procesarPago, montar };

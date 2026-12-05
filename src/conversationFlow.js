@@ -9,6 +9,7 @@ const ventas = require('./ventas');
 const planes = require('./planes');
 const metaCapi = require('./metaCapi');
 const kits = require('./kits');
+const internacional = require('./internacional');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -111,6 +112,8 @@ class ConversationFlow {
   detectarProducto(phone, text, message = null) {
     const lead = store.getLead(phone);
     const detection = productCatalog.identificarProducto(phone, text, message, lead);
+    // Afuera de Colombia solo se vende Moldes: un número extranjero sin producto claro entra por Moldes
+    if (detection.metodo === 'DEFAULT' && internacional.activo() && internacional.pais(phone)) detection.producto = 'moldes';
     if (lead && lead.producto) {
       // Pide otro producto por su nombre ("muebles", "melamina", "moldes", "postres") o llega por un anuncio de otro producto
       // No cambia si está respondiendo la oferta del upsell ni si dice que no quiere algo
@@ -208,7 +211,7 @@ class ConversationFlow {
         if (r) return r;
       }
       // Comprador de moldes que quiere subir de plan ("quiero el master", "mejorar mi plan")
-      if (producto === 'moldes' && planes.hayPlanes()) {
+      if (producto === 'moldes' && planes.hayPlanes() && !lead.intl) {
         const sube = await this.ofrecerUpgrade(phone, text);
         if (sube) return sube;
       }
@@ -221,6 +224,9 @@ class ConversationFlow {
       return await this.decir(phone, `Listo, no te escribo más 🙏 Si algún día lo quieres, me escribes por aquí y con gusto te ayudo.`);
     }
     if (lead.optOut) store.saveLead(phone, { optOut: false });
+
+    // B1. Moldes desde un número fuera de Colombia: embudo en dólares con link de pago de Whop (src/internacional.js)
+    if (internacional.esInternacional(phone, producto)) return await this.atenderInternacional(phone, text, pitchYaEnviado);
 
     // B2. Kits normativos: embudo con la muestra dentro del chat (ver src/kits.js)
     if (kits.esKit(producto) && pitchYaEnviado) {
@@ -519,6 +525,7 @@ class ConversationFlow {
       const img = ventas.imagenes(producto);
       await this.enviarImagen(phone, img.catalogo);
       if (img.mapa || img.plano) await this.enviarImagen(phone, img.mapa || img.plano);
+      if (lead.intl) return await this.decir(phone, internacional.textoDespuesMuestra(phone));
       return await this.decir(phone, `Así viene el pack por dentro 👆 La muestra gratis te la envié arriba en PDF.\n\nEl pack completo con ${ventas.infoPack(producto).queIncluye} vale *${ventas.cop(precio)}*. ¿Te paso los datos de pago?`);
     }
     if (opciones.reenvio) {
@@ -539,6 +546,7 @@ class ConversationFlow {
     if (!enviados) {
       return await this.decir(phone, `No pude adjuntarte el archivo 🙈 Escribe *HONESTIDAD* y te mando un enlace para descargar la muestra gratis.`);
     }
+    if (lead.intl) return await this.decir(phone, internacional.textoDespuesMuestra(phone));
     return await this.decir(phone, ventas.textoDespuesMuestra(producto, precio));
   }
 
@@ -596,6 +604,7 @@ class ConversationFlow {
       const conv = store.obtenerConversacion(phone);
       const historial = (conv?.messages || []).slice(-8).map(m => `${m.from === 'cliente' ? 'Cliente' : 'Asesora'}: ${String(m.text || '').slice(0, 400)}`).join('\n');
       const precio = ventas.precioDe(lead);
+      const intl = !!lead.intl && internacional.esInternacional(phone, producto);
       const reglasVenta = opciones.comprador
         ? `- ESTE CLIENTE YA COMPRÓ. Nunca le pidas pago ni le des datos de cuenta. Ayúdalo con la descarga, la impresión o dudas del contenido. Su enlace personal es: ${opciones.enlace}`
         : `- Precio que se le ofreció a este cliente: ${ventas.cop(precio)} pago único.
@@ -604,15 +613,15 @@ ${lead.muestraEnviada
     ? `- La muestra gratis (${ventas.descripcionMuestra(producto)}) ya se le envió más arriba en el chat. No la vuelvas a ofrecer; si no la ve, dile que escriba "no me llegó".`
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto) ? 'el enlace para generar tu documento de muestra personalizado' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
-      const prompt = `Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.
-${ventas.conocimiento(producto)}
+      const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
+${intl ? ventas.conocimiento(producto).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.') : ventas.conocimiento(producto)}
 
 REGLAS:
 - Responde en máximo 3 líneas, como un WhatsApp real, sin saludar de nuevo si ya hay conversación.
 - Solo afirma lo que está en el CONTENIDO EXACTO. Si preguntan por algo que no está (una prenda, fotos reales, videos), dilo con honestidad y menciona lo más parecido que sí trae.
 ${opciones.comprador ? '- El único enlace que puedes escribir es su enlace personal. Nunca escribas corchetes como "[Link]". Nunca pidas correos.' : '- Nunca escribas enlaces ni corchetes como "[Link]". Nunca pidas correos.'}
 - No inventes datos de la empresa (ciudad, años, número de clientes) ni digas que hay un "sistema bancario".
-${reglasVenta}
+${intl && !opciones.comprador ? internacional.reglasIA(phone, lead) : reglasVenta}
 
 Conversación reciente:
 ${historial}
@@ -674,6 +683,65 @@ Sofía:`;
       console.error('[FLOW GEMINI ERROR]:', err.message);
       store.marcarAtendido(phone, false);
       await this.decir(phone, respaldo);
+    }
+  }
+
+  // ------------------------------------------------------------------ Moldes internacional (dólares + Whop)
+  async atenderInternacional(phone, text, pitchYaEnviado) {
+    const lead = store.getLead(phone) || {};
+    if (!lead.intl) {
+      const p = internacional.pais(phone);
+      store.saveLead(phone, { intl: true, pais: p && p.codigo, producto: 'moldes' });
+    }
+    if (!pitchYaEnviado) return await this.enviarPitchIntl(phone);
+    const n = ventas.normalizar(text);
+    const plan = text.length <= 80 && !/[?¿]/.test(text) ? internacional.elegido(text) : null;
+    if (plan) return await this.enviarLinkIntl(phone, plan);
+    if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestra(phone, 'moldes');
+    if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago());
+    if (ventas.esPedidoPago(text) || (/^(si+|dale|ok|okay|listo|claro|quiero|lo quiero|me interesa|de una)$/.test(n) && lead.step !== 'MUESTRA_OFRECIDA')) {
+      return await this.enviarLinkIntl(phone, lead.intlPlan || null);
+    }
+    if (lead.step === 'MUESTRA_OFRECIDA' && ventas.esAfirmacion(text) && !lead.muestraEnviada) return await this.enviarMuestra(phone, 'moldes');
+    return await this._responderConGemini(phone, text, this.getSettings(), 'moldes');
+  }
+
+  async enviarPitchIntl(phone) {
+    const img = ventas.imagenes('moldes');
+    if (img.catalogo) await this.enviarImagen(phone, img.catalogo);
+    const texto = internacional.textoPitch(phone);
+    const botones = internacional.botonesPitch();
+    await waService.sendButtons(phone, texto, botones);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+    store.saveLead(phone, { status: 'INTERESADO', step: 'PLANES_ENVIADOS', producto: 'moldes', pitchPendiente: false, intl: true });
+  }
+
+  // Envía el link de pago de Whop del plan elegido; sin plan, pregunta cuál con botones
+  async enviarLinkIntl(phone, plan) {
+    if (this.esComprador(phone, 'moldes')) return await this.atenderComprador(phone, 'enlace');
+    const lead = store.getLead(phone) || {};
+    if (!plan) {
+      const botones = internacional.botonesPitch().slice(0, 2);
+      const texto = `¡Con gusto! 🙌 ¿Qué plan prefieres?\n\n👑 *1. Completo* ${internacional.precioTexto(internacional.precioPara('completo', lead), internacional.pais(phone))} (el más elegido)\n🧵 *2. Básico* ${internacional.precioTexto(internacional.planes().basico.usd, internacional.pais(phone))}`;
+      await waService.sendButtons(phone, texto, botones);
+      store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+      return store.saveLead(phone, { step: 'PLANES_ENVIADOS' });
+    }
+    let link;
+    try {
+      link = await internacional.linkPago(phone, plan, lead);
+    } catch (e) {
+      console.error(`[INTL] Sin link de pago para +${phone}:`, e.message);
+      store.marcarAtendido(phone, false);
+      return await this.decir(phone, `¡Perfecto! 🙌 En un momento te envío tu link de pago seguro por aquí.`);
+    }
+    const planInfo = internacional.planes()[plan];
+    store.saveLead(phone, { intlPlan: plan, plan: planInfo.planAcceso, status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(),
+      rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
+    await this.decir(phone, internacional.textoLink(phone, plan, link.precio, link.url));
+    if (lead.capiIcProducto !== 'moldes') {
+      store.saveLead(phone, { capiIcProducto: 'moldes' });
+      metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: 'USD', lead, producto: 'moldes' }).catch(() => {});
     }
   }
 
@@ -765,6 +833,7 @@ Sofía:`;
   async sendPaymentDetails(phone, settings, precio) {
     if (this.esComprador(phone)) return await this.atenderComprador(phone, 'enlace');
     const lead = store.getLead(phone) || {};
+    if (lead.intl && internacional.esInternacional(phone, lead.producto)) return await this.enviarLinkIntl(phone, lead.intlPlan || null);
     const monto = Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);
     const sinPlan = ventas.conPlanes(lead.producto) && !lead.plan;
     let textoPago = ventas.textoPago(lead.producto || 'helados', settings, monto, { ofrecerMuestra: !lead.muestraEnviada, plan: lead.plan,
@@ -805,6 +874,11 @@ Sofía:`;
     if (this.esComprador(phone) && !leadImg.esperaUpsell && !leadImg.esperaUpgrade) {
       store.marcarAtendido(phone, false);
       return await this.atenderComprador(phone, 'enlace');
+    }
+
+    if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell) {
+      store.marcarAtendido(phone, false);
+      return await this.decir(phone, internacional.textoImagen());
     }
 
     await this.decir(phone, `🔍 Recibí tu imagen, dame unos segundos para revisarla...`);
@@ -1188,7 +1262,7 @@ Sofía:`;
         `✓ Los 4 bonos técnicos, con la Calculadora de Costos${planes.incluye(plan, true, 'bonos').length ? ` + ${planes.lista(planes.incluye(plan, true, 'bonos'))}` : ''}\n\n` +
         `📱 *En el celular:* abre el enlace en Chrome o Safari y toca «Abrir los PDF sueltos» en cada colección.\n\n` +
         `Imprime al 100 % (tamaño real) y mide el cuadro de 5 × 5 cm antes de unir las hojas 🙌✂` +
-        (planes.rango(plan) < planes.disponibles().length ? `\n\n_Si más adelante quieres más moldes, escríbeme «mejorar mi plan» y solo pagas la diferencia._` : '');
+        (planes.rango(plan) < planes.disponibles().length && !(lead && lead.intl) ? `\n\n_Si más adelante quieres más moldes, escríbeme «mejorar mi plan» y solo pagas la diferencia._` : '');
     } else if (producto === 'moldes') {
       confirmMsg =
         `¡Pago verificado con éxito en nuestro sistema! 🎉🧵\n\n` +
@@ -1244,6 +1318,7 @@ Sofía:`;
   motivoSinUpsell(phone, entregadoAt = 0) {
     const lead = store.getLead(phone) || {};
     if (lead.upsellOfrecidoAt) return 'ya se ofreció';
+    if (lead.intl) return 'cliente internacional (sin oferta en pesos)';
     if (lead.optOut || lead.paused || store.isPaused(phone)) return 'no quiere mensajes o chat pausado';
     if (ventas.enHorarioSilencio()) return 'horario de silencio';
     if (store.yaCompro(phone, 'helados') || store.yaCompro(phone, 'upsell_helados') || accesos.completoDe(phone, 'helados')) return 'ya tiene Emprende Dulce';
@@ -1388,6 +1463,7 @@ Sofía:`;
     const precioCOP = '$' + Number(precio).toLocaleString('es-CO');
 
     const plBtn = ventas.planesDe(lead.producto);
+    if (btnId === 'intl_completo' || btnId === 'intl_basico') return await this.enviarLinkIntl(phone, btnId.slice(5));
     if (btnId.startsWith('plan_') && plBtn && plBtn.activo(btnId.slice(5))) return await this.elegirPlan(phone, btnId.slice(5), lead.producto);
     if (btnId === 'ver_planes' && kits.esKit(lead.producto)) return await this.enviarPlanesKit(phone, lead.producto);
     if (btnId === 'ver_planes') return await this.mostrarPlanes(phone);

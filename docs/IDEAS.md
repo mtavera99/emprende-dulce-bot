@@ -28,3 +28,9 @@
   - siguen activos desde el 25 y 26 de octubre: Propiedad Horizontal, minería Bolivia, REPSE, fractografía, contabilidad hotelera;
   - tienen muchas copias del mismo anuncio: calderería, control de calidad de laboratorio, ley de corte minera.
 - **Para nosotros:** la ventaja sigue siendo el documento personalizado con los datos del cliente, que ellos no tienen. Lo que vale copiar es el método: muchos nichos baratos y escalar solo los que venden.
+
+### Página de Facebook (revisada el 5-dic-2026, noche)
+- Unas 49 publicaciones en ~20 días (9 al 28 de noviembre), **cada una un producto distinto**; días con 11 a 15 productos nuevos (26 y 27 de noviembre).
+- Mezcla sin un nicho fijo: ingeniería (suelos, taludes, subestaciones, calderería, ensayos de concreto), minería, petróleo (mud logging), medicina (preeclampsia, sodio y potasio, cuidados paliativos), calidad (SPC, MSA), docentes (investigación educativa), niños (hojas para colorear, sumas y restas), seguridad (binomio canino, inteligencia), contabilidad de condominios.
+- Cada publicación: una frase del tema + "guía en PDF con 70 páginas, 54 fichas y 7 unidades" + botón a WhatsApp. Misma plantilla para todo.
+- Confirma el método "Kevin": producir muchos PDF baratos con IA, publicarlos todos y pautar solo los que responden. Nuestros kits son lo opuesto (pocos productos, caros de construir, personalizados).

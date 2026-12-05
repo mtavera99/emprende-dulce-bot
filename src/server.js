@@ -498,6 +498,19 @@ app.post('/api/chats/:id/responder', authPanel, async (req, res) => {
   res.redirect(`/panel/chat?id=${phone}&token=${PANEL_TOKEN}`);
 });
 
+// Corregir a mano el producto de un chat (sin pedido): el lead empieza de cero en el producto correcto
+// y queda fijado para que las palabras clave no lo vuelvan a cambiar. No le envía nada al cliente.
+app.post('/api/chats/:id/producto', authPanel, (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  const nuevo = String(req.body?.producto || req.query.producto || '').trim();
+  const lead = store.getLead(phone);
+  if (!lead || !productCatalog.PRODUCTOS[nuevo]) return res.status(400).json({ error: 'Chat o producto no válido' });
+  const anterior = lead.producto;
+  if (anterior !== nuevo) conversationFlow.cambiarProducto(phone, lead, nuevo);
+  store.saveLead(phone, { productoFijado: true });
+  res.json({ ok: true, anterior, producto: nuevo });
+});
+
 // Pausar o reanudar el bot para un chat
 app.post('/api/chats/:id/pausar', authPanel, (req, res) => {
   const phone = req.params.id;

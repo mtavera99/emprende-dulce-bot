@@ -2,6 +2,7 @@ const store = require('./store');
 const waService = require('./whatsappService');
 const ventas = require('./ventas');
 const accesos = require('./accesos');
+const kits = require('./kits');
 
 const ACTIVO = process.env.SEGUIMIENTO_ACTIVO !== '0'; // Activo por defecto
 
@@ -32,7 +33,9 @@ async function ejecutarSeguimientos() {
 
       // Paso 1 (25 min): muestra visual / vista previa gratis SIN descuento (protege precio lleno mientras está caliente)
       // Paso 2 (3 h) y Paso 3 (6 h): ahí sí entra el descuento; quien ya tenía un precio menor lo conserva
-      if (paso === 2 || paso === 3) {
+      const esKit = kits.esKit(producto);
+      // Kits: sin descuento hasta el último seguimiento (18 h); el resto de productos, desde el paso 2
+      if (esKit ? paso === 4 : (paso === 2 || paso === 3)) {
         // Moldes con planes y sin plan elegido: el descuento se muestra en los 3 planes; se acepta desde el del Básico
         if (ventas.conPlanes(producto) && !actual.plan) store.saveLead(phone, { descuentoPlanes: true });
         if (!actual.precioOfrecido || ventas.precioDe(actual) >= ventas.precioNormal(producto, actual.plan)) store.setLeadPrecio(phone, ventas.precioDescuento(producto, actual.plan));
@@ -58,6 +61,23 @@ async function ejecutarSeguimientos() {
         }
         if (enviadoHsm) continue;
         // Si falló con todos los idiomas, cae al texto normal de seguimiento 4/4 para no atascar el paso 4
+      }
+
+      if (esKit) {
+        if (paso === 1 && !actual.muestraChat) {
+          const img = ventas.imagenes(producto);
+          if (img && img.planilla && !actual.muestraImagenVista) { await enviarImagen(phone, img.planilla); store.saveLead(phone, { muestraImagenVista: true }); }
+          // Un mensaje con nombre y NIT después de este seguimiento genera la muestra (conversationFlow, punto B2)
+          store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false });
+        } else {
+          store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
+        }
+        const textoKit = kits.textoSeguimientoKit(paso, producto, store.getLead(phone) || {}, ventas);
+        await waService.sendTextMessage(phone, textoKit);
+        store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${textoKit}`, type: 'text' });
+        store.registrarSeguimientoEnviado(phone, paso);
+        console.log(`[SEGUIMIENTO] Paso ${paso} (kit ${producto}) enviado a +${phone}`);
+        continue;
       }
 
       if (paso === 1) {
@@ -168,7 +188,7 @@ async function ejecutarRescate15(ahora = Date.now()) {
     if (lead.paused || lead.optOut || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
     try {
-      const texto = ventas.textoRescate(r.tipo);
+      const texto = ventas.textoRescate(r.tipo, lead.producto, lead);
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RESCATE 15 MIN] ${texto}`, type: 'text' });
       store.saveLead(phone, { rescate: { ...r, enviado: true }, rescateEnviadoAt: ahora });

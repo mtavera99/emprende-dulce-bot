@@ -5,6 +5,8 @@
 //   META_PIXEL_ID      (ej. 1620320046038812)
 //   META_CAPI_TOKEN    (Token de Meta con permiso ads_management / CAPI)
 //   META_TEST_EVENT_CODE (opcional, solo para depurar en Eventos de Meta)
+//   META_WABA_ID       (ID de la cuenta de WhatsApp Business: Meta lo pide para atribuir
+//                       eventos business_messaging de anuncios Click-to-WhatsApp)
 // ============================================================================
 const crypto = require('crypto');
 
@@ -13,6 +15,22 @@ const DEFAULT_PIXEL_ID = '1620320046038812';
 
 function sha256(val) {
   return crypto.createHash('sha256').update(String(val || '').trim().toLowerCase()).digest('hex');
+}
+
+// Datos del cliente para que Meta empareje el evento con quien hizo clic en el anuncio.
+// Sin ctwa_clid + whatsapp_business_account_id la calidad de coincidencia de Purchase queda en 0/10.
+function datosUsuario(cleanPhone, ctwaClid) {
+  const userData = {
+    ph: [sha256(cleanPhone)],
+    external_id: [sha256(cleanPhone)],
+    country: [sha256('co')]
+  };
+  if (ctwaClid) {
+    userData.ctwa_clid = String(ctwaClid);
+    const waba = (process.env.META_WABA_ID || '').trim();
+    if (waba) userData.whatsapp_business_account_id = waba;
+  }
+  return userData;
 }
 
 function getConfig() {
@@ -40,11 +58,7 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
     const prodId = producto || (pedido && pedido.producto) || (lead && lead.producto) || 'moldes';
     const eventId = `purchase_${(pedido && pedido.id) || `${cleanPhone}_${Date.now()}`}`;
 
-    const userData = {
-      ph: [sha256(cleanPhone)],
-      country: [sha256('co')]
-    };
-    if (ctwaClid) userData.ctwa_clid = String(ctwaClid);
+    const userData = datosUsuario(cleanPhone, ctwaClid);
 
     const event = {
       event_name: 'Purchase',
@@ -102,8 +116,7 @@ async function sendInitiateCheckout({ phone, value, lead, producto }) {
     const prodId = producto || (lead && lead.producto) || 'moldes';
     const eventId = `ic_${prodId}_${cleanPhone}_${Math.floor(Date.now() / (6 * 3600 * 1000))}`;
 
-    const userData = { ph: [sha256(cleanPhone)], country: [sha256('co')] };
-    if (ctwaClid) userData.ctwa_clid = String(ctwaClid);
+    const userData = datosUsuario(cleanPhone, ctwaClid);
 
     const event = {
       event_name: 'InitiateCheckout',
@@ -143,4 +156,4 @@ async function sendInitiateCheckout({ phone, value, lead, producto }) {
   }
 }
 
-module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256 };
+module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256, datosUsuario };

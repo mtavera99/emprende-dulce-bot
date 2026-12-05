@@ -599,7 +599,8 @@ function textoPitch(producto, lead = {}) {
 function botonesPitch(producto, lead = {}) {
   if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
-    return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${p.id === 'llave' ? 'Llave' : 'Plan'} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
+    const corto = (p) => (p.id === 'llave' ? (/blindaje/i.test(p.nombre || '') ? 'Blindaje' : 'Llave') : 'Plan');
+    return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${corto(p)} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
   if (producto === 'moldes' && require('./planes').hayPlanes()) {
     if (lead.plan === 'master' && lead.enfoqueMaster) {
@@ -616,8 +617,17 @@ function botonesPitch(producto, lead = {}) {
   ];
 }
 
+// Link de pago con tarjeta/PSE (opcional): LINK_PAGO_<PRODUCTO>_<PLAN>, LINK_PAGO_<PRODUCTO> o LINK_PAGO
+function linkPago(producto, plan) {
+  const P = String(producto || '').toUpperCase(), L = String(plan || '').toUpperCase();
+  const v = (plan && process.env[`LINK_PAGO_${P}_${L}`]) || process.env[`LINK_PAGO_${P}`] || process.env.LINK_PAGO || '';
+  return /^https:\/\//.test(v.trim()) ? v.trim() : '';
+}
+
 // Primer seguimiento a los 15 minutos de enviar los datos de pago o la muestra
-function textoRescate(tipo) {
+function textoRescate(tipo, producto, lead = {}) {
+  const kits = require('./kits');
+  if (kits.esKit(producto)) return kits.textoRescateKit(tipo, producto, lead);
   return tipo === 'muestra'
     ? `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi la muestra te gustó y quieres el pack completo, responde *sí* y te paso los datos de pago.`
     : `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi ya transferiste, envíame la captura del comprobante y te llega tu enlace enseguida.`;
@@ -1116,7 +1126,7 @@ function esSoporteDescarga(texto) {
 module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  textoPitch, botonesPitch, textoRescate, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

@@ -260,6 +260,8 @@ require('./odontologia/rutas').montar(app, { alGuardar: (a, primera) => conversa
 require('./fotomultas/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Kit Blindaje para Propietarios / Arrendadores (arriendos): Ley 820 de 2003
 require('./arriendos/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Muestras de los kits generadas desde el chat de WhatsApp (enlace temporal que descarga Meta)
+require('./kits').montar(app);
 
 // ----------------------------------------------------------------------------
 // 2. Webhook de Meta: Handshake inicial (GET)

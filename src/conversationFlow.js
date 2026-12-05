@@ -8,6 +8,7 @@ const productCatalog = require('./productCatalog');
 const ventas = require('./ventas');
 const planes = require('./planes');
 const metaCapi = require('./metaCapi');
+const kits = require('./kits');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -221,6 +222,26 @@ class ConversationFlow {
     }
     if (lead.optOut) store.saveLead(phone, { optOut: false });
 
+    // B2. Kits normativos: embudo con la muestra dentro del chat (ver src/kits.js)
+    if (kits.esKit(producto) && pitchYaEnviado) {
+      const nk = ventas.normalizar(text);
+      // Respondió al primer mensaje (gancho) escribiendo en vez de tocar el botón
+      if (lead.step === 'GANCHO_ENVIADO') {
+        if (/^(1|uno|si+|si la quiero|la quiero|si quiero|quiero|dale|de una|claro|ok|okay|listo|bueno|si por favor|si porfa|me interesa)$/.test(nk)) return await this.enviarMuestra(phone, producto);
+        if (/^(2|dos|precio|precios|ver precios|planes|ver planes|cuanto vale|cuanto cuesta|valor)$/.test(nk)) return await this.enviarPlanesKit(phone, producto);
+      }
+      // Estamos esperando nombre y NIT (o cédula/placa/dirección) para generar la muestra
+      if (lead.step === 'ESPERA_DATOS_MUESTRA') {
+        const datos = kits.leerDatos(producto, text);
+        if (datos) return await this.enviarMuestraChat(phone, producto, datos);
+        const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk);
+        if (!esPregunta && text.length <= 120 && !lead.muestraReintento) {
+          store.saveLead(phone, { muestraReintento: true });
+          return await this.decir(phone, kits.textoPedirDatos(producto, true));
+        }
+      }
+    }
+
     // C. HONESTIDAD: acceso de prueba primero
     if (/\b(honestidad|honesto|acceso\s+primero|env[ií]alo\s+primero|verificar\s+primero|p[aá]salo\s+primero|mu[eé]stramelo\s+primero)\b/i.test(text)) {
       // Sanidad / Bioseguridad / Turismo / Droguería / Odontología / Fotomultas / Arriendos: la prueba primero es la vista previa interactiva (con el precio de descuento guardado)
@@ -342,7 +363,13 @@ class ConversationFlow {
     }
 
     // H. Primer mensaje: presentación del producto con imagen real
-    if (!pitchYaEnviado) return await this.sendMainPitch(phone, settings, null, producto);
+    //    Kits: mensaje corto con el regalo primero; los precios solo si los pide sin pedir la muestra
+    if (!pitchYaEnviado) {
+      const n0 = ventas.normalizar(text);
+      const pidePrecio = /\b(precio|precios|cuanto|valor|costo|vale|planes)\b/.test(n0) && !/\b(gratis|muestra|prueba|diagnostico)\b/.test(n0);
+      if (kits.esKit(producto) && !pidePrecio) return await this.enviarGanchoKit(phone, producto);
+      return await this.sendMainPitch(phone, settings, null, producto);
+    }
 
     // I. Pide fotos, catálogo, ejemplo o la muestra
     if (ventas.esPedidoMuestra(text)) return await this.enviarMuestra(phone, producto);
@@ -457,6 +484,20 @@ class ConversationFlow {
   async enviarMuestra(phone, producto, opciones = {}) {
     const lead = store.getLead(phone) || {};
     const precio = ventas.precioDe(lead);
+    if (kits.esKit(producto) && !opciones.web) {
+      // Muestra dentro del chat: ya tiene sus datos → se le reenvía el PDF; si no, se le piden
+      if (lead.muestraDatos && (lead.muestraEnviada || opciones.reenvio)) return await this.enviarMuestraChat(phone, producto, lead.muestraDatos, { reenvio: true });
+      store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraOfrecidaAt: Date.now(), status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO',
+        rescate: { tipo: 'pide_datos', at: Date.now(), enviado: false } });
+      if (!opciones.sinIntro) {
+        const imgP = ventas.imagenes(producto).planilla;
+        if (imgP && !lead.muestraImagenVista) {
+          await this.enviarImagen(phone, imgP, ['fotomultas', 'arriendos'].includes(producto) ? 'Así quedan los documentos con tus datos' : 'Así quedan los documentos con los datos de tu negocio');
+          store.saveLead(phone, { muestraImagenVista: true });
+        }
+      }
+      return await this.decir(phone, kits.textoPedirDatos(producto));
+    }
     if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
       // Vista previa interactiva: el cliente escribe sus datos y genera gratis su muestra real
       const url = ventas.enlaceVistaPrevia(producto);
@@ -649,6 +690,43 @@ Sofía:`;
     store.saveLead(phone, { status: 'INTERESADO', step: planesVisibles ? 'PLANES_ENVIADOS' : 'BOTONES_ENVIADOS', producto, pitchPendiente: false });
   }
 
+  // Kits: primer mensaje corto (gancho + regalo), sin precios
+  async enviarGanchoKit(phone, producto) {
+    const img = ventas.imagenes(producto);
+    if (img.catalogo) await this.enviarImagen(phone, img.catalogo);
+    const texto = kits.textoGancho(producto);
+    const botones = kits.botonesGancho();
+    await waService.sendButtons(phone, texto, botones);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+    store.saveLead(phone, { status: 'INTERESADO', step: 'GANCHO_ENVIADO', producto, pitchPendiente: false, ganchoAt: Date.now() });
+  }
+
+  // Kits: los planes con precios (el pitch completo de siempre), cuando los pide
+  async enviarPlanesKit(phone, producto) {
+    const lead = store.getLead(phone) || {};
+    const texto = ventas.textoPitch(producto, lead);
+    const botones = ventas.botonesPitch(producto, lead);
+    await waService.sendButtons(phone, texto, botones);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+    store.saveLead(phone, { step: 'PLANES_ENVIADOS' });
+  }
+
+  // Kits: genera la muestra con los datos que escribió en el chat y se la envía en PDF por WhatsApp
+  async enviarMuestraChat(phone, producto, datos, opciones = {}) {
+    const lead = store.getLead(phone) || {};
+    const { url, nombre } = kits.crearEnlace(ventas.host(), producto, datos);
+    const ok = await this.enviarDocumento(phone, { url, nombre, caption: `${kits.info(producto).regalo} · ${datos.nombre}` });
+    if (!ok) {
+      // Si WhatsApp no aceptó el documento, la vista previa web de siempre
+      return await this.enviarMuestra(phone, producto, { web: true, reenvio: true });
+    }
+    store.saveLead(phone, { muestraDatos: datos, muestraChat: true, muestraChatAt: Date.now(), muestraEnviada: true, step: 'MUESTRA_ENVIADA',
+      status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO', rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
+    if (opciones.reenvio) return await this.decir(phone, `Te la reenvío 👆 Si te gusta, responde *1* o *2* y te armo el paquete completo con estos mismos datos.`);
+    const conDescuento = ventas.precioDe(lead) < ventas.precioNormal(producto, lead.plan);
+    return await this.decir(phone, kits.textoDespuesMuestraChat(producto, datos, ventas.preciosPlanes(conDescuento, producto)));
+  }
+
   // Muestra los planes de moldes (por ejemplo, desde el enfoque Taller Master o el botón "Ver los 3 planes")
   async mostrarPlanes(phone) {
     store.saveLead(phone, { enfoqueMaster: false, plan: null, mostrarTresPlanes: true });
@@ -689,8 +767,12 @@ Sofía:`;
     const lead = store.getLead(phone) || {};
     const monto = Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);
     const sinPlan = ventas.conPlanes(lead.producto) && !lead.plan;
-    await this.decir(phone, ventas.textoPago(lead.producto || 'helados', settings, monto, { ofrecerMuestra: !lead.muestraEnviada, plan: lead.plan,
-      planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null }));
+    let textoPago = ventas.textoPago(lead.producto || 'helados', settings, monto, { ofrecerMuestra: !lead.muestraEnviada, plan: lead.plan,
+      planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null });
+    // Link de pago con tarjeta/PSE (Wompi, Bold, Mercado Pago...) si está configurado en Render
+    const linkPago = ventas.linkPago(lead.producto, lead.plan);
+    if (linkPago) textoPago += `\n\n💳 ¿Prefieres pagar con *tarjeta o PSE*? Paga aquí: ${linkPago}\nY me envías la captura del pago aprobado.`;
+    await this.decir(phone, textoPago);
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', precioOfrecido: ventas.precioDe(lead) === monto ? monto : (lead.precioOfrecido || monto), precioProducto: lead.producto || null,
       rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     // Disparar InitiateCheckout a Meta CAPI (máx. 1 vez por producto) para alimentar campañas de Ventas CAPI
@@ -1307,6 +1389,7 @@ Sofía:`;
 
     const plBtn = ventas.planesDe(lead.producto);
     if (btnId.startsWith('plan_') && plBtn && plBtn.activo(btnId.slice(5))) return await this.elegirPlan(phone, btnId.slice(5), lead.producto);
+    if (btnId === 'ver_planes' && kits.esKit(lead.producto)) return await this.enviarPlanesKit(phone, lead.producto);
     if (btnId === 'ver_planes') return await this.mostrarPlanes(phone);
 
     if (btnId.includes('pago') || btnId.includes('comprar')) {

@@ -65,9 +65,18 @@ async function ejecutarSeguimientos() {
       if (paso === 4 && templateName) {
         const idiomas = [...new Set([(process.env.META_TEMPLATE_LANG || '').trim(), 'es', 'es_CO', 'es_ES', 'es_MX'].filter(Boolean))];
         let enviadoHsm = false;
+        // Algunas plantillas traen "Hola {{1}}": si Meta pide parámetros (#132000), se reintenta con el primer nombre
+        const perfil = (store.obtenerConversacion(phone) || {}).perfil || {};
+        const primerNombre = String(perfil.nombre || '').trim().split(/\s+/)[0].replace(/[^\p{L}]/gu, '') || 'de nuevo';
+        const conNombre = [{ type: 'body', parameters: [{ type: 'text', text: primerNombre }] }];
         for (const lang of idiomas) {
           try {
-            await waService.sendTemplate(phone, templateName, lang);
+            try {
+              await waService.sendTemplate(phone, templateName, lang);
+            } catch (e) {
+              if (!/132000|parameters? does not match|number of params/i.test(e.message)) throw e;
+              await waService.sendTemplate(phone, templateName, lang, conNombre);
+            }
             store.agregarMensaje(phone, { from: 'bot', text: `[PLANTILLA HSM REMARKETING: ${templateName} (${lang})]`, type: 'text' });
             store.registrarSeguimientoEnviado(phone, paso);
             enviadoHsm = true;

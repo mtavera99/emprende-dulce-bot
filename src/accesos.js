@@ -287,10 +287,10 @@ function registrarUso(token, campo) {
 
 // ---------------------------------------------------------------------------- tope de descargas
 // Freno al ancho de banda: por enlace y por día (hora Colombia) se limita lo servido y las veces
-// que se baja el mismo archivo. Un comprador normal baja todo una vez (moldes ≈ 0,8 GB) y no lo nota;
-// al pasarse ve una página amable y el enlace sigue activo para el día siguiente.
-const TOPE_DIA_MB = Number(process.env.DESCARGA_TOPE_DIA_MB || 2500);
-const TOPE_ARCHIVO_DIA = Number(process.env.DESCARGA_TOPE_ARCHIVO_DIA || 8);
+// que se baja el mismo archivo. Tope bajo a propósito (moldes completo ≈ 0,8 GB cabe una vez al día);
+// al pasarse ve una página amable con su Google Drive (packs con carpeta) y el enlace sigue activo.
+const TOPE_DIA_MB = Number(process.env.DESCARGA_TOPE_DIA_MB || 1000);
+const TOPE_ARCHIVO_DIA = Number(process.env.DESCARGA_TOPE_ARCHIVO_DIA || 3);
 function hoyCO(ahora = Date.now()) { return new Date(ahora - 5 * 3600e3).toISOString().slice(0, 10); }
 function diaDe(a) {
   if (!a.dia || a.dia.fecha !== hoyCO()) a.dia = { fecha: hoyCO(), bytes: 0, archivos: {} };

@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-06 (COT) — Claude Code
+**Última actualización:** 2026-12-06 (COT) — Claude Code (tope de descargas)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -73,6 +73,12 @@
 - **Formatos:** cada anuncio usa el reel cuadrado (`reel.js <slug> --cuadrado`, 1080×1080) en feeds y el vertical en Stories/Reels (personalización por ubicación con `asset_feed_spec`). El vertical deja lo importante entre y≈250 y y≈1450.
 - `reel.js` borra su carpeta temporal al terminar (antes la dejaba y llenó el disco el 5-dic).
 - Ojo: los packs viejos (moldes, helados, muebles) tienen sus archivos pagos en `public/descargas`, que está en Git público: cualquiera puede bajarlos desde GitHub.
+
+## Tope de descargas (6-dic)
+- Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).
+- Cada enlace `/acceso/<token>` puede bajar como máximo **1 GB al día** y **3 veces el mismo archivo** (`DESCARGA_TOPE_DIA_MB`, `DESCARGA_TOPE_ARCHIVO_DIA`). Al pasarse ve una página amable (429): compradores de moldes y helados reciben su carpeta de Google Drive; muebles (sin Drive cargado), kits y guías ven "vuelve mañana". El enlace no se desactiva.
+- El panel muestra los MB servidos por enlace (total y de hoy). Prueba: `node scripts/test_tope_descargas.js` (20 comprobaciones).
+- Abierto: las carpetas de Drive de helados y moldes están escritas en `store.js` (repo público). Propuesta sin hacer: mover los ZIP de moldes a Cloudflare R2.
 
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).

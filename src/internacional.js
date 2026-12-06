@@ -88,10 +88,18 @@ function moldesDe(plan) {
 const miles = (n) => Number(n).toLocaleString('es-CO');
 
 // Plan que nombra el cliente: "el completo", "el de 9.99", "el básico", "1", "2"
-function elegido(texto) {
+// phone/lead (opcionales): reconoce también el precio en moneda local que se mostró ("el de $185")
+function elegido(texto, phone = null, lead = {}) {
   const n = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\$/g, '');
-  if (/^(1|uno|el 1|opcion 1)$/.test(n.trim()) || /\b(completo|master|todo|el mas completo|premium|9[.,]99|el de 9|el de 10)\b/.test(n)) return 'completo';
-  if (/^(2|dos|el 2|opcion 2)$/.test(n.trim()) || /\b(basico|sencillo|el mas barato|4[.,]99|el de 4|el de 5)\b/.test(n)) return 'basico';
+  const p = phone ? pais(phone) : null;
+  if (p && p.porUsd) {
+    const montos = (n.match(/\d[\d.,]*/g) || []).map((x) => Number(x.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')));
+    const cerca = (usd) => montos.some((m) => m >= 20 && Math.abs(m - usd * p.porUsd) <= Math.max(3, usd * p.porUsd * 0.06));
+    if (cerca(precioPara('completo', lead)) || cerca(planes().completo.usd)) return 'completo';
+    if (cerca(planes().basico.usd)) return 'basico';
+  }
+  if (/^(1|uno|el 1|opcion 1)$/.test(n.trim()) || /\b(plan|el|opcion) (1|uno|primero)\b|\bel primero\b/.test(n) || /\b(completo|master|todo|el mas completo|premium|9[.,]99|el de 9|el de 10)\b/.test(n)) return 'completo';
+  if (/^(2|dos|el 2|opcion 2)$/.test(n.trim()) || /\b(plan|el|opcion) (2|dos|segundo)\b|\bel segundo\b/.test(n) || /\b(basico|sencillo|el mas barato|4[.,]99|el de 4|el de 5)\b/.test(n)) return 'basico';
   return null;
 }
 

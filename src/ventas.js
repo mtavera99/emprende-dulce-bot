@@ -658,6 +658,13 @@ function textoRescate(tipo, producto, lead = {}) {
   const kits = require('./kits');
   if (kits.esKit(producto)) return kits.textoRescateKit(tipo, producto, lead);
   if (lead && lead.intl && producto === 'moldes') return require('./internacional').textoRescate(tipo, lead);
+  if (producto === 'guias') {
+    const usd = lead && lead.intl;
+    if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y ${usd ? 'te envío tu link de pago' : 'te paso los datos de pago'} para que te llegue la guía completa en PDF.`;
+    return usd
+      ? `¿Pudiste abrir tu link de pago? 🙌 Se paga con tarjeta de débito o crédito, Apple Pay o Google Pay, y la guía te llega al instante. Si tuviste algún problema, cuéntame y te ayudo por aquí.`
+      : `¿Tuviste algún problema con la transferencia? 🙌 Cuéntame y te ayudo por aquí.\n\nSi ya pagaste, envíame la captura del comprobante y te llega tu guía enseguida.`;
+  }
   return tipo === 'muestra'
     ? `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi la muestra te gustó y quieres el pack completo, responde *sí* y te paso los datos de pago.`
     : `¿Tuviste algún problema con Nequi o con abrir el archivo? 🙌 Cuéntame y te ayudo por aquí.\n\nSi ya transferiste, envíame la captura del comprobante y te llega tu enlace enseguida.`;

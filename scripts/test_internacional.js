@@ -179,6 +179,17 @@ function firmar(cuerpo, id = 'msg_' + Math.random().toString(36).slice(2), ts = 
   o = await txt(VE, 'Hola, quiero el plan de saneamiento para mi restaurante');
   check(!/US\$/.test(todo(o)), 'extranjero preguntando por Sanidad: no recibe el embudo de moldes');
 
+  // 13. Elección de plan como la escriben los clientes (casos reales del 6-dic)
+  const el = (t) => intl.elegido(t, '5215511112222', {});
+  check(el('El plan uno') === 'completo', '"El plan uno" → Completo');
+  check(el('Al rato lo pago quiero el de $185') === 'completo', '"el de $185" (precio en MXN) → Completo');
+  check(el('plan dos') === 'basico', '"plan dos" → Básico');
+  check(el('tengo 15 años') === null, 'un número cualquiera no elige plan');
+  const MX5 = '5215533334444';
+  await txt(MX5, 'Hola, quiero los patrones de costura en PDF');
+  o = await txt(MX5, 'Si quiero  el plan completo, solo que pagaría hasta el día de mañana,  si no tienen inconveniente');
+  check(/US\$9\.99/.test(todo(o)) && !/Qué plan prefieres/.test(todo(o)), 'mensaje largo pidiendo el Completo: recibe el link sin volver a preguntar');
+
   console.log(`\n${fallos ? '✘ ' + fallos + ' fallos' : '✔ Todo bien'}`);
   process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

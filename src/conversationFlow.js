@@ -754,7 +754,8 @@ Sofía:`;
       return await this.enviarPitchIntl(phone);
     }
     const n = ventas.normalizar(text);
-    const plan = text.length <= 80 && !/[?¿]/.test(text) ? internacional.elegido(text) : null;
+    // Mensajes largos ("sí quiero el plan completo, pago mañana") también eligen plan si piden comprar
+    const plan = (text.length <= 80 || ventas.esPedidoPago(text) || /\bquiero\b/i.test(text)) && !/[?¿]/.test(text) ? internacional.elegido(text, phone, lead) : null;
     if (plan) return await this.enviarLinkIntl(phone, plan);
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestra(phone, 'moldes');
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago());

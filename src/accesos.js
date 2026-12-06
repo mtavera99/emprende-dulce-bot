@@ -207,17 +207,39 @@ function modPlanes(producto) {
   return producto === 'sanidad' ? require('./sanidad/planes') : require('./planes');
 }
 
-function contenido(producto) {
-  const fn = CONTENIDOS[producto] || CONTENIDOS.helados;
-  const c = fn();
-  c.items = c.items.map((it) => ({ ...it, mb: it.entradaZip ? mbEntrada(it) : mb(it.archivo) })).filter((it) => it.mb !== null);
+// Guías PDF: la guía del acceso, guardada en el disco (src/guias/catalogo.js)
+function contenidoGuias(acceso) {
+  const cat = require('./guias/catalogo');
+  const slug = (acceso && acceso.guia) || null;
+  const g = slug && cat.get(slug);
+  if (!g) return { titulo: 'Guía Visual PDF', emoji: '📘', intro: 'Tu guía se está preparando. Si no aparece en unos minutos, escríbenos por WhatsApp.', nota: '', items: [] };
+  const items = [];
+  if (cat.existe(slug, 'muestra.pdf')) items.push({ id: 'muestra', grupo: 'Muestra gratis', titulo: `🎁 Muestra: ${g.titulo}`, sub: 'Portada y primeras fichas', ruta: cat.ruta(slug, 'muestra.pdf'), gratis: true, soloPrueba: true });
+  if (cat.existe(slug, 'guia.pdf')) items.push({ id: 'guia', grupo: 'Tu guía', titulo: `${g.icono || '📘'} ${g.titulo}`, sub: [g.paginas && `${g.paginas} páginas`, g.fichas && `${g.fichas} fichas ilustradas`, 'PDF'].filter(Boolean).join(' · '), ruta: cat.ruta(slug, 'guia.pdf') });
+  return {
+    titulo: g.titulo, emoji: g.icono || '📘',
+    intro: g.resumen || '',
+    nota: 'El PDF se abre en el celular o el computador. Guárdalo en tu teléfono o imprímelo.',
+    items,
+  };
+}
+
+function mbRuta(f) { try { return Math.round(fs.statSync(f).size / 1e5) / 10; } catch (_) { return null; } }
+
+// contenido(producto, acceso): el acceso solo hace falta para las guías (cada una es distinta)
+function contenido(producto, acceso = null) {
+  const c = producto === 'guias' ? contenidoGuias(acceso) : (CONTENIDOS[producto] || CONTENIDOS.helados)();
+  c.items = c.items.map((it) => ({ ...it, mb: it.ruta ? mbRuta(it.ruta) : it.entradaZip ? mbEntrada(it) : mb(it.archivo) })).filter((it) => it.mb !== null);
   return c;
 }
 
 // ---------------------------------------------------------------------------- tokens
 function crear(phone, producto, tipo = 'completo', extra = {}) {
+  // Guías: el acceso es de la guía que pidió el cliente (lead.guia)
+  if (producto === 'guias' && !extra.guia) extra = { ...extra, guia: (store.getLead(phone) || {}).guia || null };
   if (tipo === 'completo') {
-    const ya = Object.values(accesos).find((a) => a.phone === phone && a.producto === producto && a.tipo === 'completo' && a.activo);
+    const ya = Object.values(accesos).find((a) => a.phone === phone && a.producto === producto && a.tipo === 'completo' && a.activo
+      && (producto !== 'guias' || a.guia === extra.guia));
     if (ya) {
       // Compra o upgrade a un plan mayor: el mismo enlace desbloquea el plan nuevo
       const pl = modPlanes(producto);
@@ -283,8 +305,9 @@ function extenderPrueba(phone, producto, minutos = MINUTOS_PRUEBA) {
   return a;
 }
 
-function completoDe(phone, producto) {
-  return Object.values(accesos).find((a) => a.phone === phone && a.tipo === 'completo' && a.activo && (!producto || a.producto === producto)) || null;
+function completoDe(phone, producto, guia) {
+  return Object.values(accesos).find((a) => a.phone === phone && a.tipo === 'completo' && a.activo && (!producto || a.producto === producto)
+    && (producto !== 'guias' || !guia || a.guia === guia)) || null;
 }
 
 function deTelefono(phone) {
@@ -300,7 +323,7 @@ function incluyePlan(acceso, it) {
 }
 
 function archivoPermitido(acceso, itemId) {
-  const c = contenido(acceso.producto);
+  const c = contenido(acceso.producto, acceso);
   const it = c.items.find((x) => x.id === itemId);
   if (!it) return null;
   if (acceso.tipo === 'completo') return incluyePlan(acceso, it) ? it : null;

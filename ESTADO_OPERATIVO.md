@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-05 (COT) — Claude Code
+**Última actualización:** 2026-12-05 noche (COT) — Claude Code
 **Último commit de código en `main`:** `c27539c` (Moldes en dólares para México/Ecuador con pago por Whop).
 
 ## Estado
@@ -44,6 +44,15 @@
 - **Recuperación enviada el 5-dic ~11:50 COT** (`src/recuperacion.js`, `/api/recuperacion`): 112 leads de la ventana (28 texto de disculpa, ~84 plantilla HSM del producto con descuento guardado), 0 fallidos; nadie había pagado en la ventana. Cada lead queda marcado `recuperacion5dic` (no se repite). Medir respuestas y ventas de este grupo en 48 h.
 - Si las ventas caen a cero de golpe, revisar primero en los logs si aparece "Simulación envío".
 - Aparte: desde el 30-nov las plantillas HSM de seguimiento fallan con "Template name does not exist" (#132001) — revisar los nombres en `META_TEMPLATE_REMARKETING_*`.
+
+## Guías PDF (modelo nuevo, 5-dic noche)
+- Arriendos y Fotomultas **pausadas** el 5-dic. Piloto del modelo "una guía PDF por anuncio" (estudio en `docs/ESTUDIO_GUIAS_PDF.md`).
+- Primera guía: **Gallinas Ponedoras** (60 páginas, 49 fichas, 57 ilustraciones de Gemini). Contenido escrito por Claude.
+- **El contenido de las guías no va en Git** (repo público): `guias-privadas/` está en `.gitignore`. En producción viven en el disco de Render (`/var/data/guias/<slug>/`).
+- Motor: `src/guias/html.js` (plantilla), `scripts/guias/construir.js` (PDF + PNG), `scripts/guias/ilustrar.js` (ilustraciones por API de Gemini), `scripts/guias/subir.js` (sube a Render con el token del panel).
+- Bot: producto `guias`; el lead guarda `lead.guia` (detectada por ID de anuncio en `info.json` o por palabras clave). Presentación con portada + botones, muestra PDF, pago normal con OCR, entrega con enlace + PDF en el chat. Prueba: `node scripts/test_guias.js` (21 comprobaciones).
+- Endpoints: `POST /api/guias/:slug/:archivo` y `GET /api/guias` (panel), `GET /guias/:slug/{portada.jpg,muestra.pdf}` (públicos).
+- Ojo: los packs viejos (moldes, helados, muebles) tienen sus archivos pagos en `public/descargas`, que está en Git público: cualquiera puede bajarlos desde GitHub.
 
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).

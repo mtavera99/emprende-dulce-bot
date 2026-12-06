@@ -133,7 +133,7 @@ function paginaCompleta(a, opciones = {}) {
   if (a.producto === 'fotomultas') return require('./fotomultas/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'arriendos') return require('./arriendos/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'odontologia') return require('./odontologia/pagina').paginaCompleta(a, opciones);
-  const c = accesos.contenido(a.producto);
+  const c = accesos.contenido(a.producto, a);
   const h = headerPlan(a, c);
   const drive = store.driveDe(a.producto);
   return base(h.titleTag, `
@@ -149,7 +149,7 @@ function paginaCompleta(a, opciones = {}) {
 }
 
 function paginaPrueba(a) {
-  const c = accesos.contenido(a.producto);
+  const c = accesos.contenido(a.producto, a);
   // Precio del producto de esta prueba (muebles $15.000 o el descuento que se le ofreció)
   const precio = require('./ventas').precioDe({ ...(store.getLead(a.phone) || {}), producto: a.producto });
   return base(`${c.emoji} Prueba gratis · ${c.titulo}`, `
@@ -172,7 +172,7 @@ function paginaPublica(producto) {
 }
 
 function paginaNoValida(motivo, a) {
-  const c = a ? accesos.contenido(a.producto) : null;
+  const c = a ? accesos.contenido(a.producto, a) : null;
   const titulo = motivo === 'vencido' ? 'Tu acceso de prueba terminó ⏳' : motivo === 'desactivado' ? 'Este enlace fue desactivado' : 'Enlace no válido';
   const texto = motivo === 'vencido'
     ? 'Confiamos en tu palabra 🤝 Si el material te gustó, envía el comprobante por WhatsApp y te desbloqueamos el pack completo de por vida.'

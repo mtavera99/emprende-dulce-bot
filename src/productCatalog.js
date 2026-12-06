@@ -17,6 +17,8 @@
  * 4. FALLBACK: el producto por defecto de la configuración del panel.
  */
 
+const guias = require('./guias/catalogo');
+
 const PRODUCTOS = {
   // 🧵 MEGA PACK +2.000 MOLDES Y PATRONES DE COSTURA EN PDF ($10.000 COP)
   moldes: {
@@ -261,6 +263,22 @@ const PRODUCTOS = {
     keywords: /(saneamiento|sanidad|secretar[ií]a de salud|planillas?|\bbpm\b|buenas pr[aá]cticas de manufactura|manipulaci[oó]n de alimentos|manipuladore?s? de alimentos|inspecci[oó]n sanitaria|inspector de salud|concepto sanitario|acta de (visita|inspecci)|\b2674\b|limpieza y desinfecci[oó]n|control de plagas|fumigaci[oó]n)/i
   },
 
+  // 📘 GUÍAS VISUALES PDF (una guía por anuncio). Cada guía vive en el disco (src/guias/catalogo.js)
+  // con su precio, IDs de anuncios y palabras clave; el lead guarda cuál pidió en lead.guia.
+  guias: {
+    id: 'guias',
+    nombre: 'Guías Visuales PDF',
+    emoji: '📘',
+    etiqueta: 'Guías',
+    color: '#13355c',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_GUIAS) || 31900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_GUIAS) || 24900,
+    metaIds: [],
+    // Las palabras clave son de cada guía (info.json); esta no coincide con nada
+    keywords: /(?!)/
+  },
+
   // 🍰 UPSELL POST-COMPRA: EMPRENDE DULCE 2026 ($5.000 COP)
   upsell_helados: {
     id: 'upsell_helados',
@@ -345,6 +363,14 @@ function identificarProducto(phone, text = '', message = null, lead = null) {
       console.log(`[CATALOG] ✅ Producto detectado por Meta source_url: ${porUrl.id.toUpperCase()}`);
       return { producto: porUrl.id, metodo: 'META_AD_URL', adId: sourceId, referral: ref };
     }
+    // Guías PDF: cada guía tiene sus anuncios y palabras clave en el disco
+    const guiaAd = guias.porAnuncio(sourceId) || (sourceUrl && guias.lista().find((g) => (g.metaIds || []).some((id) => sourceUrl.includes(String(id)))));
+    const guiaTit = !guiaAd && guias.porTexto(`${headline} ${body}`);
+    if (guiaAd || guiaTit) {
+      const g = guiaAd || guiaTit;
+      console.log(`[CATALOG] ✅ Guía detectada por ${guiaAd ? 'ID' : 'titular'} del anuncio: ${g.slug}`);
+      return { producto: 'guias', guia: g.slug, metodo: guiaAd ? 'META_AD_ID' : 'META_AD_HEADLINE', adId: sourceId, referral: ref };
+    }
     const porTitular = ORDEN_PALABRAS.map((k) => PRODUCTOS[k]).find((prod) => prod.keywords && (prod.keywords.test(headline) || prod.keywords.test(body)));
     if (porTitular) {
       console.log(`[CATALOG] ✅ Producto detectado por titular del anuncio ("${ref.headline}"): ${porTitular.id.toUpperCase()}`);
@@ -360,6 +386,13 @@ function identificarProducto(phone, text = '', message = null, lead = null) {
         return { producto: k, metodo: `TEXT_KEYWORD_${k.toUpperCase()}` };
       }
     }
+  }
+
+  // 2b. Una guía nombrada en el texto ("guía de gallinas ponedoras")
+  const guiaTexto = t && guias.porTexto(t);
+  if (guiaTexto) {
+    console.log(`[CATALOG] ✅ Guía detectada por palabras clave: ${guiaTexto.slug}`);
+    return { producto: 'guias', guia: guiaTexto.slug, metodo: 'TEXT_KEYWORD_GUIAS' };
   }
 
   // 3. Memoria del lead previo (si ya tenía producto asignado)

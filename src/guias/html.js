@@ -124,7 +124,7 @@ table.tb tr:nth-child(even) td { background: #f8fafc; }
 .fx .lead.caja-lead { border: 1.5px solid var(--navy); background: var(--beige); border-radius: 10px; padding: 8px 16px; }
 .hero { display: flex; gap: 14px; margin-top: 14px; align-items: stretch; flex: 1; min-height: 2.3in; max-height: 4.2in; }
 .hero .img { flex: 0 0 46%; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
-.hero .img img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.hero .img img { width: 100%; height: 100%; object-fit: contain; }
 .pasosx { flex: 1; display: flex; align-items: stretch; }
 .pasox { flex: 1; display: flex; flex-direction: column; border: 2px solid var(--teal); border-radius: 14px; background: #fff; position: relative; margin-top: 16px; overflow: visible; }
 .pasox .num { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: var(--teal); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--teal); color: #fff; font-weight: 800; font-size: 14pt; display: grid; place-items: center; }
@@ -186,7 +186,7 @@ table.tb tr:nth-child(even) td { background: #f8fafc; }
 .portx h1 { text-align: center; color: var(--navy); font-weight: 800; text-transform: uppercase; font-size: 40pt; line-height: 1; margin-top: 14px; }
 .portx .sub { text-align: center; color: #334155; font-size: 13pt; line-height: 1.4; margin: 10px auto 0; max-width: 6.6in; }
 .portx .ilu { flex: 1; min-height: 0; position: relative; margin: 10px 0 10px; }
-.portx .ilu img, .aperx .ilu img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.portx .ilu img, .aperx .ilu img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .portx .chips { display: flex; justify-content: center; gap: 10px; }
 .portx .chip { background: var(--teal); color: #fff; font-weight: 700; font-size: 11pt; border-radius: 10px; padding: 8px 18px; }
 .portx .para { text-align: center; color: #475569; font-size: 10pt; margin: 10px 0 14px; }

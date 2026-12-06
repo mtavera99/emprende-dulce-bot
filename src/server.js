@@ -188,8 +188,10 @@ app.get('/d/:token/:id', (req, res) => {
   if (!st.ok) return res.status(410).send(paginaAcceso.paginaNoValida(st.motivo, st.acceso));
   const it = accesos.archivoPermitido(st.acceso, req.params.id);
   if (!it) return res.status(403).send(paginaAcceso.paginaNoValida('bloqueado', st.acceso));
-  const f = path.join(accesos.PUBLIC, it.archivo);
-  if (!f.startsWith(accesos.PUBLIC) || !fs.existsSync(f)) return res.status(404).send('Archivo no encontrado');
+  // Las guías viven en el disco de datos (it.ruta); el resto en public/descargas
+  const f = it.ruta ? it.ruta : path.join(accesos.PUBLIC, it.archivo);
+  const base = it.ruta ? require('./guias/catalogo').DIR : accesos.PUBLIC;
+  if (!f.startsWith(base) || !fs.existsSync(f)) return res.status(404).send('Archivo no encontrado');
   accesos.registrarUso(st.acceso.token, 'descargas');
   res.set('Cache-Control', 'private, no-store');
   if (it.entradaZip) {
@@ -500,6 +502,32 @@ app.post('/api/chats/:id/responder', authPanel, async (req, res) => {
 
 // Corregir a mano el producto de un chat (sin pedido): el lead empieza de cero en el producto correcto
 // y queda fijado para que las palabras clave no lo vuelvan a cambiar. No le envía nada al cliente.
+// Guías PDF: subir sus archivos al disco de datos (no van en Git). Cuerpo = el archivo tal cual.
+//   curl -X POST -H "x-panel-token: …" --data-binary @guia.pdf https://…/api/guias/<slug>/guia.pdf
+app.post('/api/guias/:slug/:archivo', authPanel, express.raw({ type: () => true, limit: '80mb' }), (req, res) => {
+  try {
+    const cat = require('./guias/catalogo');
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ ok: false, error: 'cuerpo vacío' });
+    res.json({ ok: true, ...cat.guardarArchivo(req.params.slug, req.params.archivo, req.body) });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
+});
+app.get('/api/guias', authPanel, (req, res) => {
+  const cat = require('./guias/catalogo');
+  res.json(cat.lista().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), metaIds: g.metaIds || [],
+    archivos: cat.ARCHIVOS.filter((a) => cat.existe(g.slug, a)) })));
+});
+// Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
+app.get('/guias/:slug/:archivo', (req, res) => {
+  const cat = require('./guias/catalogo');
+  if (!['portada.jpg', 'muestra.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg'].includes(req.params.archivo)) return res.status(404).end();
+  const f = cat.ruta(req.params.slug, req.params.archivo);
+  if (!f || !fs.existsSync(f)) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.sendFile(f);
+});
+
 app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');
   const nuevo = String(req.body?.producto || req.query.producto || '').trim();

@@ -164,7 +164,14 @@ const INCLUYE_ARRIENDOS = {
   llave: 'todo el Plan Personalizado + Pagaré con Espacios en Blanco + Carta de Instrucciones (Art. 622 C.Co.) + Pack de 4 Cartas Legales (Mora, Preaviso 3 meses, Incremento IPC y Paz y Salvo) + Checklist Anti-Morosos, todo en PDF y Word editable',
 };
 
-function infoPack(producto) {
+function infoPack(producto, guia = null) {
+  if (producto === 'guias') {
+    const g = guia && require('./guias/catalogo').get(guia);
+    return {
+      producto, nombre: g ? g.titulo : 'Guía Visual PDF', emoji: (g && g.icono) || '📘',
+      queIncluye: g ? `la guía completa *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas ilustradas en PDF)` : ' en PDF'}` : 'la guía completa en PDF',
+    };
+  }
   if (producto === 'fotomultas') {
     return {
       producto,
@@ -267,7 +274,18 @@ function infoPack(producto) {
 }
 
 // Texto que se le da a la IA para que solo hable de lo que el pack trae de verdad
-function conocimiento(producto) {
+function conocimiento(producto, lead = {}) {
+  if (producto === 'guias') {
+    const cat = require('./guias/catalogo');
+    const g = lead.guia && cat.get(lead.guia);
+    if (!g) return 'PRODUCTO: guía visual en PDF. Pregunta qué guía le interesa y no inventes contenidos.';
+    return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
+PARA QUIÉN: ${g.publico || 'quien quiere aprender el tema desde cero'}.
+CONTENIDO (unidades): ${(g.unidades || []).join(' · ')}.
+${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(cat.precio(g))} pago único (no es suscripción). Pago por Nequi, Daviplata o Bre-B.
+MUESTRA GRATIS: hay una muestra en PDF con la portada y las primeras fichas; ofrécela si duda.
+NO INCLUYE (dilo con honestidad): asesoría personalizada, curso en video ni soporte técnico de un profesional; es material educativo.`;
+  }
   const p = infoPack(producto);
   if (producto === 'fotomultas') {
     const FM = require('./fotomultas/planes').PLANES;
@@ -650,7 +668,7 @@ function enlaceCalculadora(producto) {
 }
 
 function textoPago(producto, settings, precio, opciones = {}) {
-  const p = infoPack(producto);
+  const p = infoPack(producto, opciones.guia);
   if (opciones.planes) {
     // Todavía no eligió plan: se le dan las cuentas con los 3 valores; el plan se entrega según lo que transfiera
     return `¡Listo! 🙌 Estas son las cuentas:\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -926,7 +944,19 @@ function textoSeguimientoArriendos(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏠`;
 }
 
+// Guías: 4 seguimientos cortos (beneficio → muestra → descuento → cierre)
+function textoSeguimientoGuias(paso, precio, lead) {
+  const g = lead.guia && require('./guias/catalogo').get(lead.guia);
+  const titulo = g ? g.titulo : 'la guía';
+  const e = (g && g.icono) || '📘';
+  if (paso === 1) return `${e} ¿Pudiste ver la muestra de *${titulo}*?\n\nSon ${g && g.fichas ? `${g.fichas} fichas` : 'fichas'} ilustradas, una por tema, con paso a paso, errores comunes y datos clave. Si la quieres, dime "sí" y te paso los datos.`;
+  if (paso === 2) return `¿Te reenvío la muestra gratis de *${titulo}* para que la revises con calma? 🎁`;
+  if (paso === 3) return `Te la dejo hoy en *${cop(precio)}* (antes ${cop(require('./guias/catalogo').precio(g))}), pago único y te llega al instante por aquí ${e}\n\n¿Te paso los datos?`;
+  return `Último mensaje para no molestarte 🙏 *${titulo}* sigue a *${cop(precio)}* hoy. Si la quieres, escríbeme "sí". Si no, no te vuelvo a escribir ${e}`;
+}
+
 function textoSeguimiento(paso, producto, precio, lead = {}) {
+  if (producto === 'guias') return textoSeguimientoGuias(paso, precio, lead);
   if (producto === 'fotomultas') return textoSeguimientoFotomultas(paso, precio, lead);
   if (producto === 'arriendos') return textoSeguimientoArriendos(paso, precio, lead);
   if (producto === 'odontologia') return textoSeguimientoOdontologia(paso, precio, lead);

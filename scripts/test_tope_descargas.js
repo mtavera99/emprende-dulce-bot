@@ -69,6 +69,20 @@ function get(ruta, headers = {}) {
   ok(r.status === 200, `descarga al día siguiente (${r.status})`);
   ok(accesos.estado(a.token).acceso.descargas === 7, `contador de descargas (${accesos.estado(a.token).acceso.descargas})`);
 
+  console.log('Google Drive solo en el tope de un acceso pagado');
+  const pa = require(R + 'paginaAcceso');
+  const store = require(R + 'store');
+  const driveMoldes = store.driveDe('moldes');
+  const tieneDrive = (html) => /drive\.google\.com/.test(html);
+  ok(!tieneDrive(r.cuerpo) && !pa.driveTope(a), 'guía: sin Drive (vuelve mañana)');
+  const m = accesos.crear('570000000003', 'moldes', 'completo');
+  const mp = accesos.crear('570000000004', 'moldes', 'prueba');
+  ok(!driveMoldes || (tieneDrive(pa.paginaTope('bytes', m)) && pa.driveTope(m) === driveMoldes), 'moldes pagado: la página del tope trae Drive');
+  ok(!tieneDrive(pa.paginaTope('bytes', mp)), 'moldes en prueba: sin Drive');
+  ok(!tieneDrive(pa.paginaTope('bytes')), 'sin acceso: sin Drive');
+  ok(!tieneDrive(pa.paginaTope('bytes', { ...m, activo: false })), 'acceso desactivado: sin Drive');
+  ok(!tieneDrive(pa.paginaTope('bytes', accesos.crear('570000000005', 'sanidad', 'completo'))), 'kit sanidad: sin Drive');
+
   console.log(`\n${total - fallas}/${total} comprobaciones OK`);
   fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
   process.exit(fallas ? 1 : 0);

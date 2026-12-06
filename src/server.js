@@ -196,7 +196,7 @@ function controlDescarga(req, res, a, clave, tamano) {
   const r = accesos.reservarDescarga(a.token, clave, tamano, continua);
   if (!r.ok) {
     console.warn(`[DESCARGA] Tope (${r.motivo}) en enlace ${String(a.token).slice(0, 4)}… archivo ${clave}`);
-    res.status(429).set({ 'Retry-After': '3600', 'Cache-Control': 'no-store' }).send(paginaAcceso.paginaTope(r.motivo));
+    res.status(429).set({ 'Retry-After': '3600', 'Cache-Control': 'no-store' }).send(paginaAcceso.paginaTope(r.motivo, a));
     return false;
   }
   const sock = req.socket;

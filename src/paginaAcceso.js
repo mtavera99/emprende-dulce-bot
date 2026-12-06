@@ -181,14 +181,25 @@ function paginaNoValida(motivo, a) {
     <a class="cta" href="${waLink(motivo === 'vencido' ? `Quiero el pack completo${c ? ' de ' + c.titulo : ''}` : 'Hola, necesito mi enlace de descarga')}">💬 Escribir por WhatsApp</a>`);
 }
 
-// Se pasó el tope diario de descargas: el enlace sigue activo, vuelve mañana
-function paginaTope(motivo) {
+// Se pasó el tope diario de descargas: el enlace sigue activo. Si es un acceso pagado de un pack
+// con carpeta de Google Drive (moldes, muebles, helados), se le da Drive para seguir descargando
+// sin gastar ancho de banda del servidor. Drive solo sale aquí: nunca en el chat ni en pruebas.
+function driveTope(a) {
+  if (!a || a.tipo !== 'completo' || !a.activo || !['moldes', 'muebles', 'helados'].includes(a.producto)) return '';
+  return /^https:\/\/drive\.google\.com\//.test(store.driveDe(a.producto)) ? store.driveDe(a.producto) : '';
+}
+function paginaTope(motivo, a) {
+  const drive = driveTope(a);
   const titulo = 'Llegaste al límite de descargas de hoy ⏳';
   const texto = motivo === 'archivo'
-    ? 'Este archivo ya se descargó varias veces hoy. Tu enlace sigue activo: vuelve mañana y lo bajas sin problema.'
-    : 'Por hoy ya se descargó mucho con este enlace. Tu acceso sigue activo y de por vida: vuelve mañana para seguir descargando.';
-  return base(titulo, `<div class="header"><h1>${titulo}</h1><p class="sub">${esc(texto)}</p><p class="sub">${esc('Si tuviste un problema con la descarga, escríbenos y te ayudamos.')}</p></div>
-    <a class="cta" href="${waLink('Hola, tengo un problema para descargar mi pack')}">💬 Escribir por WhatsApp</a>`);
+    ? 'Este archivo ya se descargó varias veces hoy por este enlace.'
+    : 'Por hoy ya se descargó mucho con este enlace.';
+  const sigue = drive
+    ? 'Tu acceso sigue activo y de por vida. Para seguir descargando ya mismo, abre tu pack completo en Google Drive (con la app de Google Drive o en Chrome). Este enlace es solo para ti: no lo compartas.'
+    : 'Tu acceso sigue activo y de por vida: vuelve mañana para seguir descargando.';
+  return base(titulo, `<div class="header"><h1>${titulo}</h1><p class="sub">${esc(texto)} ${esc(sigue)}</p></div>
+    ${drive ? `<a class="cta" href="${esc(drive)}" target="_blank" rel="noopener">📁 Seguir descargando en Google Drive</a>` : ''}
+    <div class="foot">¿Tuviste un problema con la descarga? <a style="color:#c4b5fd" href="${waLink('Hola, tengo un problema para descargar mi pack')}">Escríbenos por WhatsApp</a></div>`);
 }
 
-module.exports = { paginaTope, paginaCompleta, paginaPrueba, paginaPublica, paginaNoValida, waLink, base, esc };
+module.exports = { paginaTope, driveTope, paginaCompleta, paginaPrueba, paginaPublica, paginaNoValida, waLink, base, esc };

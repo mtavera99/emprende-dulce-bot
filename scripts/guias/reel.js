@@ -33,6 +33,85 @@ html,body{width:1080px;height:1920px;overflow:hidden;font-family:'Avenir Next',A
 .hoja{position:absolute;left:50%;transform:translateX(-50%);width:1000px;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.45);background:#fff}
 `;
 
+// ---------------------------------------------------------------------------- libro 3D animado (cuadro a cuadro)
+// { tipo: 'libro', chip, texto, portada: 1, abre: 'Mira' (palabra de la voz) | abreEn: s, pliegos: [[4,5],[12,13]] }
+// El libro entra cerrado en 3/4, se gira, se abre la tapa (pliego 1) y, si hay pliego 2, pasa una hoja.
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const suave = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const salida3 = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const tramo = (t, a, b) => clamp((t - a) / (b - a));
+
+function libroHTML(e, t, L) {
+  const W = e.ancho || 520, H = Math.round(W * 1584 / 1224), G = 26; // página, grosor del bloque
+  const A = e._abre;
+  const pIn = salida3(tramo(t, 0, 0.55));
+  const pAb = suave(tramo(t, A, A + 0.75));
+  const p2 = e.pliegos && e.pliegos[1];
+  const pHo = p2 ? suave(tramo(t, A + 0.95, A + 1.45)) : 0;
+  const idle = tramo(t, 0.5, A);
+  const ry = (-32 + 8 * idle) * (1 - pAb), rx = 16 * (1 - pAb) + 4 * pAb, rz = -5 * (1 - pAb);
+  const esc_ = (1.28 - 0.28 * pIn) * (1 + 0.05 * tramo(t, A + 0.75, L));
+  const sx = -(W / 2) * (1 - pAb), ty = -140 * (1 - pIn);
+  const cy = e.centro || 1040;
+  const [i1, d1] = e.pliegos[0];
+  const brillo = -40 + 180 * tramo(t, 0.55, 1.7);
+  const im = (n) => url(pag(n));
+  const cara = (n, extra = '') => `<img src="${im(n)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;${extra}">`;
+  const lomo = (lado) => `<div style="position:absolute;inset:0;background:linear-gradient(${lado === 'der' ? '90deg' : '270deg'},rgba(0,0,0,.28),rgba(0,0,0,.06) 9%,rgba(0,0,0,0) 16%)"></div>`;
+  const cara3 = (x) => `position:absolute;top:0;left:0;width:${W}px;height:${H}px;backface-visibility:hidden;${x}`;
+  const bordes = 'background:repeating-linear-gradient(90deg,#f4f1ea 0 2px,#d9d3c6 2px 3px)';
+  return `<div class="fondo"></div>
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 40% at 50% ${cy / 19.2}%,rgba(159,227,214,.28),rgba(0,0,0,0) 70%)"></div>
+    <div style="position:absolute;left:60px;right:60px;top:130px;text-align:center">
+      <div class="chip">${esc(e.chip || 'GUÍA VISUAL')}</div>
+      <div class="cond tit" style="font-size:100px;margin-top:30px">${esc(e.texto || '')}</div></div>
+    <div style="position:absolute;left:${540 - 520}px;top:${cy + H / 2 - 10}px;width:1040px;height:120px;opacity:${pIn};
+      background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,0) 70%)"></div>
+    <div style="position:absolute;inset:0;perspective:2400px;perspective-origin:540px ${cy - 200}px">
+     <div style="position:absolute;left:540px;top:${cy - H / 2}px;width:0;height:${H}px;transform-style:preserve-3d;opacity:${Math.min(1, pIn * 1.6)};
+       transform:translateX(${sx}px) translateY(${ty}px) scale(${esc_}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)">
+      <div style="position:absolute;left:-2px;top:-9px;width:${W + 12}px;height:${H + 18}px;background:#0f2a4a;border-radius:2px 12px 12px 2px;transform:translateZ(${-G - 3}px)"></div>
+      <div style="position:absolute;left:${W}px;top:0;width:${G}px;height:${H}px;transform-origin:0 0;transform:rotateY(90deg);${bordes}"></div>
+      <div style="position:absolute;left:0;top:0;width:${W}px;height:${G}px;transform-origin:0 0;transform:rotateX(-90deg);background:repeating-linear-gradient(0deg,#f4f1ea 0 2px,#d9d3c6 2px 3px)"></div>
+      <div style="position:absolute;left:0;top:${H}px;width:${W}px;height:${G}px;transform-origin:0 0;transform:rotateX(-90deg);background:repeating-linear-gradient(0deg,#f4f1ea 0 2px,#d9d3c6 2px 3px)"></div>
+      <div style="position:absolute;left:0;top:-9px;width:${G + 6}px;height:${H + 18}px;transform-origin:0 0;transform:translateZ(5px) rotateY(90deg);background:linear-gradient(90deg,#0b2240,#1d4a7a 50%,#0b2240)"></div>
+      <div style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;background:#fff">${cara(p2 ? p2[1] : d1)}${lomo('der')}</div>
+      ${p2 ? `<div style="position:absolute;left:0;top:0;width:0;height:${H}px;transform-style:preserve-3d;transform:rotateY(${-180 * pHo}deg)">
+        <div style="${cara3(`transform:translateZ(1px);background:#fff`)}">${cara(d1)}${lomo('der')}
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,${0.35 * Math.sin(Math.PI * pHo)})"></div></div>
+        <div style="${cara3(`transform:translateZ(1px) rotateY(180deg);background:#fff`)}">${cara(p2[0])}${lomo('izq')}
+          <div style="position:absolute;inset:0;background:rgba(255,255,255,${0.3 * Math.sin(Math.PI * pHo)})"></div></div></div>` : ''}
+      <div style="position:absolute;left:0;top:0;width:0;height:${H}px;transform-style:preserve-3d;transform:rotateY(${-180 * pAb}deg)">
+        <div style="position:absolute;left:-2px;top:-9px;width:${W + 12}px;height:${H + 18}px;backface-visibility:hidden;transform:translateZ(6px);
+          border-radius:2px 12px 12px 2px;overflow:hidden;background:#fff;box-shadow:inset 0 0 0 3px #0f2a4a">
+          ${cara(cfg.portadaLibro ?? e.portada ?? 1)}
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(255,255,255,.18) 4%,rgba(0,0,0,0) 8%)"></div>
+          <div style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) ${brillo - 12}%,rgba(255,255,255,.45) ${brillo}%,rgba(255,255,255,0) ${brillo + 12}%)"></div>
+          <div style="position:absolute;inset:0;background:rgba(0,0,0,${0.3 * Math.sin(Math.PI * pAb)})"></div></div>
+        <div style="position:absolute;left:-2px;top:-9px;width:${W + 12}px;height:${H + 18}px;backface-visibility:hidden;transform:translateZ(2px) rotateY(180deg);
+          background:#0f2a4a;border-radius:12px 2px 2px 12px"></div>
+        <div style="${cara3(`transform:translateZ(1.5px) rotateY(180deg);background:#fff`)}">${cara(i1)}${lomo('izq')}</div>
+      </div>
+     </div></div>
+    <div class="marca">${esc(cfg.marca || guia.marca || '')}</div>`;
+}
+
+function libroCuadros(e, i, L) {
+  const d = path.join(tmp, `libro${i}`);
+  fs.mkdirSync(d);
+  const n = Math.ceil(L * 30) + 2;
+  for (let k = 0; k < n; k++) {
+    fs.writeFileSync(path.join(d, `f_${String(k).padStart(4, '0')}.html`),
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${libroHTML(e, k / 30, L)}</body></html>`);
+  }
+  // Una sola instancia de Chrome por DevTools (scripts/guias/capturar.js)
+  execFileSync('node', [path.join(__dirname, 'capturar.js'), d], { stdio: 'inherit', timeout: 600000 });
+  const faltan = fs.readdirSync(d).filter((f) => /^f_\d+\.html$/.test(f) && !fs.existsSync(path.join(d, f + '.png')));
+  if (faltan.length) throw new Error(`Libro: faltan ${faltan.length} cuadros`);
+  console.log(`Libro: ${n} cuadros`);
+  return { patron: path.join(d, 'f_%04d.html.png'), muestra: path.join(d, `f_${String(Math.round(n * 0.85)).padStart(4, '0')}.html.png`) };
+}
+
 function escena(e, i) {
   let body = '';
   if (e.tipo === 'hook') {
@@ -76,6 +155,7 @@ function escena(e, i) {
           ${esc(e.boton || 'Escríbenos por WhatsApp')}</div>
         <div class="sub" style="margin-top:34px;font-size:46px">🎁 ${esc(e.texto || 'Te enviamos una muestra gratis')}</div></div>`;
   }
+  if (e.tipo === 'libro') return libroCuadros(e, i, e.d + T[i]);
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${body}</body></html>`;
   const f = path.join(tmp, `e${i}.html`);
   fs.writeFileSync(f, html);
@@ -109,20 +189,31 @@ if (tiempos) {
     const sig = ini.slice(i + 1).find((x) => x != null);
     if (ini[i] == null) throw new Error(`La escena ${i + 1} necesita "desde" o "en"`);
     e.d = +((sig ?? fin) - ini[i]).toFixed(3);
+    e._ini = ini[i];
   });
 }
+// Libro: momento (dentro de la escena) en que se abre la tapa
+escenas.forEach((e) => {
+  if (e.tipo !== 'libro') return;
+  const w = e.abre && palabras.find((x) => x.ini >= (e._ini || 0) && norm(x.p) === norm(e.abre));
+  e._abre = e.abreEn ?? (w ? w.ini - (e._ini || 0) - 0.05 : 1.6);
+});
+const transicion = (a, b) => (a.tipo === 'pagina' && b.tipo === 'pagina' ? ['slideleft', 0.22] : b.tipo === 'cta' ? ['zoomin', 0.35] : ['fadeblack', 0.18]);
+const T = escenas.map((e, i) => (i < escenas.length - 1 ? transicion(e, escenas[i + 1])[1] : 0));
 
 const pngs = escenas.map(escena);
 const total = escenas.reduce((n, e) => n + e.d, 0);
 
 // ---------------------------------------------------------------------------- subtítulos palabra por palabra
 // Bloques de hasta 3 palabras; la palabra que suena va en amarillo y entra con un pequeño "pop".
-function capturar(html, out) {
-  const f = out.replace(/\.png$/, '.html');
+// Se escriben todos los HTML y luego se capturan de una vez (capturar.js, fondo transparente)
+const dirSubs = path.join(tmp, 'subs');
+let nCap = 0;
+function capturar(html) {
+  fs.mkdirSync(dirSubs, { recursive: true });
+  const f = path.join(dirSubs, `f_${String(nCap++).padStart(4, '0')}.html`);
   fs.writeFileSync(f, html);
-  execFileSync(CHROME, ['--headless=new', '--disable-gpu', `--user-data-dir=${path.join(tmp, 'perfil')}`, '--hide-scrollbars', '--window-size=1080,1920',
-    '--force-device-scale-factor=1', '--default-background-color=00000000', `--screenshot=${out}`, url(f)], { stdio: 'ignore', timeout: 120000 });
-  return out;
+  return f + '.png';
 }
 function subtitulo(bloque, activa, escala) {
   const ws = bloque.map((w, i) => `<span style="color:${i === activa ? '#fbbf24' : '#fff'};display:inline-block;transform:scale(${i === activa ? escala : 1});margin:0 18px">${esc(w.p.replace(/[,.:;]$/, ''))}</span>`).join('');
@@ -145,7 +236,7 @@ if (tiempos && cfg.subtitulos !== false) {
       if (b.length === 3 || /[,.:;?!]$/.test(w.p) || i === ws.length - 1) { bloques.push(b); b = []; }
     });
   }
-  const vacio = capturar('<!DOCTYPE html><html><body style="margin:0;background:transparent"></body></html>', path.join(tmp, 's_vacio.png'));
+  const vacio = capturar('<!DOCTYPE html><html><body style="margin:0;background:transparent"></body></html>');
   const lista = [];
   let t = 0, n = 0;
   const POP = 0.09;
@@ -154,13 +245,14 @@ if (tiempos && cfg.subtitulos !== false) {
     b.forEach((w, i) => {
       const finW = i < b.length - 1 ? b[i + 1].ini : w.fin;
       const d = Math.max(0.05, finW - t);
-      const pop = capturar(subtitulo(b, i, 1.14), path.join(tmp, `s${n++}.png`));
-      const fijo = capturar(subtitulo(b, i, 1), path.join(tmp, `s${n++}.png`));
+      const pop = (n++, capturar(subtitulo(b, i, 1.14)));
+      const fijo = (n++, capturar(subtitulo(b, i, 1)));
       lista.push([pop, Math.min(POP, d / 2)], [fijo, d - Math.min(POP, d / 2)]);
       t = finW;
     });
   }
   if (total > t) lista.push([vacio, total - t]);
+  execFileSync('node', [path.join(__dirname, 'capturar.js'), dirSubs], { stdio: 'ignore', timeout: 600000, env: { ...process.env, TRANSPARENTE: '1' } });
   const txt = lista.map(([f, d]) => `file '${f}'\nduration ${d.toFixed(3)}`).join('\n') + `\nfile '${lista[lista.length - 1][0]}'\n`;
   fs.writeFileSync(path.join(tmp, 'subs.txt'), txt);
   pistaSub = path.join(tmp, 'subs.mov');
@@ -176,10 +268,9 @@ execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'anoise
 
 // ---------------------------------------------------------------------------- video
 // Movimiento por escena: punch (entra con zoom y se asienta), rapido (zoom-in marcado), suave (zoom-in leve)
-const transicion = (a, b) => (a.tipo === 'pagina' && b.tipo === 'pagina' ? ['slideleft', 0.22] : b.tipo === 'cta' ? ['zoomin', 0.35] : ['fadeblack', 0.18]);
-const T = escenas.map((e, i) => (i < escenas.length - 1 ? transicion(e, escenas[i + 1])[1] : 0));
 const args = ['-y', '-loglevel', 'error'];
-escenas.forEach((e, i) => args.push('-loop', '1', '-t', (e.d + T[i]).toFixed(3), '-i', pngs[i]));
+escenas.forEach((e, i) => (e.tipo === 'libro' ? args.push('-framerate', '30', '-t', (e.d + T[i]).toFixed(3), '-i', pngs[i].patron)
+  : args.push('-loop', '1', '-t', (e.d + T[i]).toFixed(3), '-i', pngs[i])));
 const iVoz = escenas.length;
 args.push('-i', path.join(dir, 'voz_norm.wav'));
 const iMus = fs.existsSync(path.join(dir, cfg.musica || 'musica.mp3')) ? iVoz + 1 : null;
@@ -192,7 +283,7 @@ if (pistaSub) args.push('-i', pistaSub);
 const f = escenas.map((e, i) => {
   const L = (e.d + T[i]).toFixed(3);
   const mov = e.mov || (e.tipo === 'hook' ? 'punch' : e.tipo === 'pagina' ? 'rapido' : e.tipo === 'cta' ? 'punch' : 'suave');
-  const z = mov === 'punch' ? `if(lt(t,0.4),1.1-0.1*t/0.4,1+0.035*(t-0.4)/${L})` : mov === 'rapido' ? `1+0.13*t/${L}` : `1+0.06*t/${L}`;
+  const z = e.tipo === 'libro' ? '1' : mov === 'punch' ? `if(lt(t,0.4),1.1-0.1*t/0.4,1+0.035*(t-0.4)/${L})` : mov === 'rapido' ? `1+0.13*t/${L}` : `1+0.06*t/${L}`;
   return `[${i}:v]scale=w='trunc(1080*(${z})/2)*2':h=-2:eval=frame,crop=1080:1920,fps=30,format=yuv420p,setsar=1[v${i}]`;
 });
 let prev = 'v0', acum = 0;
@@ -214,6 +305,7 @@ if (iMus) {
   mezcla.push('[mus]');
 }
 const wh = cortes.filter((c, k) => escenas[k + 1].tipo === 'pagina' || escenas[k + 1].tipo === 'cta');
+escenas.forEach((e) => { if (e.tipo === 'libro') { wh.push((e._ini || 0) + e._abre + 0.2); if (e.pliegos && e.pliegos[1]) wh.push((e._ini || 0) + e._abre + 1.1); } });
 if (wh.length) {
   f.push(`[${iWh}:a]asplit=${wh.length}${wh.map((_, k) => `[w${k}]`).join('')}`);
   wh.forEach((c, k) => { f.push(`[w${k}]adelay=${Math.round((c - 0.12) * 1000)}|${Math.round((c - 0.12) * 1000)}[wd${k}]`); mezcla.push(`[wd${k}]`); });
@@ -223,5 +315,5 @@ const salida = path.join(dir, `reel_${slug}.mp4`);
 args.push('-filter_complex', f.join(';'), '-map', `[${prev}]`, '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-t', total.toFixed(3), salida);
 execFileSync('ffmpeg', args, { stdio: 'inherit' });
-pngs.forEach((p, i) => fs.copyFileSync(p, path.join(dir, `escena_${String(i + 1).padStart(2, '0')}.png`)));
+pngs.forEach((p, i) => fs.copyFileSync(p.muestra || p, path.join(dir, `escena_${String(i + 1).padStart(2, '0')}.png`)));
 console.log(`Reel: ${salida} (${total.toFixed(1)} s, ${escenas.length} escenas)`);

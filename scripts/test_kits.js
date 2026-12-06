@@ -77,6 +77,15 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   o = await txt(B, 'La Fonda de Mary cc 43123456');
   check(o.some((e) => e.tipo === 'doc'), 'segundo intento con cédula: envía el PDF');
 
+  // 2b. Nombre y NIT en dos mensajes (caso real del 6-dic): se juntan y sale el PDF
+  const B2 = '573100000022';
+  await txt(B2, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(B2, 'si');
+  o = await txt(B2, 'Delipollos jep');
+  check(/No alcancé a leer/.test(todo(o)), 'solo el nombre: pide los datos otra vez');
+  o = await txt(B2, '9001236246');
+  check(o.some((e) => e.tipo === 'doc') && /Delipollos/i.test(store.getLead(B2).muestraDatos ? store.getLead(B2).muestraDatos.nombre : ''), 'luego el NIT solo: junta ambos y envía el PDF');
+
   // 3. Ver precios desde el gancho → pitch completo con planes
   const C = '573100000003';
   await txt(C, 'Quiero información del Manual de Procesos Res. 1403 para mi droguería');

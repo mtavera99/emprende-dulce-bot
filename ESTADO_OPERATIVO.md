@@ -80,6 +80,12 @@
 - El panel muestra los MB servidos por enlace (total y de hoy). Prueba: `node scripts/test_tope_descargas.js` (20 comprobaciones).
 - Abierto: las carpetas de Drive de helados y moldes están escritas en `store.js` (repo público). Propuesta sin hacer: mover los ZIP de moldes a Cloudflare R2.
 
+## Arreglos de la tarde (6-dic)
+- Moldes USD: "el plan uno", "el de $185" o un mensaje largo pidiendo el Completo ya envían el link de Whop (antes repetía "¿Qué plan prefieres?" a clientas de México listas para pagar).
+- Guías: rescate de 15 min propio (sin "Nequi" para clientes del exterior).
+- Kits: si el cliente manda el nombre y el NIT en dos mensajes, se juntan y sale la muestra.
+- Ventas del 6-dic a las 3 p. m.: Sanidad x2 y la primera guía (Metodología Docente), $116.700.
+
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).
 1. **Whop:** completar KYC y método de retiro (solo el dueño). Después, prender las campañas MX/EC (regla: 7 días sin tocar; se apaga el país que gaste ~$60.000 sin venta). Hacer versiones de video sin precio en pesos.

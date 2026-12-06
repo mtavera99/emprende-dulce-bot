@@ -269,8 +269,14 @@ class ConversationFlow {
       }
       // Estamos esperando nombre y NIT (o cédula/placa/dirección) para generar la muestra
       if (lead.step === 'ESPERA_DATOS_MUESTRA') {
-        const datos = kits.leerDatos(producto, text);
-        if (datos) return await this.enviarMuestraChat(phone, producto, datos);
+        // Los datos pueden llegar en dos mensajes ("Delipollos jep" y luego el NIT): se juntan con el anterior
+        const previo = lead.muestraParcial && Date.now() - (lead.muestraParcialAt || 0) < 60 * 60 * 1000 ? lead.muestraParcial : '';
+        const datos = kits.leerDatos(producto, text) || (previo ? kits.leerDatos(producto, `${previo} ${text}`) || kits.leerDatos(producto, `${text} ${previo}`) : null);
+        if (datos) {
+          if (previo) store.saveLead(phone, { muestraParcial: null });
+          return await this.enviarMuestraChat(phone, producto, datos);
+        }
+        if (text.length <= 120 && !/[?¿]/.test(text)) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
         const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
           /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk) ||

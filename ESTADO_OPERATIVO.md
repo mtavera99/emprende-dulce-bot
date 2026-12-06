@@ -1,7 +1,7 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
 **Última actualización:** 2026-12-05 noche (COT) — Claude Code
-**Último commit de código en `main`:** `c27539c` (Moldes en dólares para México/Ecuador con pago por Whop).
+**Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
 - Bot en producción en Render (`emprende-dulce-bot`), entrega por enlace personal `/acceso/<token>`.
@@ -54,6 +54,18 @@
 - Motor: `src/guias/html.js` (plantilla), `scripts/guias/construir.js` (PDF + PNG), `scripts/guias/ilustrar.js` (ilustraciones por API de Gemini), `scripts/guias/subir.js` (sube a Render con el token del panel).
 - Bot: producto `guias`; el lead guarda `lead.guia` (detectada por ID de anuncio en `info.json` o por palabras clave). Presentación con portada + botones, muestra PDF, pago normal con OCR, entrega con enlace + PDF en el chat. Prueba: `node scripts/test_guias.js` (21 comprobaciones).
 - Endpoints: `POST /api/guias/:slug/:archivo` y `GET /api/guias` (panel), `GET /guias/:slug/{portada.jpg,muestra.pdf}` (públicos).
+### 4 guías nuevas (5-dic noche) — todas Colombia, $31.900, campañas EN PAUSA a $10.000/día
+| Guía (slug) | Campaña | Conjunto | Anuncio |
+| :-- | :-- | :-- | :-- |
+| Propiedad Horizontal (`propiedad-horizontal`) | 120250779027940743 | 120250779028120743 | 120250779028720743 |
+| Laboratorio Clínico (`laboratorio-clinico`) | 120250779030150743 | 120250779030190743 | 120250779030570743 |
+| Metodología Docente (`metodologia-docente`) | 120250779104610743 | 120250779104970743 | 120250779106130743 |
+| Calderería (`caldereria`) | 120250779114670743 | 120250779114930743 | 120250779115410743 |
+- Las 4 subidas a Render con sus IDs en `info.json`. Gallinas sigue en pausa a $20.000/día (propuesta: bajarla a $10.000).
+- Regla propuesta: se apaga la guía que gaste ~$40.000 sin venta. **Falta que el dueño apruebe el presupuesto y la activación.**
+- Perú/México más adelante: requiere cobro en USD de las guías por Whop (KYC pendiente).
+- **Formatos:** cada anuncio usa el reel cuadrado (`reel.js <slug> --cuadrado`, 1080×1080) en feeds y el vertical en Stories/Reels (personalización por ubicación con `asset_feed_spec`). El vertical deja lo importante entre y≈250 y y≈1450.
+- `reel.js` borra su carpeta temporal al terminar (antes la dejaba y llenó el disco el 5-dic).
 - Ojo: los packs viejos (moldes, helados, muebles) tienen sus archivos pagos en `public/descargas`, que está en Git público: cualquiera puede bajarlos desde GitHub.
 
 ## Pendientes

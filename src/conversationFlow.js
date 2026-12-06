@@ -840,19 +840,28 @@ Sofía:`;
     store.setLeadPrecio(phone, precio);
     store.saveLead(phone, { precioProducto: 'guias' });
     if (cat.existe(g.slug, 'portada.jpg')) await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/portada.jpg`, `${g.icono || '📘'} ${g.titulo}`);
+    // Como la competencia: 3 páginas de muestra de una, en imagen, sin esperar a que las pidan
+    const paginas = [1, 2, 3].filter((i) => cat.existe(g.slug, `pagina${i}.jpg`));
+    for (const i of paginas) await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/pagina${i}.jpg`, i === paginas[0] ? '📖 Páginas de muestra 👇' : '');
+    if (paginas.length) store.saveLead(phone, { paginasMuestra: true });
     if (internacional.esInternacional(phone, 'guias', lead)) {
       const pa = internacional.pais(phone);
-      const ti = internacional.textoPitchGuia(phone, g, lead), bi = internacional.botonesGuia(g, lead);
+      const lf = store.getLead(phone) || lead;
+      const ti = internacional.textoPitchGuia(phone, g, lf), bi = internacional.botonesGuia(g, lf);
       await waService.sendButtons(phone, ti, bi);
       store.agregarMensaje(phone, { from: 'bot', text: `${ti}\n[Botones: ${bi.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
       return store.saveLead(phone, { status: 'INTERESADO', step: 'BOTONES_ENVIADOS', producto: 'guias', pitchPendiente: false, intl: true, pais: pa && pa.codigo });
     }
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
+    const antes = Number(g.precioAntes) || 49900; // precio tachado de la tarjeta
     const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
       `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
       (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
-      `💰 *${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n¿Quieres ver primero una muestra gratis? 🎁`;
-    const botones = [{ id: 'comprar', title: `💳 Comprar ${ventas.cop(precio)}` }, { id: 'muestra', title: '🎁 Muestra gratis' }];
+      `💰 ${antes > precio ? `~${ventas.cop(antes)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n` +
+      (paginas.length ? `👆 Así vienen ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'}. ¿La quieres?` : '¿Quieres ver primero una muestra gratis? 🎁');
+    const botones = paginas.length
+      ? [{ id: 'comprar', title: '✅ Sí, la quiero' }, { id: 'muestra', title: '📄 Ver más páginas' }]
+      : [{ id: 'comprar', title: `💳 Comprar ${ventas.cop(precio)}` }, { id: 'muestra', title: '🎁 Muestra gratis' }];
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
     store.saveLead(phone, { status: 'INTERESADO', step: 'BOTONES_ENVIADOS', producto: 'guias', pitchPendiente: false });

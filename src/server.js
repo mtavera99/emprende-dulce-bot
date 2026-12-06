@@ -515,7 +515,7 @@ app.post('/api/guias/:slug/:archivo', authPanel, express.raw({ type: () => true,
 });
 app.get('/api/guias', authPanel, (req, res) => {
   const cat = require('./guias/catalogo');
-  res.json(cat.lista().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), metaIds: g.metaIds || [],
+  res.json(cat.lista().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
     archivos: cat.ARCHIVOS.filter((a) => cat.existe(g.slug, a)) })));
 });
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)

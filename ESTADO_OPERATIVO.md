@@ -47,7 +47,7 @@
 
 ## Guías PDF (modelo nuevo, 5-dic noche)
 - Arriendos y Fotomultas **pausadas** el 5-dic. Piloto del modelo "una guía PDF por anuncio" (estudio en `docs/ESTUDIO_GUIAS_PDF.md`).
-- Primera guía: **Gallinas Ponedoras** (60 páginas, 49 fichas, 57 ilustraciones de Gemini). Contenido escrito por Claude.
+- Primera guía: **Gallinas Ponedoras** (60 páginas, 49 fichas, 57 ilustraciones de Gemini). Contenido escrito por Claude. **Subida a Render el 5-dic** (slug `gallinas-ponedoras`, $31.900); falta crear su anuncio y agregar los IDs con `subir.js --meta id1,id2 --solo-info`.
 - **El contenido de las guías no va en Git** (repo público): `guias-privadas/` está en `.gitignore`. En producción viven en el disco de Render (`/var/data/guias/<slug>/`).
 - Motor: `src/guias/html.js` (plantilla), `scripts/guias/construir.js` (PDF + PNG), `scripts/guias/ilustrar.js` (ilustraciones por API de Gemini), `scripts/guias/subir.js` (sube a Render con el token del panel).
 - Bot: producto `guias`; el lead guarda `lead.guia` (detectada por ID de anuncio en `info.json` o por palabras clave). Presentación con portada + botones, muestra PDF, pago normal con OCR, entrega con enlace + PDF en el chat. Prueba: `node scripts/test_guias.js` (21 comprobaciones).

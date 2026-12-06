@@ -125,7 +125,9 @@ class ConversationFlow {
       const negando = ventas.esRechazo(text) || /\bno\b.{0,20}\b(quiero|interesa|necesito|busco)\b/.test(ventas.normalizar(text));
       const pide = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando ? null : productCatalog.productoPedido(text);
       const porAnuncio = detection.metodo && detection.metodo.startsWith('META') && detection.producto !== lead.producto && productCatalog.PRODUCTOS[detection.producto] && productCatalog.PRODUCTOS[detection.producto].keywords;
-      const nuevo = pide && pide !== lead.producto ? pide : porAnuncio ? detection.producto : null;
+      // Nombra una guía ("la guía de administración del conjunto") estando en otro producto: pasa a esa guía
+      const porTextoGuia = !negando && !pide && detection.metodo === 'TEXT_KEYWORD_GUIAS' && lead.producto !== 'guias' && lead.status !== 'PAGADO';
+      const nuevo = pide && pide !== lead.producto ? pide : porAnuncio ? detection.producto : porTextoGuia ? 'guias' : null;
       if (nuevo) {
         const ref = (message && message.referral) || null;
         return this.cambiarProducto(phone, lead, nuevo, { ...(ref ? { referral: ref, adId: ref.source_id ? String(ref.source_id) : lead.adId, ctwaClid: ref.ctwa_clid || lead.ctwaClid, metodoDeteccion: detection.metodo } : {}), ...(detection.guia ? { guia: detection.guia } : {}) });
@@ -403,7 +405,8 @@ class ConversationFlow {
     }
 
     // I. Pide fotos, catálogo, ejemplo o la muestra
-    if (ventas.esPedidoMuestra(text)) return await this.enviarMuestra(phone, producto);
+    // Guías: la muestra va una vez (y un reenvío si dice que no le llegó, punto C3); después, "un ejemplo de sociales" lo responde la IA
+    if (ventas.esPedidoMuestra(text) && !(producto === 'guias' && lead.muestraEnviada)) return await this.enviarMuestra(phone, producto);
 
     // I2. Respuesta a los botones escrita a mano (si el celular no mostró los botones)
     const nt = ventas.normalizar(text);

@@ -131,7 +131,7 @@ async function ejecutarSeguimientos() {
         } else if (producto === 'muebles') {
           await enviarImagen(phone, img.plano);
           await enviarImagen(phone, img.cortes);
-        } else {
+        } else if (producto !== 'guias') { // las guías ya mostraron su portada en la presentación
           await enviarImagen(phone, img.catalogo);
         }
         if (!actual.muestraEnviada) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA' });
@@ -141,9 +141,9 @@ async function ejecutarSeguimientos() {
       }
 
       // En ventas.textoSeguimiento: plantilla 2 = muestra visual/prueba gratis, plantilla 1 = oferta con descuento
-      const pasoTexto = paso === 1 ? 2 : paso === 2 ? 1 : paso;
+      const pasoTexto = producto === 'guias' ? paso : paso === 1 ? 2 : paso === 2 ? 1 : paso;
       let texto = ventas.textoSeguimiento(pasoTexto, producto, precio, store.getLead(phone) || {});
-      if (paso === 1 && actual.muestraEnviada && !['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
+      if (paso === 1 && actual.muestraEnviada && !['guias', 'sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
         texto = texto.split('\n\n')[0] + `\n\nLa muestra gratis te la envié arriba. ¿Te paso los datos para el pack completo por *${ventas.cop(precio)}*?`;
       }
       await waService.sendTextMessage(phone, texto);

@@ -950,7 +950,9 @@ function textoSeguimientoGuias(paso, precio, lead) {
   const titulo = g ? g.titulo : 'la guía';
   const e = (g && g.icono) || '📘';
   if (paso === 1) return `${e} ${lead.muestraEnviada ? `¿Pudiste ver la muestra de *${titulo}*?` : `¿Quieres ver antes unas páginas de *${titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`}\n\nSon ${g && g.fichas ? `${g.fichas} fichas` : 'fichas'} ilustradas, una por tema, con paso a paso, errores comunes y datos clave. Si la quieres, dime "sí" y te paso los datos.`;
-  if (paso === 2) return `¿Te reenvío la muestra gratis de *${titulo}* para que la revises con calma? 🎁`;
+  if (paso === 2) return lead.muestraEnviada
+    ? `¿Pudiste revisar con calma la muestra de *${titulo}*? 🎁 Si te quedó alguna duda, pregúntame. Si la quieres, dime "sí" y te paso los datos.`
+    : `¿Te envío gratis unas páginas de *${titulo}* para que la revises con calma? Escribe *MUESTRA* y te llegan aquí 🎁`;
   if (paso === 3) return `Te la dejo hoy en *${cop(precio)}* (antes ${cop(require('./guias/catalogo').precio(g))}), pago único y te llega al instante por aquí ${e}\n\n¿Te paso los datos?`;
   return `Último mensaje para no molestarte 🙏 *${titulo}* sigue a *${cop(precio)}* hoy. Si la quieres, escríbeme "sí". Si no, no te vuelvo a escribir ${e}`;
 }

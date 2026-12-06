@@ -181,4 +181,14 @@ function paginaNoValida(motivo, a) {
     <a class="cta" href="${waLink(motivo === 'vencido' ? `Quiero el pack completo${c ? ' de ' + c.titulo : ''}` : 'Hola, necesito mi enlace de descarga')}">💬 Escribir por WhatsApp</a>`);
 }
 
-module.exports = { paginaCompleta, paginaPrueba, paginaPublica, paginaNoValida, waLink, base, esc };
+// Se pasó el tope diario de descargas: el enlace sigue activo, vuelve mañana
+function paginaTope(motivo) {
+  const titulo = 'Llegaste al límite de descargas de hoy ⏳';
+  const texto = motivo === 'archivo'
+    ? 'Este archivo ya se descargó varias veces hoy. Tu enlace sigue activo: vuelve mañana y lo bajas sin problema.'
+    : 'Por hoy ya se descargó mucho con este enlace. Tu acceso sigue activo y de por vida: vuelve mañana para seguir descargando.';
+  return base(titulo, `<div class="header"><h1>${titulo}</h1><p class="sub">${esc(texto)}</p><p class="sub">${esc('Si tuviste un problema con la descarga, escríbenos y te ayudamos.')}</p></div>
+    <a class="cta" href="${waLink('Hola, tengo un problema para descargar mi pack')}">💬 Escribir por WhatsApp</a>`);
+}
+
+module.exports = { paginaTope, paginaCompleta, paginaPrueba, paginaPublica, paginaNoValida, waLink, base, esc };

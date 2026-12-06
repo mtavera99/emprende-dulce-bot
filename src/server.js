@@ -183,6 +183,29 @@ app.get('/planos/:token/:cod', (req, res) => {
   res.send(html);
 });
 
+// Tope diario por enlace (accesos.reservarDescarga) y registro de los bytes que de verdad salen
+function controlDescarga(req, res, a, clave, tamano) {
+  // Petición Range (visor de PDF o descarga retomada): solo se aparta el tramo pedido
+  const rg = /^bytes=(\d*)-(\d*)$/i.exec(String(req.headers.range || '').trim());
+  const continua = !!rg && rg[1] !== '' && rg[1] !== '0';
+  if (rg && tamano) {
+    const ini = rg[1] !== '' ? Number(rg[1]) : Math.max(0, tamano - Number(rg[2] || 0)); // "bytes=-N" = últimos N
+    const fin = rg[1] !== '' && rg[2] !== '' ? Math.min(tamano, Number(rg[2]) + 1) : tamano;
+    tamano = Math.max(0, fin - ini);
+  }
+  const r = accesos.reservarDescarga(a.token, clave, tamano, continua);
+  if (!r.ok) {
+    console.warn(`[DESCARGA] Tope (${r.motivo}) en enlace ${String(a.token).slice(0, 4)}… archivo ${clave}`);
+    res.status(429).set({ 'Retry-After': '3600', 'Cache-Control': 'no-store' }).send(paginaAcceso.paginaTope(r.motivo));
+    return false;
+  }
+  const sock = req.socket;
+  const b0 = sock ? sock.bytesWritten : 0;
+  res.once('close', () => accesos.cerrarDescarga(a.token, tamano, sock ? sock.bytesWritten - b0 : 0));
+  return true;
+}
+function tamanoDe(f) { try { return fs.statSync(f).size; } catch (_) { return 0; } }
+
 app.get('/d/:token/:id', (req, res) => {
   const st = accesos.estado(req.params.token);
   if (!st.ok) return res.status(410).send(paginaAcceso.paginaNoValida(st.motivo, st.acceso));
@@ -192,12 +215,13 @@ app.get('/d/:token/:id', (req, res) => {
   const f = it.ruta ? it.ruta : path.join(accesos.PUBLIC, it.archivo);
   const base = it.ruta ? require('./guias/catalogo').DIR : accesos.PUBLIC;
   if (!f.startsWith(base) || !fs.existsSync(f)) return res.status(404).send('Archivo no encontrado');
+  const en = it.entradaZip ? accesos.entradaZip(it) : null;
+  if (it.entradaZip && !en) return res.status(404).send('Archivo no encontrado');
+  if (!controlDescarga(req, res, st.acceso, it.id, en ? en.tamano : tamanoDe(f))) return;
   accesos.registrarUso(st.acceso.token, 'descargas');
   res.set('Cache-Control', 'private, no-store');
-  if (it.entradaZip) {
+  if (en) {
     // PDF guardado dentro del ZIP del pack: se envía por partes, sin cargarlo entero en memoria
-    const en = accesos.entradaZip(it);
-    if (!en) return res.status(404).send('Archivo no encontrado');
     res.set({ 'Content-Type': 'application/pdf', 'Content-Length': en.tamano, 'Content-Disposition': `attachment; filename="${path.basename(en.nombre).replace(/"/g, '')}"` });
     const flujo = zipLector.abrirEntrada(f, en);
     flujo.on('error', (e) => { console.error('[ZIP]', e.message); res.destroy(e); });
@@ -214,6 +238,7 @@ app.get('/d/:token/:id/:n', (req, res) => {
   const it = accesos.archivoPermitido(st.acceso, req.params.id);
   const en = it && accesos.entradaPdf(it, req.params.n);
   if (!en) return res.status(404).send('Archivo no encontrado');
+  if (!controlDescarga(req, res, st.acceso, `${it.id}/${en.n}`, en.tamano)) return;
   try {
     const flujo = zipLector.abrirEntrada(path.join(accesos.PUBLIC, it.archivo), en);
     accesos.registrarUso(st.acceso.token, 'descargas');

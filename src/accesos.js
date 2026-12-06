@@ -285,6 +285,42 @@ function registrarUso(token, campo) {
   guardar();
 }
 
+// ---------------------------------------------------------------------------- tope de descargas
+// Freno al ancho de banda: por enlace y por día (hora Colombia) se limita lo servido y las veces
+// que se baja el mismo archivo. Un comprador normal baja todo una vez (moldes ≈ 0,8 GB) y no lo nota;
+// al pasarse ve una página amable y el enlace sigue activo para el día siguiente.
+const TOPE_DIA_MB = Number(process.env.DESCARGA_TOPE_DIA_MB || 2500);
+const TOPE_ARCHIVO_DIA = Number(process.env.DESCARGA_TOPE_ARCHIVO_DIA || 8);
+function hoyCO(ahora = Date.now()) { return new Date(ahora - 5 * 3600e3).toISOString().slice(0, 10); }
+function diaDe(a) {
+  if (!a.dia || a.dia.fecha !== hoyCO()) a.dia = { fecha: hoyCO(), bytes: 0, archivos: {} };
+  return a.dia;
+}
+// Antes de servir: aparta los bytes del archivo. `continua` = petición Range que retoma una descarga
+// (no cuenta como una vez más). Devuelve { ok } o { ok: false, motivo: 'archivo' | 'bytes' }.
+function reservarDescarga(token, clave, tamano = 0, continua = false) {
+  const a = accesos[token];
+  if (!a) return { ok: false, motivo: 'no_existe' };
+  const d = diaDe(a);
+  const veces = d.archivos[clave] || 0;
+  if (!continua && veces >= TOPE_ARCHIVO_DIA) return { ok: false, motivo: 'archivo' };
+  if (d.bytes > 0 && d.bytes + tamano > TOPE_DIA_MB * 1e6) return { ok: false, motivo: 'bytes' };
+  if (!continua) d.archivos[clave] = veces + 1;
+  d.bytes += tamano;
+  guardar();
+  return { ok: true };
+}
+// Al cerrar la respuesta: cambia lo apartado por lo que de verdad salió y lo suma al total del enlace
+function cerrarDescarga(token, apartado = 0, enviados = 0) {
+  const a = accesos[token];
+  if (!a) return;
+  const d = diaDe(a);
+  const real = Math.max(0, Number(enviados) || 0);
+  d.bytes = Math.max(0, d.bytes - apartado + real);
+  a.bytes = (a.bytes || 0) + real;
+  guardar();
+}
+
 function desactivar(token) {
   if (!accesos[token]) return null;
   accesos[token].activo = false;
@@ -378,4 +414,4 @@ function migrarVentas() {
   if (n) console.log(`[ACCESOS] Enlaces personales creados para ${n} ventas anteriores.`);
 }
 
-module.exports = { actualizar, modPlanes, incluyePlan, entradaZip, pdfsDe, entradaPdf, extenderPrueba, crear, estado, registrarUso, desactivar, completoDe, deTelefono, archivoPermitido, contenido, migrarVentas, MINUTOS_PRUEBA, PUBLIC };
+module.exports = { reservarDescarga, cerrarDescarga, hoyCO, TOPE_DIA_MB, TOPE_ARCHIVO_DIA, actualizar, modPlanes, incluyePlan, entradaZip, pdfsDe, entradaPdf, extenderPrueba, crear, estado, registrarUso, desactivar, completoDe, deTelefono, archivoPermitido, contenido, migrarVentas, MINUTOS_PRUEBA, PUBLIC };

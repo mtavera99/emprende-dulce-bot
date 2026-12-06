@@ -840,7 +840,7 @@ function render(aviso = '') {
                 <td data-label="Enlace personal">${(() => {
                   const a = accesos.completoDe(p.phone, p.producto || 'helados');
                   if (!a) return '<span style="color: var(--muted); font-size: 0.75rem;">Sin enlace</span>';
-                  return `<div style="font-size: 0.72rem; color: var(--muted);">${a.vistas || 0} visitas · ${a.descargas || 0} descargas</div>
+                  return `<div style="font-size: 0.72rem; color: var(--muted);">${a.vistas || 0} visitas · ${a.descargas || 0} descargas${a.bytes ? ` · ${a.bytes >= 1e9 ? (a.bytes / 1e9).toFixed(2) + ' GB' : Math.round(a.bytes / 1e6) + ' MB'}` : ''}${a.dia && a.dia.fecha === accesos.hoyCO() && a.dia.bytes ? ` (hoy ${Math.round(a.dia.bytes / 1e6)} MB)` : ''}</div>
                     <form method="POST" action="/api/accesos/reenviar?token=${esc(tk)}" style="display: inline;"><input type="hidden" name="phone" value="${esc(p.phone)}"><input type="hidden" name="producto" value="${esc(p.producto || 'helados')}"><button class="btn btn-ghost" style="padding: 4px 8px; font-size: 0.72rem;">📤 Reenviar</button></form>
                     <form method="POST" action="/api/accesos/${esc(a.token)}/desactivar?token=${esc(tk)}" style="display: inline;" onsubmit="return confirm('¿Desactivar este enlace? El cliente ya no podrá descargar con él (se le puede reenviar uno nuevo).');"><button class="btn btn-ghost" style="padding: 4px 8px; font-size: 0.72rem;">⛔ Desactivar</button></form>`;
                 })()}</td>

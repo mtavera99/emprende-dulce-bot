@@ -43,3 +43,7 @@ test_nequi_comprobante.jpg
 
 # Archivos de prueba de los planes de moldes (scripts/test_planes.js)
 public/descargas/moldes/premium/_test_*
+
+# Contenido de las guías pagas: nunca a Git (el repo es público)
+guias-privadas/
+docs/muestra_guia_*.pdf

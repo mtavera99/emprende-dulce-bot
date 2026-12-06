@@ -193,12 +193,12 @@ function escena(e, i) {
       <div style="position:absolute;left:0;right:0;top:${(e.top || 1010) + 70}px;display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:0 60px">${ilus}</div>
       <div class="marca">${esc(cfg.marca || guia.marca || '')}</div>`;
   } else if (e.tipo === 'detalle') {
-    const et = (e.etiquetas || []).map((t) => `<div style="background:${t.c};color:#fff;font-weight:800;font-size:40px;border-radius:14px;padding:12px 24px">${esc(t.t)}</div>`).join('');
+    const et = (e.etiquetas || []).map((t) => `<div style="background:${t.c};color:#fff;font-weight:800;font-size:34px;border-radius:14px;padding:10px 20px;white-space:nowrap">${esc(t.t)}</div>`).join('');
     body = `<div class="fondo"></div>
       <div style="position:absolute;left:60px;right:60px;top:240px;text-align:center"><div class="cond tit" style="font-size:84px">${esc(e.texto)}</div></div>
       <div style="position:absolute;left:40px;right:40px;top:${(e.top || 420) + 60}px;height:${(e.alto || 1100) - 60}px;overflow:hidden;border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.45)">
         <img src="${url(pag(e.pagina))}" style="width:${e.zoom || 1450}px;margin-left:${e.x || -220}px;margin-top:${e.y || -520}px"></div>
-      <div style="position:absolute;left:0;right:0;top:${(e.top || 420) + (e.alto || 1100) + 40}px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap;padding:0 40px">${et}</div>`;
+      <div style="position:absolute;left:0;right:0;top:${(e.top || 420) + (e.alto || 1100) + 40}px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:0 30px">${et}</div>`;
   } else if (e.tipo === 'cta') {
     body = `<div class="fondo"></div>
       <img src="${url(pag(1))}" style="position:absolute;left:50%;transform:translateX(-50%) rotate(-3deg);top:240px;width:560px;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.5)">

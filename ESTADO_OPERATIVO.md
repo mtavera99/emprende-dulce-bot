@@ -57,7 +57,7 @@
 ### Estado de pauta de guías (6-dic)
 - **ACTIVAS en Colombia a $15.000/día** (6-dic, aprobado por el dueño): Gallinas, Propiedad Horizontal, Metodología Docente (~$45.000/día).
 - **Laboratorio Clínico y Calderería pasadas a [LATAM] México, Perú, Ecuador y Chile**, precio US$7.99 (último seguimiento US$5.99) cobrado por Whop; campañas ACTIVAS desde el 6-dic a $15.000/día cada una (cobro de guías en dólares desplegado; `usd` en `info.json`). Reels con "US$7.99".
-- Whop: falta crear un producto propio para guías (`WHOP_PRODUCT_ID_GUIAS`); sin él el checkout usa el producto de Moldes. KYC pendiente.
+- Whop: producto "Guías Visuales PDF" (`prod_aeaoWF5r1d00J`) creado el 6-dic y cargado en Render como `WHOP_PRODUCT_ID_GUIAS`. Link de pago de guía aún sin probar con un lead real. KYC pendiente.
 - Saldo pendiente de la cuenta publicitaria al 6-dic: ~$92.000.
 
 ### 4 guías nuevas (5-dic noche) — todas Colombia, $31.900, campañas EN PAUSA a $10.000/día

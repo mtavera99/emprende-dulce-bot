@@ -111,6 +111,94 @@ table.tb th { background: var(--c); color: #fff; text-align: left; padding: 7px 
 table.tb td { padding: 6px 10px; border-top: 1px solid #e2e8f0; }
 table.tb tr:nth-child(even) td { background: #f8fafc; }
 
+/* ===== Ficha estilo infografía (v2) ===== */
+.pag { --navy: #13355c; --teal: #128477; --beige: #f8f0e3; --mint: #e9f6f2; --rojo: #c4473a; --rosa: #fbe4df; }
+.cond { font-family: 'Avenir Next Condensed', 'Avenir Next', Arial Narrow, sans-serif; }
+.fx { padding: 0.32in 0.45in 0; height: calc(11in - 0.95in); display: flex; flex-direction: column; }
+.fx .top { display: flex; justify-content: space-between; align-items: end; border-bottom: 1px solid #d6dde5; padding-bottom: 6px; font-size: 9.5pt; }
+.fx .top .marca { color: var(--teal); font-weight: 600; }
+.fx .top .tema { color: #64748b; font-size: 7.6pt; letter-spacing: .6px; text-transform: uppercase; }
+.fx h3 { text-align: center; color: var(--navy); font-weight: 800; text-transform: uppercase; letter-spacing: -.3px; line-height: 1.02; margin-top: 16px; }
+.fx .uni { text-align: center; color: #334155; font-weight: 700; font-size: 12pt; margin-top: 4px; }
+.fx .lead { text-align: center; color: #334155; font-size: 11.8pt; line-height: 1.38; margin: 8px auto 0; max-width: 6.9in; }
+.fx .lead.caja-lead { border: 1.5px solid var(--navy); background: var(--beige); border-radius: 10px; padding: 8px 16px; }
+.hero { display: flex; gap: 14px; margin-top: 14px; align-items: stretch; flex: 1; min-height: 2.3in; max-height: 4.2in; }
+.hero .img { flex: 0 0 46%; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
+.hero .img img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.pasosx { flex: 1; display: flex; align-items: stretch; }
+.pasox { flex: 1; display: flex; flex-direction: column; border: 2px solid var(--teal); border-radius: 14px; background: #fff; position: relative; margin-top: 16px; overflow: visible; }
+.pasox .num { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: var(--teal); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--teal); color: #fff; font-weight: 800; font-size: 14pt; display: grid; place-items: center; }
+.pasox .ph { background: var(--teal); color: #fff; text-align: center; font-weight: 700; font-size: 10.3pt; line-height: 1.15; padding: 20px 6px 8px; border-radius: 11px 11px 0 0; min-height: 52px; display: grid; place-items: center; }
+.pasox .pi { flex: 1; display: grid; place-items: center; background: linear-gradient(180deg, var(--mint), #fff); font-size: 84pt; padding: 8px 0 2px; }
+.pasox .pd { font-size: 9.2pt; color: #334155; text-align: center; line-height: 1.3; padding: 4px 8px 9px; }
+.pasosx .fl { flex: none; width: 20px; display: grid; place-items: center; color: var(--teal); font-size: 22pt; font-weight: 900; padding-top: 16px; }
+.tarjx { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tarjx .t { border: 2px solid var(--teal); border-radius: 14px; background: linear-gradient(180deg, var(--mint), #fff 70%); padding: 9px 10px; display: flex; gap: 10px; align-items: center; }
+.tarjx .t .emoji { font-size: 42pt; line-height: 1; }
+.tarjx .t h5 { color: var(--navy); font-size: 12pt; line-height: 1.15; }
+.tarjx .t p { font-size: 9.4pt; color: #334155; line-height: 1.3; margin-top: 2px; }
+.gridx { display: grid; grid-template-columns: 1.08fr 1fr; gap: 12px; margin-top: 14px; flex: none; }
+.colx > .cardx .cinta { align-self: flex-start; }
+.cardx { border-radius: 12px; position: relative; padding: 12px 14px; font-size: 9.4pt; line-height: 1.4; color: #1e293b; }
+.cardx.beige { background: var(--beige); }
+.cardx .tit { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.cardx .circ { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 17pt; background: var(--navy); }
+.cardx h4 { color: var(--navy); font-size: 13.5pt; font-weight: 800; line-height: 1.1; }
+.olx { list-style: none; display: grid; gap: 5px; }
+.olx li { display: flex; gap: 8px; align-items: flex-start; font-size: 9.6pt; line-height: 1.36; }
+.olx li .n { flex: none; width: 19px; height: 19px; border-radius: 50%; background: var(--teal); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 8.2pt; margin-top: 1px; }
+.colx { display: flex; flex-direction: column; gap: 12px; }
+.cinta { display: inline-block; color: #fff; font-weight: 800; font-size: 12pt; letter-spacing: .4px; padding: 4px 16px 4px 12px; border-radius: 6px 6px 6px 0; margin: -12px 0 8px -14px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.cardx.dato { background: var(--mint); }
+.cardx.dato .cinta { background: var(--teal); }
+.cardx.dato .big { color: var(--teal); font-weight: 800; font-size: 30pt; line-height: 1; margin-bottom: 4px; }
+.cardx.error { background: var(--rosa); }
+.cardx.error .cinta { background: var(--rojo); }
+.cardx.app { background: var(--mint); border: 1.5px solid #bfe3d9; }
+.cardx.app h4 { color: var(--navy); font-size: 11.5pt; letter-spacing: .3px; margin-bottom: 3px; }
+.flexic { display: flex; gap: 11px; align-items: flex-start; }
+.flexic .circ { width: 44px; height: 44px; font-size: 19pt; }
+.circ.rojo { background: var(--rojo); }
+.circ.teal { background: var(--teal); }
+.refx { margin: 14px auto 0; width: fit-content; max-width: 6.6in; border: 2px solid var(--navy); border-radius: 10px; padding: 7px 26px; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 12pt; color: var(--navy); }
+.tbx { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 9pt; border: 1.5px solid var(--navy); border-radius: 10px; overflow: hidden; margin-top: 14px; }
+.tbx th { background: var(--navy); color: #fff; text-align: left; padding: 6px 10px; }
+.tbx td { padding: 5px 10px; border-top: 1px solid #dbe3ea; }
+.tbx tr:nth-child(even) td { background: #f6f8fa; }
+.piex { position: absolute; left: 0; right: 0; bottom: 0; }
+.piex .l { display: flex; justify-content: space-between; align-items: center; margin: 0 0.45in; border-top: 1px solid #d6dde5; padding: 6px 0 7px; font-size: 8pt; color: #64748b; }
+.piex .l .c { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--teal); display: grid; place-items: center; color: var(--navy); font-weight: 700; font-size: 8pt; }
+.piex .barra { background: var(--navy); color: #fff; display: flex; justify-content: space-between; padding: 9px 0.45in; font-size: 9.5pt; font-weight: 700; font-family: Arial, sans-serif; }
+.piex .barra b { color: #fbbf24; }
+
+/* Con ilustración: pasos en columna */
+.pasosv { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px; }
+.pv { display: flex; align-items: center; gap: 10px; border: 2px solid var(--teal); border-radius: 14px; background: linear-gradient(90deg, var(--mint), #fff); padding: 8px 12px; }
+.pv .num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--teal); color: #fff; font-weight: 800; font-size: 13pt; display: grid; place-items: center; }
+.pv .emoji { font-size: 26pt; line-height: 1; }
+.pv h5 { color: var(--navy); font-size: 11.5pt; line-height: 1.15; }
+.pv p { font-size: 9.2pt; color: #334155; line-height: 1.3; margin-top: 2px; }
+
+/* Portada y aperturas v2 (claras, con ilustración) */
+.portx { background: #fff; }
+.portx .fx { height: calc(11in - 0.42in); }
+.portx .sello { align-self: center; margin-top: 18px; color: var(--teal); border: 1.5px solid var(--teal); border-radius: 30px; padding: 5px 16px; font-size: 9pt; letter-spacing: 2.5px; font-weight: 700; }
+.portx h1 { text-align: center; color: var(--navy); font-weight: 800; text-transform: uppercase; font-size: 40pt; line-height: 1; margin-top: 14px; }
+.portx .sub { text-align: center; color: #334155; font-size: 13pt; line-height: 1.4; margin: 10px auto 0; max-width: 6.6in; }
+.portx .ilu { flex: 1; min-height: 0; position: relative; margin: 10px 0 10px; }
+.portx .ilu img, .aperx .ilu img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.portx .chips { display: flex; justify-content: center; gap: 10px; }
+.portx .chip { background: var(--teal); color: #fff; font-weight: 700; font-size: 11pt; border-radius: 10px; padding: 8px 18px; }
+.portx .para { text-align: center; color: #475569; font-size: 10pt; margin: 10px 0 14px; }
+.aperx .fx { height: calc(11in - 0.95in); }
+.aperx .num { text-align: center; color: var(--teal); font-weight: 800; letter-spacing: 3px; font-size: 13pt; margin-top: 22px; }
+.aperx h2 { text-align: center; color: var(--navy); font-weight: 800; text-transform: uppercase; font-size: 38pt; line-height: 1.02; margin-top: 6px; }
+.aperx .ilu { flex: 1; min-height: 0; position: relative; margin: 12px 0; }
+.aperx .intro { background: var(--beige); border-radius: 12px; padding: 12px 16px; font-size: 11.5pt; line-height: 1.5; color: #1e293b; text-align: center; }
+.aperx .lista { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aperx .li { display: flex; gap: 10px; align-items: center; border: 2px solid var(--teal); border-radius: 12px; padding: 7px 12px; font-size: 10pt; font-weight: 600; color: var(--navy); }
+.aperx .li .n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--teal); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 9pt; }
+
 /* Cierre */
 .cierre { background: linear-gradient(160deg, #0b1220, #111c33 70%, var(--d)); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1in; }
 .cierre .emoji { font-size: 70pt; }
@@ -183,6 +271,82 @@ function diagrama(d) {
   return `<div class="tarjetas">${pasos.map((p) => `<div class="t"><span class="emoji">${esc(p.i || '')}</span><div><h5>${esc(p.t)}</h5><p>${fmt(p.d || '')}</p></div></div>`).join('')}</div>`;
 }
 
+// Pie estilo infografía: línea con marca y número, y barra azul "página X de N"
+let TOTAL = 0;
+const piex = (guia, n) => `<div class="piex"><div class="l"><span>© ${esc(guia.marca || '')} ${esc(guia.anio || '')}</span><span class="c">${n}</span><span>${esc(guia.edicion ? 'Edición ' + guia.edicion : '')}</span></div>
+  <div class="barra"><span>${esc(guia.titulo)}</span><b>página ${n} de ${TOTAL}</b></div></div>`;
+
+// Un número o porcentaje destacado al inicio del dato clave (ej. "70 %", "16 horas") se muestra en grande
+function datoGrande(txt) {
+  const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|g|°C|meses|años|aves))/i);
+  return m ? m[1].replace(/\s?-\s?/, '-') : '';
+}
+
+const SVG = {
+  check: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>',
+  alerta: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="#fff"/></svg>',
+  foco: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.8.6 1.1 1.4 1.1 2.2h5c0-.8.3-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
+};
+
+function portadaX(guia, total, nFichas) {
+  const img = guia._img && guia._img('portada');
+  return `<section class="pag portx" style="${vars(tema(0))}"><div class="fx">
+  <div class="top"><span class="marca">${esc(guia.marca || '')}</span><span class="tema">${esc(guia.edicion ? 'Edición ' + guia.edicion : '')} · ${esc(guia.anio || '')}</span></div>
+  <span class="sello">GUÍA VISUAL DE ESTUDIO Y CONSULTA</span>
+  <h1 class="cond">${esc(guia.titulo)}</h1>
+  ${guia.subtitulo ? `<p class="sub">${esc(guia.subtitulo)}</p>` : ''}
+  <div class="ilu">${img ? `<img src="${esc(img)}">` : ''}</div>
+  <div class="chips"><span class="chip">${total} páginas</span><span class="chip">${nFichas} fichas ilustradas</span><span class="chip">${guia.unidades.length} unidades</span></div>
+  ${guia.publico ? `<p class="para">Para ${esc(guia.publico)}</p>` : ''}
+  </div><div class="piex"><div class="barra"><span>${esc(guia.marca || '')}</span><b>Guía completa en PDF</b></div></div></section>`;
+}
+
+function aperturaX(guia, u, i, n) {
+  const img = guia._img && guia._img('u' + (i + 1));
+  return `<section class="pag aperx" style="${vars(tema(i))}"><div class="fx">
+  <div class="top"><span class="marca">${esc(guia.marca || '')}</span><span class="tema">${esc(guia.corto || guia.titulo)}</span></div>
+  <div class="num">UNIDAD ${i + 1}</div><h2 class="cond">${esc(u.titulo)}</h2>
+  <div class="ilu">${img ? `<img src="${esc(img)}">` : ''}</div>
+  <p class="intro">${fmt(u.intro || '')}</p>
+  <div class="lista">${u.fichas.map((f, k) => `<div class="li"><span class="n">${k + 1}</span>${esc(f.titulo)}</div>`).join('')}</div>
+  </div>${piex(guia, n)}</section>`;
+}
+
+function fichaX(guia, u, i, f, nFicha, n) {
+  const t = String(f.titulo || '');
+  const tam = t.length <= 22 ? 40 : t.length <= 32 ? 33 : t.length <= 44 ? 27 : 23;
+  const pasos = ((f.diagrama && f.diagrama.pasos) || []).filter((p) => p && p.t);
+  const img = guia._img && guia._img(nFicha);
+  const flujo = (f.diagrama && (f.diagrama.tipo || 'flujo') === 'flujo') && pasos.length <= 4;
+  const usados = pasos;
+  const hero = !pasos.length ? '' : img
+    ? `<div class="pasosv">${pasos.map((p, k) => `<div class="pv"><span class="num">${k + 1}</span><div><h5>${esc(p.t)}</h5><p>${fmt(p.d || '')}</p></div></div>`).join('')}</div>`
+    : flujo
+    ? `<div class="pasosx">${usados.map((p, k) => `${k ? '<div class="fl">➜</div>' : ''}<div class="pasox"><span class="num">${k + 1}</span><div class="ph">${esc(p.t)}</div><div class="pi emoji">${esc(p.i || '')}</div><div class="pd">${fmt(p.d || '')}</div></div>`).join('')}</div>`
+    : `<div class="tarjx">${pasos.map((p) => `<div class="t"><span class="emoji">${esc(p.i || '')}</span><div><h5>${esc(p.t)}</h5><p>${fmt(p.d || '')}</p></div></div>`).join('')}</div>`;
+  const big = datoGrande(f.dato);
+  const tabla = f.tabla && f.tabla.filas && f.tabla.filas.length
+    ? `<table class="tbx"><thead><tr>${(f.tabla.cols || []).map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${f.tabla.filas.map((r) => `<tr>${r.map((c) => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  return `<section class="pag" style="${vars(tema(i))}"><div class="fx">
+  <div class="top"><span class="marca">${esc(guia.marca || '')}</span><span class="tema">${esc(guia.corto || guia.titulo)} · Unidad ${i + 1}</span></div>
+  <h3 class="cond" style="font-size:${tam}pt">${esc(t)}</h3>
+  <div class="uni">${esc(u.titulo)} · Ficha ${nFicha}</div>
+  ${f.objetivo ? `<p class="lead${pasos.length ? '' : ' caja-lead'}">${fmt(f.objetivo)}</p>` : ''}
+  ${hero ? `<div class="hero">${img ? `<div class="img"><img src="${esc(img)}"></div>` : ''}${hero}</div>` : ''}
+  <div class="gridx">
+    <div class="cardx beige"><div class="tit"><span class="circ">${SVG.check}</span><h4>Paso a paso</h4></div>
+      <ol class="olx">${(f.pasos || []).map((p, k) => `<li><span class="n">${k + 1}</span><span>${fmt(p)}</span></li>`).join('')}</ol></div>
+    <div class="colx">
+      ${f.dato ? `<div class="cardx dato"><span class="cinta cond">DATO CLAVE</span>${big ? `<div class="big cond">${esc(big)}</div>` : ''}<div>${fmt(f.dato)}</div></div>` : ''}
+      ${f.error ? `<div class="cardx error"><span class="cinta cond">ERROR COMÚN</span><div class="flexic"><span class="circ rojo">${SVG.alerta}</span><div>${fmt(f.error)}</div></div></div>` : ''}
+      ${f.consejo ? `<div class="cardx app"><div class="flexic"><span class="circ teal">${SVG.foco}</span><div><h4 class="cond">APLICACIÓN PRÁCTICA</h4>${fmt(f.consejo)}</div></div></div>` : ''}
+    </div>
+  </div>
+  ${tabla}
+  ${f.ref ? `<div class="refx">${esc(f.ref)}</div>` : ''}
+  </div>${piex(guia, n)}</section>`;
+}
+
 function ficha(guia, u, i, f, nFicha, n) {
   const t = tema(i);
   const tabla = f.tabla && f.tabla.filas && f.tabla.filas.length
@@ -220,16 +384,18 @@ function construir(guia, opciones = {}) {
   let n = 3; // 1 portada, 2 cómo usar, 3 índice
   guia.unidades.forEach((u) => { n++; u.fichas.forEach(() => paginasFicha.push(++n)); });
   const total = n + 1;
-  const pags = [portada(guia, total, nFichas)];
+  TOTAL = total;
+  const v1 = guia.estilo === 'v1';
+  const pags = [(v1 ? portada : portadaX)(guia, total, nFichas)];
   const muestra = opciones.muestra || 0;
   if (!muestra) { pags.push(comoUsar(guia, 2)); pags.push(indice(guia, paginasFicha, 3)); }
   let num = 3, k = 0, nF = 0;
   for (const [i, u] of guia.unidades.entries()) {
     num++;
-    if (!muestra) pags.push(apertura(guia, u, i, num));
+    if (!muestra) pags.push((v1 ? apertura : aperturaX)(guia, u, i, num));
     for (const f of u.fichas) {
       num++; nF++;
-      if (!muestra || k < muestra) pags.push(ficha(guia, u, i, f, nF, num));
+      if (!muestra || k < muestra) pags.push((guia.estilo === 'v1' ? ficha : fichaX)(guia, u, i, f, nF, num));
       k++;
     }
   }

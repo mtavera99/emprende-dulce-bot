@@ -16,16 +16,22 @@ const guia = JSON.parse(fs.readFileSync(path.join(raiz, `${slug}.json`), 'utf8')
 const out = arg('salida', path.join(raiz, 'salida', slug));
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guia-'));
+// Ilustración opcional por ficha: guias-privadas/img/<slug>/ficha_<n>.png (o .jpg)
+const dirImg = path.join(raiz, 'img', slug);
+guia._img = (n) => { const f = ['png', 'jpg', 'webp'].map((e) => path.join(dirImg, `ficha_${n}.${e}`)).find((x) => fs.existsSync(x)); return f ? `file://${f}` : null; };
+// Perfil propio: si Chrome normal está abierto, el headless con el perfil por defecto se queda colgado
+const BASE = ['--headless=new', '--disable-gpu', `--user-data-dir=${path.join(tmp, 'perfil')}`, '--no-first-run', '--no-default-browser-check'];
+const OPC = { stdio: 'ignore', timeout: 180000 };
 
 function pdf(html, archivo) {
   const f = path.join(tmp, 'g.html');
   fs.writeFileSync(f, html);
-  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', `--print-to-pdf=${archivo}`, `file://${f}`], { stdio: 'ignore' });
+  execFileSync(CHROME, [...BASE, '--no-pdf-header-footer', `--print-to-pdf=${archivo}`, `file://${f}`], OPC);
 }
 function png(html, archivo) {
   const f = path.join(tmp, `p${Date.now()}.html`);
   fs.writeFileSync(f, html.replace('</style>', 'html,body{width:8.5in;height:11in;overflow:hidden}</style>'));
-  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1.5', '--window-size=816,1056', `--screenshot=${archivo}`, `file://${f}`], { stdio: 'ignore' });
+  execFileSync(CHROME, [...BASE, '--hide-scrollbars', '--force-device-scale-factor=1.5', '--window-size=816,1056', `--screenshot=${archivo}`, `file://${f}`], OPC);
 }
 
 const full = construir(guia);

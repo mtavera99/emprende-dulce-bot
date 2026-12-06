@@ -15,8 +15,9 @@ const solo = arg('solo', '') ? arg('solo').split(',') : null;
 const rehacer = process.argv.includes('--rehacer');
 const existe = (n) => ['png', 'jpg', 'webp'].some((e) => fs.existsSync(path.join(dir, `ficha_${n}.${e}`)));
 
+// Estilo fijo de la marca; cada guía puede sumar detalles propios con "_estilo" en escenas.json
 const ESTILO = 'Ilustración isométrica 3D estilo infografía educativa moderna, colores suaves (verde azulado, beige, azul marino, rojo ladrillo), '
-  + 'fondo blanco puro y limpio, alto detalle, estilo vectorial pulido, iluminación suave, gallinas de plumaje rojo-marrón. Escena: ';
+  + `fondo blanco puro y limpio, alto detalle, estilo vectorial pulido, iluminación suave${escenas._estilo ? ', ' + escenas._estilo : ''}. Escena: `;
 const FIN = '. Sin texto, sin letras, sin números, sin logos, sin marcas de agua.';
 
 async function generar(n) {
@@ -37,7 +38,7 @@ async function generar(n) {
 }
 
 (async () => {
-  const cola = Object.keys(escenas).filter((n) => (!solo || solo.includes(n)) && (rehacer || !existe(n)));
+  const cola = Object.keys(escenas).filter((n) => !n.startsWith('_') && (!solo || solo.includes(n)) && (rehacer || !existe(n)));
   console.log(`${cola.length} ilustraciones con ${MODELO}`);
   const hilos = Number(arg('hilos', 4));
   let fallas = 0;

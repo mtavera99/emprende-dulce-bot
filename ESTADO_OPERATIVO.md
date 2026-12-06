@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-05 noche (COT) — Claude Code
+**Última actualización:** 2026-12-06 (COT) — Claude Code
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -54,6 +54,12 @@
 - Motor: `src/guias/html.js` (plantilla), `scripts/guias/construir.js` (PDF + PNG), `scripts/guias/ilustrar.js` (ilustraciones por API de Gemini), `scripts/guias/subir.js` (sube a Render con el token del panel).
 - Bot: producto `guias`; el lead guarda `lead.guia` (detectada por ID de anuncio en `info.json` o por palabras clave). Presentación con portada + botones, muestra PDF, pago normal con OCR, entrega con enlace + PDF en el chat. Prueba: `node scripts/test_guias.js` (21 comprobaciones).
 - Endpoints: `POST /api/guias/:slug/:archivo` y `GET /api/guias` (panel), `GET /guias/:slug/{portada.jpg,muestra.pdf}` (públicos).
+### Estado de pauta de guías (6-dic)
+- **ACTIVAS en Colombia a $15.000/día** (6-dic, aprobado por el dueño): Gallinas, Propiedad Horizontal, Metodología Docente (~$45.000/día).
+- **Laboratorio Clínico y Calderería pasadas a [LATAM] México, Perú, Ecuador y Chile**, precio US$7.99 (último seguimiento US$5.99) cobrado por Whop; campañas EN PAUSA hasta desplegar el cobro de guías en dólares (`usd` en `info.json`, ya cargado en Render). Reels con "US$7.99".
+- Whop: falta crear un producto propio para guías (`WHOP_PRODUCT_ID_GUIAS`); sin él el checkout usa el producto de Moldes. KYC pendiente.
+- Saldo pendiente de la cuenta publicitaria al 6-dic: ~$92.000.
+
 ### 4 guías nuevas (5-dic noche) — todas Colombia, $31.900, campañas EN PAUSA a $10.000/día
 | Guía (slug) | Campaña | Conjunto | Anuncio |
 | :-- | :-- | :-- | :-- |

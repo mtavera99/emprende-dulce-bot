@@ -183,7 +183,7 @@ function textoDespuesMuestraGuia(phone, g, lead = {}) {
 }
 function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   const p = pais(phone || lead.phone);
-  if (paso === 1) return `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀 Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${usd(precioGuia(g, {}))}).`;
+  if (paso === 1) return `${lead.muestraEnviada ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${usd(precioGuia(g, {}))}).`;
   if (paso === 2) return `Son ${g.paginas || 60} páginas ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
   if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con tarjeta de débito, crédito, Apple Pay o Google Pay y la guía llega al instante a este chat.\n\nResponde *SÍ* y te envío el link.`;
   return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${precioTexto(precioGuia(g, { intlDescuento: true }), p)} en lugar de ${usd(precioGuia(g, {}))}.\n\nResponde *SÍ* y te envío el link con ese precio 🎁`;

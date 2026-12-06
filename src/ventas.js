@@ -778,6 +778,10 @@ function textoConfianza(producto) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
+  if (producto === 'guias') {
+    return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *mira primero el material*.\n\n` +
+      `Te mando gratis unas páginas de la guía para que las revises antes de pagar. Si te convence, la compras; si no, no pierdes nada.`;
+  }
   if (producto === 'muebles') {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *mira primero el material*.\n\n` +
       `Te mando gratis un plano completo con su despiece en mm para que lo abras y lo revises antes de pagar. Si te convence, compras el pack; si no, no pierdes nada.`;

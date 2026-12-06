@@ -25,7 +25,7 @@ class OCRValidator {
           model: (process.env.GEMINI_AUDIO_MODEL || 'gemini-3.8-flash').trim()
         });
       }
-      if (!r.isValid && openaiKey) return await this._validateWithOpenAI(base64Image, expected, openaiKey);
+      if (!r.isValid && openaiKey && !/pdf/.test(expected.mimeType || '')) return await this._validateWithOpenAI(base64Image, expected, openaiKey);
       return r;
     }
 
@@ -81,7 +81,7 @@ Reglas:
 6. "exitoso": true si la transferencia fue exitosa/enviada/aprobada.`
                 },
                 // Nombres oficiales de la API (camelCase): con "inline_data" algunos intermediarios descartan la imagen
-                { inlineData: { mimeType: "image/jpeg", data: base64Image } }
+                { inlineData: { mimeType: expected.mimeType || "image/jpeg", data: base64Image } }
               ]
             }
           ],

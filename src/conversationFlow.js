@@ -110,8 +110,21 @@ class ConversationFlow {
       return await this.handleButtonReply(phone, btnId, btnTitle);
     }
 
+    // Comprobante enviado como documento (PDF o imagen adjunta): se revisa igual que una foto
+    const docu = msgType === 'document' ? message.document : null;
+    if (docu && /^(application\/pdf|image\/)/.test(docu.mime_type || '')) {
+      const img = await this.descargarYGuardarImagen(phone, docu);
+      store.agregarMensaje(phone, { from: 'cliente', text: '📷 [Comprobante enviado] (documento' + (docu.filename ? ` ${docu.filename}` : '') + ')', type: 'image', mediaUrl: img.url });
+      return await this.handleImageMessage(phone, docu, img);
+    }
+
     // Otros tipos (documentos, sticker, etc.)
     store.agregarMensaje(phone, { from: 'cliente', text: `📎 [Archivo tipo ${msgType}]`, type: msgType });
+    // Un archivo que no se puede revisar mientras espera pago: lo ve un asesor y no se le promete nada
+    if (msgType === 'document' && (store.getLead(phone) || {}).status === 'ESPERA_PAGO') {
+      store.marcarAtendido(phone, false);
+      return await this.decir(phone, 'Recibí tu archivo 🙌 Si es el comprobante, envíamelo mejor como *captura de pantalla (foto)* para validarlo al instante. Si no puedes, un asesor lo revisa en unos minutos.');
+    }
   }
 
   detectarProducto(phone, text, message = null) {
@@ -313,7 +326,7 @@ class ConversationFlow {
     }
 
     // D. Desconfianza: se le muestra el material gratis en vez de pedirle que confíe
-    if (ventas.esDesconfianza(text)) return await this.responderDesconfianza(phone, producto);
+    if (ventas.esDesconfianza(text) && !store.comprobantePendiente(phone)) return await this.responderDesconfianza(phone, producto);
 
     // E0. Moldes con planes: el anuncio o el primer mensaje menciona $20.000 → se presenta primero el Taller Master
     const conPlanes = ventas.conPlanes(producto);
@@ -1047,6 +1060,7 @@ Sofía:`;
       const minEsperado = lead.esperaUpsell ? 5000 : lead.esperaUpgrade ? (lead.montoUpgrade || 5000) : Math.min(ventas.precioDe(lead), ventas.precioNormal(lead.producto));
       if (buffer) {
         ocrResult = await ocrValidator.validateReceipt(buffer, {
+          mimeType: img && img.mimeType ? img.mimeType : 'image/jpeg',
           minAmount: minEsperado,
           recipientKeyword: settings.nequiTitular
         });

@@ -32,6 +32,19 @@ async function ejecutarSeguimientos() {
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || store.compradorDe(phone, actual.producto) || accesos.completoDe(phone, actual.producto) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
+      // Guía en dólares (número de afuera): seguimientos con link de Whop; el descuento solo en el último
+      const gIntl = actual.intl && producto === 'guias' && internacional.esInternacional(phone, 'guias', actual) ? internacional.guiaDe(phone, actual) : null;
+      if (gIntl) {
+        if (paso === 4) store.saveLead(phone, { intlDescuento: true });
+        store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
+        const tg = internacional.textoSeguimientoGuia(paso, gIntl, store.getLead(phone) || {}, phone);
+        await waService.sendTextMessage(phone, tg);
+        store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${tg}`, type: 'text' });
+        store.registrarSeguimientoEnviado(phone, paso);
+        console.log(`[SEGUIMIENTO] Paso ${paso} (guía internacional) enviado a +${phone}`);
+        continue;
+      }
+
       // Moldes internacional: seguimientos en dólares con link de Whop; el descuento solo en el último (18 h)
       if (actual.intl && producto === 'moldes' && internacional.activo()) {
         if (paso === 1) {

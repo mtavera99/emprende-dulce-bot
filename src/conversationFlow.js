@@ -240,7 +240,9 @@ class ConversationFlow {
     if (lead.optOut) store.saveLead(phone, { optOut: false });
 
     // B1. Moldes desde un número fuera de Colombia: embudo en dólares con link de pago de Whop (src/internacional.js)
-    if (internacional.esInternacional(phone, producto)) return await this.atenderInternacional(phone, text, pitchYaEnviado);
+    if (internacional.esInternacional(phone, producto)) {
+      return producto === 'guias' ? await this.atenderGuiaIntl(phone, text, pitchYaEnviado) : await this.atenderInternacional(phone, text, pitchYaEnviado);
+    }
 
     // B2. Kits normativos: embudo con la muestra dentro del chat (ver src/kits.js)
     if (kits.esKit(producto) && pitchYaEnviado) {
@@ -643,14 +645,14 @@ ${lead.muestraEnviada
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto) ? 'el enlace para generar tu documento de muestra personalizado' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
       const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
-${intl ? ventas.conocimiento(producto).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.') : ventas.conocimiento(producto, store.getLead(phone) || {})}
+${intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
 
 REGLAS:
 - Responde en máximo 3 líneas, como un WhatsApp real, sin saludar de nuevo si ya hay conversación.
 - Solo afirma lo que está en el CONTENIDO EXACTO. Si preguntan por algo que no está (una prenda, fotos reales, videos), dilo con honestidad y menciona lo más parecido que sí trae.
 ${opciones.comprador ? '- El único enlace que puedes escribir es su enlace personal. Nunca escribas corchetes como "[Link]". Nunca pidas correos.' : '- Nunca escribas enlaces ni corchetes como "[Link]". Nunca pidas correos.'}
 - No inventes datos de la empresa (ciudad, años, número de clientes) ni digas que hay un "sistema bancario".
-${intl && !opciones.comprador ? internacional.reglasIA(phone, lead) : reglasVenta}
+${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGuia(phone, internacional.guiaDe(phone, lead), lead) : internacional.reglasIA(phone, lead)) : reglasVenta}
 
 Conversación reciente:
 ${historial}
@@ -786,6 +788,41 @@ Sofía:`;
     }
   }
 
+  // Guía con precio en dólares para un número fuera de Colombia: pitch en USD → link de Whop → entrega automática por webhook
+  async atenderGuiaIntl(phone, text, pitchYaEnviado) {
+    const lead = store.getLead(phone) || {};
+    if (!lead.intl) { const p = internacional.pais(phone); store.saveLead(phone, { intl: true, pais: p && p.codigo }); }
+    if (!pitchYaEnviado) {
+      if (ventas.esPedidoMuestra(text)) { store.saveLead(phone, { status: 'INTERESADO', pitchPendiente: false }); return await this.enviarMuestraGuia(phone); }
+      return await this.enviarPitchGuia(phone);
+    }
+    const n = ventas.normalizar(text);
+    if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
+    if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago());
+    if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
+    return await this._responderConGemini(phone, text, this.getSettings(), 'guias');
+  }
+
+  async enviarLinkGuiaIntl(phone) {
+    if (this.esComprador(phone, 'guias')) return await this.atenderComprador(phone, 'enlace');
+    const lead = store.getLead(phone) || {};
+    const g = internacional.guiaDe(phone, lead);
+    let link;
+    try {
+      link = await internacional.linkPagoGuia(phone, lead);
+    } catch (e) {
+      console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
+      store.marcarAtendido(phone, false);
+      return await this.decir(phone, `¡Perfecto! 🙌 En un momento te envío tu link de pago seguro por aquí.`);
+    }
+    store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url));
+    if (lead.capiIcProducto !== 'guias') {
+      store.saveLead(phone, { capiIcProducto: 'guias' });
+      metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: 'USD', lead, producto: 'guias' }).catch(() => {});
+    }
+  }
+
   // ---------------------------------------------------------------- Guías PDF (src/guias/catalogo.js)
   // Primer mensaje: portada de la guía, qué trae, precio y botones (comprar / muestra gratis)
   async enviarPitchGuia(phone) {
@@ -800,6 +837,13 @@ Sofía:`;
     store.setLeadPrecio(phone, precio);
     store.saveLead(phone, { precioProducto: 'guias' });
     if (cat.existe(g.slug, 'portada.jpg')) await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/portada.jpg`, `${g.icono || '📘'} ${g.titulo}`);
+    if (internacional.esInternacional(phone, 'guias', lead)) {
+      const pa = internacional.pais(phone);
+      const ti = internacional.textoPitchGuia(phone, g, lead), bi = internacional.botonesGuia(g, lead);
+      await waService.sendButtons(phone, ti, bi);
+      store.agregarMensaje(phone, { from: 'bot', text: `${ti}\n[Botones: ${bi.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+      return store.saveLead(phone, { status: 'INTERESADO', step: 'BOTONES_ENVIADOS', producto: 'guias', pitchPendiente: false, intl: true, pais: pa && pa.codigo });
+    }
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
     const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
       `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
@@ -820,6 +864,7 @@ Sofía:`;
     const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${g.slug}/muestra.pdf`, nombre: `Muestra - ${g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Muestra gratis' });
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
     if (!ok) return await this.decir(phone, 'No pude enviarte el PDF de muestra en este momento 🙏 Dame unos minutos y te lo reenvío.');
+    if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
   }
 
@@ -913,6 +958,7 @@ Sofía:`;
   async sendPaymentDetails(phone, settings, precio) {
     if (this.esComprador(phone)) return await this.atenderComprador(phone, 'enlace');
     const lead = store.getLead(phone) || {};
+    if (lead.producto === 'guias' && internacional.esInternacional(phone, 'guias', lead)) return await this.enviarLinkGuiaIntl(phone);
     if (lead.intl && internacional.esInternacional(phone, lead.producto)) return await this.enviarLinkIntl(phone, lead.intlPlan || null);
     const monto = Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);
     const sinPlan = ventas.conPlanes(lead.producto) && !lead.plan;
@@ -1565,6 +1611,7 @@ Sofía:`;
 
     const plBtn = ventas.planesDe(lead.producto);
     if (btnId === 'intl_completo' || btnId === 'intl_basico') return await this.enviarLinkIntl(phone, btnId.slice(5));
+    if (btnId === 'intl_guia') return await this.enviarLinkGuiaIntl(phone);
     if (btnId.startsWith('plan_') && plBtn && plBtn.activo(btnId.slice(5))) return await this.elegirPlan(phone, btnId.slice(5), lead.producto);
     if (btnId === 'ver_planes' && kits.esKit(lead.producto)) return await this.enviarPlanesKit(phone, lead.producto);
     if (btnId === 'ver_planes') return await this.mostrarPlanes(phone);

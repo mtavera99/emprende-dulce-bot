@@ -48,9 +48,23 @@ function pais(phone) {
   return pre ? { prefijo: pre, ...PAISES[pre] } : null;
 }
 
-// Solo Moldes se vende afuera: un número extranjero que pregunta por un kit colombiano sigue el flujo normal
-function esInternacional(phone, producto = 'moldes') {
-  return activo() && producto === 'moldes' && !!pais(phone);
+// Afuera se venden Moldes y las guías marcadas con precio en dólares ("usd" en su info.json).
+// Un número extranjero que pregunta por un kit colombiano (o una guía solo para Colombia) sigue el flujo normal.
+function guiaDe(phone, lead) {
+  const l = lead || require('./store').getLead(phone) || {};
+  const g = l.guia && require('./guias/catalogo').get(l.guia);
+  return g && Number(g.usd) > 0 ? g : null;
+}
+function esInternacional(phone, producto = 'moldes', lead = null) {
+  if (!activo() || !pais(phone)) return false;
+  if (producto === 'moldes') return true;
+  return producto === 'guias' && !!guiaDe(phone, lead);
+}
+// Precio de la guía en dólares (lleno y con el descuento del último seguimiento)
+function precioGuia(g, lead = {}) {
+  const lleno = Number(g && g.usd) || 7.99;
+  const desc = Number(g && g.usdDescuento) || Math.max(1, +(lleno - 2).toFixed(2));
+  return lead.intlDescuento ? desc : lleno;
 }
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
@@ -147,6 +161,41 @@ function reglasIA(phone, lead = {}) {
 - No digas que eres de Colombia ni hables de envíos: es un producto digital que llega por este chat.`;
 }
 
+// ---------------------------------------------------------------------------- textos de las guías en dólares
+function textoPitchGuia(phone, g, lead = {}) {
+  const p = pais(phone);
+  const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
+  return `${p ? p.bandera + ' ' : ''}¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
+    `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
+    (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
+    `💰 ${precioTexto(precioGuia(g, lead), p)} pago único con tarjeta, Apple Pay o Google Pay. Te llega al instante en PDF por este chat.\n\n¿Quieres ver primero una muestra gratis? 🎁`;
+}
+function botonesGuia(g, lead = {}) {
+  return [{ id: 'intl_guia', title: `💳 Comprar ${usd(precioGuia(g, lead))}`.slice(0, 20) }, { id: 'muestra', title: '🎁 Muestra gratis' }];
+}
+function textoLinkGuia(phone, g, precio, url) {
+  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por ${precioTexto(precio, pais(phone))} (pago único).\n\n` +
+    `👉 Paga aquí, es seguro: ${url}\n\n` +
+    `Aceptamos tarjeta de débito o crédito, Apple Pay y Google Pay. Apenas se apruebe el pago te llega por este chat tu guía en PDF y tu enlace personal (1 a 2 minutos) 🙌`;
+}
+function textoDespuesMuestraGuia(phone, g, lead = {}) {
+  return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por ${precioTexto(precioGuia(g, lead), pais(phone))}. ¿Te paso el link de pago? ${g.icono || '📘'}`;
+}
+function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
+  const p = pais(phone || lead.phone);
+  if (paso === 1) return `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀 Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${usd(precioGuia(g, {}))}).`;
+  if (paso === 2) return `Son ${g.paginas || 60} páginas ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
+  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con tarjeta de débito, crédito, Apple Pay o Google Pay y la guía llega al instante a este chat.\n\nResponde *SÍ* y te envío el link.`;
+  return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${precioTexto(precioGuia(g, { intlDescuento: true }), p)} en lugar de ${usd(precioGuia(g, {}))}.\n\nResponde *SÍ* y te envío el link con ese precio 🎁`;
+}
+function reglasIAGuia(phone, g, lead = {}) {
+  const p = pais(phone);
+  return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${usd(precioGuia(g, lead))}, pago único, SOLO en dólares.
+- Se paga con un link seguro (tarjeta de débito o crédito, Apple Pay, Google Pay). NUNCA menciones Nequi, Daviplata, Bancolombia, transferencias, pesos colombianos ni COP.
+- Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía su link.
+- Es un PDF que llega por este chat: no hay envíos físicos.`;
+}
+
 // ---------------------------------------------------------------------------- Whop
 const API = () => (process.env.WHOP_API_URL || 'https://api.whop.com/api/v1').replace(/\/$/, '');
 function whopListo() { return !!(process.env.WHOP_API_KEY && process.env.WHOP_ACCOUNT_ID && (process.env.WHOP_PRODUCT_ID || process.env.WHOP_VARIANT_BASICO)); }
@@ -159,6 +208,7 @@ function precioPara(planId, lead = {}) {
 
 // Link de pago para este cliente: checkout de Whop con su teléfono en la metadata (así el webhook sabe a quién entregar)
 async function linkPago(phone, planId, lead = {}) {
+  if (planId === 'guia') return linkPagoGuia(phone, lead);
   const pl = planes()[planId] || planes().completo;
   const precio = precioPara(pl.id, lead);
   const fijo = (process.env[`WHOP_LINK_${pl.id.toUpperCase()}`] || '').trim();
@@ -187,6 +237,40 @@ async function linkPago(phone, planId, lead = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.purchase_url) {
     console.error(`[WHOP] No se pudo crear el checkout (HTTP ${res.status}):`, JSON.stringify(data).slice(0, 300));
+    if (fijo) return { url: fijo, precio, fijo: true };
+    throw new Error(`Whop HTTP ${res.status}`);
+  }
+  return { url: data.purchase_url, precio, id: data.id };
+}
+
+// Link de pago de una guía: precio en dólares de la guía, con la guía y el teléfono en la metadata.
+// Producto de Whop: WHOP_PRODUCT_ID_GUIAS (si no está, el mismo de Moldes) o link fijo WHOP_LINK_GUIA_<SLUG>.
+async function linkPagoGuia(phone, lead = {}) {
+  const g = guiaDe(phone, lead);
+  if (!g) throw new Error('La guía no tiene precio en dólares');
+  const precio = precioGuia(g, lead);
+  const fijo = (process.env[`WHOP_LINK_GUIA_${g.slug.toUpperCase().replace(/-/g, '_')}`] || '').trim();
+  const producto = (process.env.WHOP_PRODUCT_ID_GUIAS || process.env.WHOP_PRODUCT_ID || '').trim();
+  if (!process.env.WHOP_API_KEY || !process.env.WHOP_ACCOUNT_ID || !producto) {
+    if (fijo) return { url: fijo, precio, fijo: true };
+    throw new Error('Whop no está configurado para guías (WHOP_API_KEY, WHOP_ACCOUNT_ID, WHOP_PRODUCT_ID_GUIAS)');
+  }
+  const wa = String(process.env.BOT_WHATSAPP || '').replace(/\D/g, '');
+  const body = {
+    account_id: process.env.WHOP_ACCOUNT_ID,
+    mode: 'payment',
+    metadata: { phone: String(phone), producto: 'guias', guia: g.slug, usd: String(precio) },
+    ...(wa ? { redirect_url: `https://wa.me/${wa}?text=${encodeURIComponent('Ya pagué ✅')}` } : {}),
+    variant: { product_id: producto, initial_price: precio, currency: 'usd', billing_type: 'one_time', title: `Guía ${g.titulo}`.slice(0, 30), visibility: 'hidden' }
+  };
+  const res = await fetch(`${API()}/checkout_configurations`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHOP_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `${phone}-guia-${g.slug}-${precio}-${Math.floor(Date.now() / 60000)}` },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.purchase_url) {
+    console.error(`[WHOP] No se pudo crear el checkout de la guía (HTTP ${res.status}):`, JSON.stringify(data).slice(0, 300));
     if (fijo) return { url: fijo, precio, fijo: true };
     throw new Error(`Whop HTTP ${res.status}`);
   }
@@ -231,6 +315,17 @@ async function procesarPago(pago, flow) {
   if (store.todosLosPedidos().some((o) => o.reference === pago.id)) { console.log(`[WHOP] Pago ${pago.id} ya registrado.`); return null; }
   const montoUsd = Number((pago.usd_total && pago.usd_total.amount) || (pago.total && pago.total.amount) || meta.usd) || 0;
   const tasa = num(process.env.INTL_TASA_COP, 3900);
+  const p0 = pais(phone);
+  if (meta.producto === 'guias') {
+    const slug = meta.guia || (store.getLead(phone) || {}).guia;
+    store.saveLead(phone, { producto: 'guias', productoFijado: true, intl: true, pais: p0 && p0.codigo, guia: slug });
+    const pg = store.crearPedido(phone, { producto: 'guias', guia: slug, amount: Math.round(montoUsd * tasa), paymentMethod: 'WHOP',
+      reference: pago.id, moneda: 'USD', montoUsd, pais: p0 && p0.codigo, notas: `Whop ${usd(montoUsd)} · guía ${slug}` });
+    store.aprobarPedido(pg.id, { reference: pago.id, aprobadoPor: 'whop' });
+    await flow.enviarEntregaProducto(phone, store.getSettings(), { pedidoId: pg.id, producto: 'guias', sinUpsell: true });
+    console.log(`[WHOP] ✅ Venta ${pg.id} de +${phone} por ${usd(montoUsd)} entregada (guía ${slug}).`);
+    return store.obtenerPedido(pg.id);
+  }
   const planAcceso = meta.planAcceso || 'basico';
   const p = pais(phone);
   store.saveLead(phone, { producto: 'moldes', productoFijado: true, intl: true, pais: p && p.codigo, plan: planAcceso });
@@ -255,6 +350,7 @@ function montar(app, flow) {
   });
 }
 
-module.exports = { PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
+module.exports = { guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+  PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

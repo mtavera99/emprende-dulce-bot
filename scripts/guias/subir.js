@@ -1,5 +1,5 @@
 // Sube una guía ya construida al disco de Render (no pasa por Git: el repo es público).
-//   PANEL_TOKEN=... node scripts/guias/subir.js <slug> [--precio 31900] [--keywords "regex"] [--meta 1201,1202] [--host https://…] [--solo-info]
+//   PANEL_TOKEN=... node scripts/guias/subir.js <slug> [--precio 31900] [--keywords "regex"] [--meta 1201,1202] [--usd 7.99] [--host https://…] [--solo-info]
 // Toma guias-privadas/<slug>.json y guias-privadas/salida/<slug>/ (PDF completo y muestra) e img/<slug>/ficha_portada.*
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +29,9 @@ const info = {
   metaIds: (arg('meta', '') ? arg('meta').split(',') : (guia.metaIds || previo.metaIds || [])).map((x) => String(x).trim()).filter(Boolean),
   activa: true,
 };
+// Venta afuera en dólares por Whop: --usd 7.99 [--usd-descuento 5.99]; --usd 0 la deja solo para Colombia
+const usdArg = arg('usd', guia.usd ?? previo.usd ?? null);
+if (Number(usdArg) > 0) { info.usd = Number(usdArg); info.usdDescuento = Number(arg('usd-descuento', guia.usdDescuento ?? previo.usdDescuento ?? (info.usd - 2).toFixed(2))); }
 
 function subir(archivo, origen) {
   const r = execFileSync('curl', ['-sS', '-X', 'POST', '-H', `x-panel-token: ${TOKEN}`, '-H', 'Content-Type: application/octet-stream',

@@ -86,6 +86,11 @@
 - Kits: si el cliente manda el nombre y el NIT en dos mensajes, se juntan y sale la muestra.
 - Ventas del 6-dic a las 3 p. m.: Sanidad x2 y la primera guía (Metodología Docente), $116.700.
 
+## Variedad creativa (6-dic noche)
+- Reels nuevos con `reel.js --variante`: Docente (domingo, aula, ia, evaluacion) y Sanidad (`sanidad-ads`: visita, nombre, asesor, carpeta), cada uno vertical + 1x1. Archivos en `guias-privadas/salida/` (fuera de Git).
+- Campaña **[CO] Docente CBO 1-1-5 - WA** (120250787201060743, conjunto 120250787201080743, CBO $20.000/día): 5 anuncios (original que vendió + 4 reels), **en borrador y apagada**. No se pudo publicar: Meta pide pagar un saldo pendiente de ~$129.203 (se rechazó el cobro a la Visa); avisa que los anuncios activos dejarán de publicarse pronto.
+- Falta: publicar Docente CBO (apagada), montar Sanidad CBO igual (4 reels + mejor anuncio actual) y prenderlas solo con OK del dueño. Las campañas actuales siguen como están.
+
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).
 1. **Whop:** completar KYC y método de retiro (solo el dueño). Después, prender las campañas MX/EC (regla: 7 días sin tocar; se apaga el país que gaste ~$60.000 sin venta). Hacer versiones de video sin precio en pesos.

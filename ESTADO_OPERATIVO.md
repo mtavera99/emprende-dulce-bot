@@ -56,7 +56,7 @@
 - Endpoints: `POST /api/guias/:slug/:archivo` y `GET /api/guias` (panel), `GET /guias/:slug/{portada.jpg,muestra.pdf}` (públicos).
 ### Estado de pauta de guías (6-dic)
 - **ACTIVAS en Colombia a $15.000/día** (6-dic, aprobado por el dueño): Gallinas, Propiedad Horizontal, Metodología Docente (~$45.000/día).
-- **Laboratorio Clínico y Calderería pasadas a [LATAM] México, Perú, Ecuador y Chile**, precio US$7.99 (último seguimiento US$5.99) cobrado por Whop; campañas EN PAUSA hasta desplegar el cobro de guías en dólares (`usd` en `info.json`, ya cargado en Render). Reels con "US$7.99".
+- **Laboratorio Clínico y Calderería pasadas a [LATAM] México, Perú, Ecuador y Chile**, precio US$7.99 (último seguimiento US$5.99) cobrado por Whop; campañas ACTIVAS desde el 6-dic a $15.000/día cada una (cobro de guías en dólares desplegado; `usd` en `info.json`). Reels con "US$7.99".
 - Whop: falta crear un producto propio para guías (`WHOP_PRODUCT_ID_GUIAS`); sin él el checkout usa el producto de Moldes. KYC pendiente.
 - Saldo pendiente de la cuenta publicitaria al 6-dic: ~$92.000.
 

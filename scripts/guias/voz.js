@@ -8,8 +8,13 @@ const { execFileSync } = require('child_process');
 
 const slug = process.argv[2];
 const KEY = process.env.GEMINI_API_KEY;
-if (!slug || !KEY) { console.error('Uso: GEMINI_API_KEY=... node scripts/guias/voz.js <slug>'); process.exit(1); }
-const dir = path.join(__dirname, '../../guias-privadas/salida', slug, 'reel');
+// Con ELEVENLABS_API_KEY la voz sale de ElevenLabs (ELEVENLABS_VOICE_ID opcional); si no, de Gemini TTS
+const ELEVEN = process.env.ELEVENLABS_API_KEY;
+if (!slug || !(KEY || ELEVEN)) { console.error('Uso: GEMINI_API_KEY=... (o ELEVENLABS_API_KEY=...) node scripts/guias/voz.js <slug> [--variante x]'); process.exit(1); }
+// --variante <nombre>: otra versión del reel en reel/<nombre>/ (mismo producto, otro ángulo)
+const vi = process.argv.indexOf('--variante');
+const VAR = vi > -1 ? process.argv[vi + 1] : '';
+const dir = path.join(__dirname, '../../guias-privadas/salida', slug, 'reel', VAR);
 const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'reel.json'), 'utf8'));
 const MODELO = cfg.modeloVoz || 'gemini-3.8-flash-tts';
 const VOZ = cfg.voz_nombre || 'Kore';
@@ -19,7 +24,29 @@ const PAUSA = cfg.pausa || 0.12;
 const ff = (a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a]);
 const dur = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
 
+const RECORTE = 'silenceremove=start_periods=1:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_threshold=-42dB,areverse';
+async function ttsEleven(texto, out) {
+  const voz = cfg.vozEleven || process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
+  for (let i = 1; i <= 3; i++) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voz}?output_format=mp3_44100_128`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': ELEVEN },
+      body: JSON.stringify({ text: texto, model_id: cfg.modeloEleven || 'eleven_multilingual_v2', voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.3 } }),
+    });
+    if (r.ok) {
+      const crudo = out + '.mp3';
+      fs.writeFileSync(crudo, Buffer.from(await r.arrayBuffer()));
+      ff(['-i', crudo, '-af', RECORTE, '-ar', '44100', '-ac', '1', out]);
+      fs.unlinkSync(crudo);
+      return;
+    }
+    console.log(`  intento ${i}: ${r.status} ${(await r.text()).slice(0, 160)}`);
+    await new Promise((res) => setTimeout(res, 3000 * i));
+  }
+  throw new Error('ElevenLabs sin audio: ' + texto);
+}
+
 async function tts(texto, out) {
+  if (ELEVEN) return ttsEleven(texto, out);
   for (let i = 1; i <= 3; i++) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },

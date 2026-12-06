@@ -17,7 +17,10 @@ if (!slug) { console.error('Uso: node scripts/guias/reel.js <slug>'); process.ex
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const raiz = path.join(__dirname, '../../guias-privadas');
 const sal = path.join(raiz, 'salida', slug);
-const dir = path.join(sal, 'reel');
+// --variante <nombre>: otra versión (ángulo) en reel/<nombre>/reel.json; la música se toma de reel/ si no tiene propia
+const vi = process.argv.indexOf('--variante');
+const VAR = vi > -1 ? process.argv[vi + 1] : '';
+const dir = path.join(sal, 'reel', VAR);
 const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'reel.json'), 'utf8'));
 const guia = JSON.parse(fs.readFileSync(path.join(raiz, `${slug}.json`), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
@@ -332,8 +335,9 @@ escenas.forEach((e, i) => (e.tipo === 'libro' ? args.push('-framerate', '30', '-
   : args.push('-loop', '1', '-t', (e.d + T[i]).toFixed(3), '-i', pngs[i])));
 const iVoz = escenas.length;
 args.push('-i', path.join(dir, 'voz_norm.wav'));
-const iMus = fs.existsSync(path.join(dir, cfg.musica || 'musica.mp3')) ? iVoz + 1 : null;
-if (iMus) args.push('-i', path.join(dir, cfg.musica || 'musica.mp3'));
+const musF = [path.join(dir, cfg.musica || 'musica.mp3'), path.join(sal, 'reel', cfg.musica || 'musica.mp3')].find((f) => fs.existsSync(f));
+const iMus = musF ? iVoz + 1 : null;
+if (iMus) args.push('-i', musF);
 const iWh = iVoz + (iMus ? 2 : 1);
 args.push('-i', whoosh);
 const iSub = pistaSub ? iWh + 1 : null;
@@ -370,7 +374,7 @@ if (wh.length) {
   wh.forEach((c, k) => { f.push(`[w${k}]adelay=${Math.round((c - 0.12) * 1000)}|${Math.round((c - 0.12) * 1000)}[wd${k}]`); mezcla.push(`[wd${k}]`); });
 }
 f.push(`${mezcla.join('')}amix=inputs=${mezcla.length}:normalize=0:duration=first,afade=t=out:st=${(total - 0.7).toFixed(3)}:d=0.7,alimiter=limit=0.95[a]`);
-const salida = path.join(dir, `reel_${slug}${Q ? '_1x1' : ''}.mp4`);
+const salida = path.join(dir, `reel_${slug}${VAR ? '_' + VAR : ''}${Q ? '_1x1' : ''}.mp4`);
 args.push('-filter_complex', f.join(';'), '-map', `[${prev}]`, '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-t', total.toFixed(3), salida);
 execFileSync('ffmpeg', args, { stdio: 'inherit' });

@@ -88,9 +88,9 @@
 
 ## Variedad creativa (6-dic noche)
 - Reels nuevos con `reel.js --variante`: Docente (domingo, aula, ia, evaluacion) y Sanidad (`sanidad-ads`: visita, nombre, asesor, carpeta), cada uno vertical + 1x1. Archivos en `guias-privadas/salida/` (fuera de Git).
-- **[CO] Docente CBO 1-1-5 - WA** (120250787201060743, conjunto 120250787201080743, CBO $20.000/día): 5 anuncios (original que vendió + Domingo, Aula, IA, Evaluación). **Publicada y apagada** (6-dic).
-- **[CO] Sanidad CBO 1-1-5 - WA** (120250787656660743, conjunto 120250787656670743 = copia de S3-INT2 Comidas Rápidas/Cafeterías 25-60, CBO $20.000/día): 5 anuncios (Anuncio 1 sanidad_creativo_1, el mejor de la campaña original, + Visita, Nombre, Asesor, Carpeta). **Publicada y apagada** (6-dic). Mismo texto y WhatsApp del anuncio original.
-- Las campañas actuales de Docente y Sanidad siguen como están; las CBO nuevas corren aparte cuando el dueño las prenda.
+- **[CO] Docente CBO 1-1-5 - WA** (120250787201060743, conjunto 120250787201080743, CBO $20.000/día): 5 anuncios (original que vendió + Domingo, Aula, IA, Evaluación). **ACTIVA desde el 6-dic ~19:30 COT** (aprobado por el dueño).
+- **[CO] Sanidad CBO 1-1-5 - WA** (120250787656660743, conjunto 120250787656670743 = copia de S3-INT2 Comidas Rápidas/Cafeterías 25-60, CBO $20.000/día): 5 anuncios (Anuncio 1 sanidad_creativo_1, el mejor de la campaña original, + Visita, Nombre, Asesor, Carpeta). **ACTIVA desde el 6-dic ~19:30 COT** (aprobado por el dueño). Mismo texto y WhatsApp del anuncio original.
+- Las campañas actuales de Docente y Sanidad siguen como están; las CBO nuevas corren en paralelo (+$40.000/día). Regla propuesta: revisar a los 3 días y apagar anuncios con ~$15.000 gastados sin conversaciones.
 - 6-dic: Meta bloqueó publicar por saldo pendiente (~$129.000, cobro rechazado a la Visa); el dueño cargó $120.000 y se destrabó.
 - IDs nuevos registrados (6-dic): Docente en `info.json` de Render (10 IDs) y Sanidad en `metaIds` de `productCatalog.js`.
 

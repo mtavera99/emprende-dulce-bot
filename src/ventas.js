@@ -491,6 +491,7 @@ function descripcionMuestra(producto) {
   if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
   if (producto === 'bioseguridad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('bioseguridad')}), donde escribes el nombre y NIT de tu salón o barbería y descargas gratis tu planilla BIO-01 de esterilización`;
   if (producto === 'sanidad') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('sanidad')}), donde escribes el nombre y el NIT de tu negocio y descargas tu planilla de recepción de materias primas`;
+  if (producto === 'guias') return '1 PDF: la portada y las primeras fichas de la guía';
   if (producto === 'moldes') return '2 PDF: la ficha técnica y el molde de la talla M de la Falda Media Campana';
   if (producto === 'muebles') return `1 PDF: el plano completo de la ${(infoPack('muebles').muestra.nombre || 'mesa de noche de 2 cajones').toLowerCase()}`;
   return '1 PDF con 5 recetas de Postres en Vaso';

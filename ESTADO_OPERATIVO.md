@@ -90,7 +90,7 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 
 ## Campañas nuevas y diagnóstico (7-dic noche)
 - **Antigravity** montó y ACTIVÓ: [CO] Guía Frenos de Aire - WA (campaña 120250803315190743, conjunto 120250803315550743, anuncio 120250803319930743) y [CO] Guía Ventilación Mecánica - WA (120250803304770743 / 120250803304940743 / 120250803309610743), $15.000/día cada una, página Novika, reel 1x1+9x16, texto correcto. IDs cargados en el `info.json` de cada guía en Render.
-- **[CO] Kit Asamblea PH - WA** creada **APAGADA** (120250802964860743 / conjunto 120250802964920743 / anuncio 120250802964890743): imagen `asambleas_1_catalogo.jpg`, $15.000/día al prender. IDs en `metaIds` de `asambleas`.
+- **[CO] Kit Asamblea PH - WA** creada apagada y **ENCENDIDA el 7-dic noche (aprobado por el dueño)**, $15.000/día; regla: se apaga si gasta ~$40.000 sin venta. Datos: (120250802964860743 / conjunto 120250802964920743 / anuncio 120250802964890743): imagen `asambleas_1_catalogo.jpg`, $15.000/día al prender. IDs en `metaIds` de `asambleas`.
 - Quedan 2 borradores sobrantes en Ads Manager (copia de Ventilación y una copia de Docente): descartarlos con aprobación del dueño.
 - **4–7 dic:** gasto ~$522.000 vs ventas $316.300. La pérdida viene sobre todo de lo que ya se apagó (Moldes MX/EC ~$104.000, Arriendos+Fotomultas ~$59.000, RNT ~$64.000, Lab. Clínico/PH ~$24.000, todos sin venta).
 - Por producto (4–7 dic): **Sanidad** ~$141.000 gastado vs $214.600 vendido (ROAS ~1,5, lo único rentable); Docente ~$57.000 vs $56.800 (empate); Gallinas ~$25.000 vs $31.900; **Calderería LATAM ~$25.000, 28 conversaciones, 0 ventas**.

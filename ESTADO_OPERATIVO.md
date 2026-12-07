@@ -94,7 +94,7 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 - Quedan 2 borradores sobrantes en Ads Manager (copia de Ventilación y una copia de Docente): descartarlos con aprobación del dueño.
 - **4–7 dic:** gasto ~$522.000 vs ventas $316.300. La pérdida viene sobre todo de lo que ya se apagó (Moldes MX/EC ~$104.000, Arriendos+Fotomultas ~$59.000, RNT ~$64.000, Lab. Clínico/PH ~$24.000, todos sin venta).
 - Por producto (4–7 dic): **Sanidad** ~$141.000 gastado vs $214.600 vendido (ROAS ~1,5, lo único rentable); Docente ~$57.000 vs $56.800 (empate); Gallinas ~$25.000 vs $31.900; **Calderería LATAM ~$25.000, 28 conversaciones, 0 ventas**.
-- Calderería: los clientes de Perú/Ecuador piden Yape o depósito al Pichincha; solo hay pago con tarjeta por Whop → propuesta de apagarla (pendiente de aprobación).
+- Calderería: los clientes de Perú/Ecuador piden Yape o depósito al Pichincha; solo hay pago con tarjeta por Whop → **APAGADA el 7-dic noche (aprobado por el dueño)**, campaña 120250779114670743. Activas quedan: Sanidad (original + CBO), Docente (original + CBO), Gallinas, Frenos de Aire y Ventilación Mecánica.
 - 7-dic: 2 ventas ($104.800) antes del mediodía, 0 fallas de entrega en WhatsApp.
 
 ## Tope de descargas (6-dic)

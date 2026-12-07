@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-06 (COT) — Claude Code (tope de descargas)
+**Última actualización:** 2026-12-06 noche (COT) — Claude Code (apagadas Laboratorio y Propiedad Horizontal)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -57,6 +57,8 @@
 ### Estado de pauta de guías (6-dic)
 - **ACTIVAS en Colombia a $15.000/día** (6-dic, aprobado por el dueño): Gallinas, Propiedad Horizontal, Metodología Docente (~$45.000/día).
 - **Laboratorio Clínico y Calderería pasadas a [LATAM] México, Perú, Ecuador y Chile**, precio US$7.99 (último seguimiento US$5.99) cobrado por Whop; campañas ACTIVAS desde el 6-dic a $15.000/día cada una (cobro de guías en dólares desplegado; `usd` en `info.json`). Reels con "US$7.99".
+- **Apagadas el 6-dic noche (aprobado por el dueño):** [LATAM] Laboratorio Clínico ($11.602, 4 conversaciones, $2.901 c/u, 0 ventas) y [CO] Propiedad Horizontal ($11.768, 4 conversaciones, $2.942 c/u, 0 ventas). Siguen Calderería LATAM ($746/conv), Docente ($818/conv, 1 venta) y Gallinas ($659/conv, 1 venta).
+- Vigilar: [MX] Moldes USD ($42.989) y [EC] ($34.906) sin ninguna venta en USD al 6-dic; regla de ~$60.000 por país sin venta → México la alcanza el 7-dic.
 - Whop: producto "Guías Visuales PDF" (`prod_aeaoWF5r1d00J`) creado el 6-dic y cargado en Render como `WHOP_PRODUCT_ID_GUIAS`. Link de pago de guía aún sin probar con un lead real. KYC pendiente.
 - Saldo pendiente de la cuenta publicitaria al 6-dic: ~$92.000.
 

@@ -88,8 +88,11 @@
 
 ## Variedad creativa (6-dic noche)
 - Reels nuevos con `reel.js --variante`: Docente (domingo, aula, ia, evaluacion) y Sanidad (`sanidad-ads`: visita, nombre, asesor, carpeta), cada uno vertical + 1x1. Archivos en `guias-privadas/salida/` (fuera de Git).
-- Campaña **[CO] Docente CBO 1-1-5 - WA** (120250787201060743, conjunto 120250787201080743, CBO $20.000/día): 5 anuncios (original que vendió + 4 reels), **en borrador y apagada**. No se pudo publicar: Meta pide pagar un saldo pendiente de ~$129.203 (se rechazó el cobro a la Visa); avisa que los anuncios activos dejarán de publicarse pronto.
-- Falta: publicar Docente CBO (apagada), montar Sanidad CBO igual (4 reels + mejor anuncio actual) y prenderlas solo con OK del dueño. Las campañas actuales siguen como están.
+- **[CO] Docente CBO 1-1-5 - WA** (120250787201060743, conjunto 120250787201080743, CBO $20.000/día): 5 anuncios (original que vendió + Domingo, Aula, IA, Evaluación). **Publicada y apagada** (6-dic).
+- **[CO] Sanidad CBO 1-1-5 - WA** (120250787656660743, conjunto 120250787656670743 = copia de S3-INT2 Comidas Rápidas/Cafeterías 25-60, CBO $20.000/día): 5 anuncios (Anuncio 1 sanidad_creativo_1, el mejor de la campaña original, + Visita, Nombre, Asesor, Carpeta). **Publicada y apagada** (6-dic). Mismo texto y WhatsApp del anuncio original.
+- Las campañas actuales de Docente y Sanidad siguen como están; las CBO nuevas corren aparte cuando el dueño las prenda.
+- 6-dic: Meta bloqueó publicar por saldo pendiente (~$129.000, cobro rechazado a la Visa); el dueño cargó $120.000 y se destrabó.
+- Faltan agregar los IDs de anuncios nuevos a `info.json` de Docente y a `metaIds` de Sanidad (atribución por anuncio en el bot).
 
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).

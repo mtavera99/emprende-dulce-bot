@@ -258,7 +258,15 @@ const PRODUCTOS = {
       '120250672533640743',
       '120250672612980743',
       '120250672612990743',
-      '120250672613000743'
+      '120250672613000743',
+      // [CO] Sanidad CBO 1-1-5 - WA (6-dic): campaña, conjunto y 5 anuncios (Anuncio 1, Visita, Nombre, Asesor, Carpeta)
+      '120250787656660743',
+      '120250787656670743',
+      '120250787656680743',
+      '120250787663380743',
+      '120250787696660743',
+      '120250787720390743',
+      '120250787752860743'
     ],
     keywords: /(saneamiento|sanidad|secretar[ií]a de salud|planillas?|\bbpm\b|buenas pr[aá]cticas de manufactura|manipulaci[oó]n de alimentos|manipuladore?s? de alimentos|inspecci[oó]n sanitaria|inspector de salud|concepto sanitario|acta de (visita|inspecci)|\b2674\b|limpieza y desinfecci[oó]n|control de plagas|fumigaci[oó]n)/i
   },

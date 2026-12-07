@@ -92,7 +92,7 @@
 - **[CO] Sanidad CBO 1-1-5 - WA** (120250787656660743, conjunto 120250787656670743 = copia de S3-INT2 Comidas Rápidas/Cafeterías 25-60, CBO $20.000/día): 5 anuncios (Anuncio 1 sanidad_creativo_1, el mejor de la campaña original, + Visita, Nombre, Asesor, Carpeta). **Publicada y apagada** (6-dic). Mismo texto y WhatsApp del anuncio original.
 - Las campañas actuales de Docente y Sanidad siguen como están; las CBO nuevas corren aparte cuando el dueño las prenda.
 - 6-dic: Meta bloqueó publicar por saldo pendiente (~$129.000, cobro rechazado a la Visa); el dueño cargó $120.000 y se destrabó.
-- Faltan agregar los IDs de anuncios nuevos a `info.json` de Docente y a `metaIds` de Sanidad (atribución por anuncio en el bot).
+- IDs nuevos registrados (6-dic): Docente en `info.json` de Render (10 IDs) y Sanidad en `metaIds` de `productCatalog.js`.
 
 ## Pendientes
 0. **Recordatorio (6-dic):** agregar como segundo administrador del portfolio de BikerPro otra cuenta de Facebook propia del dueño, con 2FA (protección de la cuenta publicitaria; sin tocar nada riesgoso).

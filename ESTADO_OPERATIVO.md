@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-07 mediodía (COT) — Claude Code (apagadas Moldes MX/EC; arreglo de muestra en guías)
+**Última actualización:** 2026-12-07 tarde (COT) — Claude Code (Kit Asamblea PH + guías Ventilación Mecánica y Frenos de Aire)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -79,6 +79,14 @@
 - **Formatos:** cada anuncio usa el reel cuadrado (`reel.js <slug> --cuadrado`, 1080×1080) en feeds y el vertical en Stories/Reels (personalización por ubicación con `asset_feed_spec`). El vertical deja lo importante entre y≈250 y y≈1450.
 - `reel.js` borra su carpeta temporal al terminar (antes la dejaba y llenó el disco el 5-dic).
 - Ojo: los packs viejos (moldes, helados, muebles) tienen sus archivos pagos en `public/descargas`, que está en Git público: cualquiera puede bajarlos desde GitHub.
+
+## Productos nuevos (7-dic tarde) — listos, SIN campaña
+Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUIAS_PDF.md`).
+- **Kit Asamblea de Propiedad Horizontal** (producto `asambleas`, `src/asambleas/`, Ley 675 de 2001). Kit Asamblea $49.900 (desc. $34.900) / Administración Total $79.900 (desc. $59.900); variables `PRECIO_ASAMBLEAS[_LLAVE]`, `PRECIO_DESCUENTO_ASAMBLEAS[_LLAVE]`. 12 documentos PDF + Word. Muestra en el chat: nombre del conjunto + NIT → Convocatoria en PDF. Rutas `/prueba-asambleas`, `/acceso/:token/datos-as`, `/as/:token/...`. Palabras clave: asamblea, propiedad horizontal, copropiedad, Ley 675, quórum. `metaIds` vacío (agregar al crear la campaña). Prueba: `node scripts/test_asambleas.js`. Temporada fuerte: enero a marzo (asambleas ordinarias).
+  - Ojo: la guía `propiedad-horizontal` (campaña apagada) y este kit comparten tema; un texto "propiedad horizontal" sin anuncio va al kit.
+- **Guía Ventilación Mecánica para Enfermería** (`ventilacion-mecanica`) y **Guía Frenos de Aire en Camiones y Buses** (`frenos-de-aire`): 60 páginas, 49 fichas cada una, $31.900. **Subidas a Render el 7-dic** (sin anuncios). Reels vertical + 1x1 en `guias-privadas/salida/<slug>/` (fuera de Git).
+- Propuesta (falta aprobación del dueño): una campaña WA por producto en Colombia a $10.000–15.000/día; se apaga la que gaste ~$40.000 sin venta. El kit de asambleas conviene lanzarlo ya para llegar a enero.
+- Commit `09ddb15` local, **sin push** (requiere aprobación).
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

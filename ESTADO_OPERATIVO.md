@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-06 noche (COT) — Claude Code (apagadas Laboratorio, Propiedad Horizontal y RNT)
+**Última actualización:** 2026-12-07 mediodía (COT) — Claude Code (apagadas Moldes MX/EC; arreglo de muestra en guías)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -60,6 +60,9 @@
 - **Apagadas el 6-dic noche (aprobado por el dueño):** [LATAM] Laboratorio Clínico ($11.602, 4 conversaciones, $2.901 c/u, 0 ventas) y [CO] Propiedad Horizontal ($11.768, 4 conversaciones, $2.942 c/u, 0 ventas). Siguen Calderería LATAM ($746/conv), Docente ($818/conv, 1 venta) y Gallinas ($659/conv, 1 venta).
 - **Apagada el 6-dic noche (aprobado):** [COL] Venta WA Kit RNT Airbnb (120250717565900743): 3–6 dic gastó $61.054, ~8 conversaciones a $7.632, 0 ventas (las 2 de diciembre fueron el 2-dic). Relanzar el 26-dic con creativos "Renueva tu RNT 2027".
 - Vigilar: [MX] Moldes USD ($42.989) y [EC] ($34.906) sin ninguna venta en USD al 6-dic; regla de ~$60.000 por país sin venta → México la alcanza el 7-dic.
+- **Apagadas el 7-dic mediodía (aprobado por el dueño):** [MX] Moldes USD (120250769614990743) y [EC] Moldes USD (120250769615750743). 0 ventas en USD desde el 5-dic; el 7-dic eran 21 de 91 conversaciones nuevas y 16 de esas 21 no respondieron.
+- Revisión del 7-dic (11:50 a. m.): bot sano (0 fallas de entrega). Ventas del día: Sanidad Llave en Mano $79.900 + Docente $24.900. Arreglado: en guías, la IA describía la muestra como "5 recetas de Postres en Vaso" (`descripcionMuestra` sin caso `guias`).
+- Pendiente menor en kits: si el cliente pregunta algo mientras el bot espera nombre+NIT para la muestra, responde "No alcancé a leer bien los datos"; además tomó "Ok" como nombre del negocio.
 - Whop: producto "Guías Visuales PDF" (`prod_aeaoWF5r1d00J`) creado el 6-dic y cargado en Render como `WHOP_PRODUCT_ID_GUIAS`. Link de pago de guía aún sin probar con un lead real. KYC pendiente.
 - Saldo pendiente de la cuenta publicitaria al 6-dic: ~$92.000.
 

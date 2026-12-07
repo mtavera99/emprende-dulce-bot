@@ -62,3 +62,45 @@ Meta no publica el gasto de anuncios comerciales, así que no hay cifra exacta. 
   2. que el bot lea el catálogo de guías desde un archivo de configuración, sin programar cada producto;
   3. un reel por guía (hojeando las páginas) que sirva a la vez de publicación y de anuncio.
 - **No copiar** su marca, diseño, textos ni temas exactos.
+
+## Ranking por antigüedad y copias (7-dic-2026)
+Biblioteca de anuncios, búsqueda "aprendia", ordenada por impresiones: se leyeron ~1.085 de ~5.400 anuncios activos. De esos, 519 son de la red AprendIA y tienen fecha de inicio: 17 empezaron en septiembre, 155 en octubre y 347 en noviembre. Más copias del mismo tema = lo están escalando.
+
+**Temas con más copias:**
+- frenos de aire en camiones y buses: 15 copias (desde el 25-nov);
+- papeles de trabajo de auditoría: 12;
+- valoración prehospitalaria: 12;
+- ventilación mecánica: 11 + 4 (desde el 15-oct);
+- calderería: 8;
+- jefatura de enfermería: 8;
+- ESP32: 8;
+- rescate vertical NFPA: 8;
+- hematología clínica: 7 (desde el 2-oct);
+- PAE de enfermería (NANDA/NIC/NOC): 7;
+- contabilidad de empresas de transporte: 7.
+
+**Los que más tiempo llevan (desde septiembre y aún activos):**
+- presupuestos de obra;
+- juicio de amparo;
+- planta concentradora (minería);
+- peritaje de accidentes de tránsito;
+- SolidWorks;
+- PLC;
+- inspección ITSE;
+- estadística para tesis (SPSS/Minitab);
+- ultrasonido obstétrico;
+- crianza de cuyes;
+- ósmosis inversa;
+- transformadores;
+- Lean Construction.
+
+**Familias que se repiten:**
+- salud y enfermería (la más grande);
+- mecánica pesada y diésel;
+- contabilidad y auditoría;
+- minería;
+- electricidad y electrónica;
+- seguridad y rescate;
+- construcción (incluye NSR-10 de Colombia).
+
+**Límite del dato:** que haya copias y que un anuncio siga activo sugiere ventas, pero no las prueba.

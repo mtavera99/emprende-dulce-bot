@@ -194,12 +194,22 @@ function contenidoArriendos() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia, fotomultas: contenidoFotomultas, arriendos: contenidoArriendos };
+function contenidoAsambleas() {
+  return {
+    titulo: 'Kit Asamblea de Propiedad Horizontal · Ley 675', emoji: '🏢',
+    intro: 'Convocatoria, orden del día, poderes, planilla de quórum, acta y guía de la Ley 675 personalizados con los datos de la copropiedad.',
+    nota: 'Los documentos se generan en PDF y Word editable con el nombre y NIT del conjunto.',
+    items: [],
+  };
+}
+
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia, fotomultas: contenidoFotomultas, arriendos: contenidoArriendos, asambleas: contenidoAsambleas };
 
 // Planes del producto del acceso
 function modPlanes(producto) {
   if (producto === 'fotomultas') return require('./fotomultas/planes');
   if (producto === 'arriendos') return require('./arriendos/planes');
+  if (producto === 'asambleas') return require('./asambleas/planes');
   if (producto === 'odontologia') return require('./odontologia/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'turismo') return require('./turismo/planes');

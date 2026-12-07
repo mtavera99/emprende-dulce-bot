@@ -29,6 +29,7 @@ function planesDe(producto) {
   if (producto === 'odontologia') return require('./odontologia/planes');
   if (producto === 'fotomultas') return require('./fotomultas/planes');
   if (producto === 'arriendos') return require('./arriendos/planes');
+  if (producto === 'asambleas') return require('./asambleas/planes');
   return null;
 }
 // Hay planes para elegir en este producto (moldes solo cuando existe el contenido premium)
@@ -67,6 +68,10 @@ function planMoldes(producto, plan) {
   if (producto === 'arriendos') {
     const AR = require('./arriendos/planes');
     return AR.PLANES[plan] || AR.PLANES.personalizado;
+  }
+  if (producto === 'asambleas') {
+    const AS = require('./asambleas/planes');
+    return AS.PLANES[plan] || AS.PLANES.personalizado;
   }
   if (producto !== 'moldes' || !plan || plan === 'basico') return null;
   const planes = require('./planes');
@@ -164,6 +169,11 @@ const INCLUYE_ARRIENDOS = {
   llave: 'todo el Plan Personalizado + Pagaré con Espacios en Blanco + Carta de Instrucciones (Art. 622 C.Co.) + Pack de 4 Cartas Legales (Mora, Preaviso 3 meses, Incremento IPC y Paz y Salvo) + Checklist Anti-Morosos, todo en PDF y Word editable',
 };
 
+const INCLUYE_ASAMBLEAS = {
+  personalizado: 'la Convocatoria a Asamblea Ordinaria, el Orden del Día con guía de desarrollo, el Formato de Poder, la Planilla de Asistencia y Quórum, el Modelo de Acta (PDF y Word editable) y la Guía Rápida de la Ley 675, todo con el nombre y NIT de la copropiedad',
+  llave: 'todo el Kit Asamblea + Convocatoria Extraordinaria y Segunda Convocatoria + Presupuesto y Cuotas por Coeficiente + 3 Cartas de Cobro y Certificado de Deuda (Art. 48) + Paz y Salvo + Informe de Gestión del Administrador + Formatos de Convivencia, en PDF y Word editable',
+};
+
 function infoPack(producto, guia = null) {
   if (producto === 'guias') {
     const g = guia && require('./guias/catalogo').get(guia);
@@ -188,6 +198,15 @@ function infoPack(producto, guia = null) {
       emoji: '🏠',
       queIncluye: INCLUYE_ARRIENDOS.personalizado,
       incluye: INCLUYE_ARRIENDOS,
+    };
+  }
+  if (producto === 'asambleas') {
+    return {
+      producto,
+      nombre: 'Kit Asamblea de Propiedad Horizontal 2027 (Ley 675 de 2001)',
+      emoji: '🏢',
+      queIncluye: INCLUYE_ASAMBLEAS.personalizado,
+      incluye: INCLUYE_ASAMBLEAS,
     };
   }
   if (producto === 'odontologia') {
@@ -305,6 +324,16 @@ PLANES (pago único):
 VISTA PREVIA GRATIS: antes de pagar, el cliente entra al enlace, escribe su nombre y dirección del inmueble y descarga gratis su Acta de Entrega e Inventario en PDF.
 NO INCLUYE (dilo con honestidad): gastos de notaría (autenticación de firmas) ni representación judicial en demandas.`;
   }
+  if (producto === 'asambleas') {
+    const AS = require('./asambleas/planes').PLANES;
+    return `PRODUCTO: ${p.nombre}, para administradores de conjuntos residenciales, edificios y copropiedades en Colombia (y para miembros del consejo de administración). Es digital: se entrega por este chat con un enlace personal donde se ingresan los datos de la copropiedad (nombre, NIT, dirección, administrador, fecha y hora de la asamblea) y se descargan al instante los documentos en PDF y Word editable.
+PLANES (pago único):
+- ${AS.personalizado.nombre}: ${cop(AS.personalizado.precio)}. Incluye ${INCLUYE_ASAMBLEAS.personalizado}.
+- ${AS.llave.nombre}: ${cop(AS.llave.precio)}. Incluye ${INCLUYE_ASAMBLEAS.llave}.
+REGLAS DE LA LEY 675 QUE PUEDES EXPLICAR: la asamblea ordinaria se hace dentro de los 3 meses siguientes al cierre del período presupuestal (normalmente enero a marzo); la convocatoria se envía con al menos 15 días calendario de anticipación (Art. 39); si no hay quórum, la segunda convocatoria es el tercer día hábil siguiente a las 8:00 p. m. (Art. 41); el quórum es más de la mitad de los coeficientes (Art. 45); ciertas decisiones necesitan el 70 % (Art. 46); el acta se firma por presidente y secretario y se entrega en 20 días hábiles (Art. 47).
+MUESTRA GRATIS: el cliente escribe el nombre del conjunto y el NIT y recibe gratis la Convocatoria a Asamblea en PDF.
+NO INCLUYE (dilo con honestidad): asesoría jurídica personalizada, revisión del reglamento propio de la copropiedad, plataforma de votación virtual ni los estados financieros (los prepara el contador). Son formatos de referencia que cada copropiedad ajusta a su reglamento.`;
+  }
   if (producto === 'odontologia') {
     const O = require('./odontologia/planes').PLANES;
     return `PRODUCTO: ${p.nombre}, para consultorios odontológicos independientes, clínicas dentales, consultorios de ortodoncia, endodoncia y rehabilitación oral en Colombia. Es digital: se entrega por este chat con un enlace personal; los documentos se generan al instante con los datos del consultorio (nombre, NIT o cédula, código REPS, dirección, ciudad, odontólogo responsable, número de unidades dentales, autoclave y gestor de residuos).
@@ -403,6 +432,9 @@ function imagenes(producto) {
   if (producto === 'arriendos') {
     return { catalogo: `${h}/descargas/muestras/img/arriendos_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/arriendos_2_pack.jpg` };
   }
+  if (producto === 'asambleas') {
+    return { catalogo: `${h}/descargas/muestras/img/asambleas_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/asambleas_2_pack.jpg` };
+  }
   if (producto === 'odontologia') {
     return { catalogo: `${h}/descargas/muestras/img/odontologia_1_catalogo.jpg`, planilla: `${h}/descargas/muestras/img/odontologia_2_planillas.jpg` };
   }
@@ -439,7 +471,7 @@ function imagenes(producto) {
 // PDF de muestra que se envían por WhatsApp (abren directo en el celular)
 function documentosMuestra(producto) {
   const h = host();
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) return []; // vista previa interactiva
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto)) return []; // vista previa interactiva
   if (producto === 'muebles') {
     const m = infoPack('muebles').muestra;
     return [{ url: `${h}/muestra/Muestra_Muebles_Plano_Mesa_de_Noche.pdf`, nombre: 'Muestra_Muebles_Plano_Mesa_de_Noche.pdf', caption: `Plano completo: ${m.nombre || 'Mesa de noche de 2 cajones'} (${m.cod || 'DOR-MN1-450'}), despiece en mm` }];
@@ -477,6 +509,7 @@ function cuentas(settings) {
 function enlaceVistaPrevia(producto = 'sanidad') {
   if (producto === 'fotomultas') return `${host()}/prueba-fotomultas`;
   if (producto === 'arriendos') return `${host()}/prueba-arriendos`;
+  if (producto === 'asambleas') return `${host()}/prueba-asambleas`;
   if (producto === 'odontologia') return `${host()}/prueba-odontologia`;
   if (producto === 'drogueria') return `${host()}/prueba-drogueria`;
   if (producto === 'turismo') return `${host()}/prueba-turismo`;
@@ -486,6 +519,7 @@ function enlaceVistaPrevia(producto = 'sanidad') {
 function descripcionMuestra(producto) {
   if (producto === 'fotomultas') return `el enlace de la prueba gratis (${enlaceVistaPrevia('fotomultas')}), donde escribes tu placa y fecha del comparendo y descargas gratis tu Diagnóstico Preliminar en PDF`;
   if (producto === 'arriendos') return `el enlace de la prueba gratis (${enlaceVistaPrevia('arriendos')}), donde escribes los datos de tu inmueble y descargas gratis tu Acta de Entrega e Inventario en PDF`;
+  if (producto === 'asambleas') return `el enlace de la prueba gratis (${enlaceVistaPrevia('asambleas')}), donde escribes el nombre y NIT del conjunto y descargas gratis la Convocatoria a Asamblea en PDF`;
   if (producto === 'odontologia') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('odontologia')}), donde escribes el nombre y NIT/REPS de tu consultorio odontológico y descargas gratis tu planilla ODO-01 de Control de Ciclos de Autoclave`;
   if (producto === 'drogueria') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('drogueria')}), donde escribes el nombre y NIT de tu droguería y descargas gratis tu planilla FAR-01 de Temperatura y Humedad`;
   if (producto === 'turismo') return `el enlace de la vista previa gratis (${enlaceVistaPrevia('turismo')}), donde escribes el nombre y NIT/RNT de tu alojamiento y descargas gratis tu planilla TUR-01 de sostenibilidad`;
@@ -583,9 +617,18 @@ function textoPitchArriendos(lead = {}) {
     `🎁 Antes de pagar, genera *gratis* tu Acta de Entrega e Inventario con la dirección de tu inmueble. Responde *1*, *2* o *PRUEBA* 👇`;
 }
 
+function textoPitchAsambleas(lead = {}) {
+  const [a, b] = preciosPlanes(!!lead.descuentoPlanes, 'asambleas');
+  return `🏢 *Kit Asamblea de Propiedad Horizontal 2027* (Ley 675 de 2001), personalizado al instante con el nombre, NIT y datos de tu conjunto o edificio:\n` +
+    `${a.emoji} *${a.nombre}* · *${cop(a.valor)}*: Convocatoria + Orden del Día + Poderes + Planilla de Asistencia y Quórum + Modelo de Acta (PDF y Word editable) + Guía rápida Ley 675\n` +
+    `${b.emoji} *${b.nombre}* · *${cop(b.valor)}*: Todo lo anterior + *Asamblea extraordinaria y segunda convocatoria* + *Presupuesto y cuotas* + *Cartas de cobro y certificado de deuda* + Paz y salvo + Informe de gestión + Formatos de convivencia\n` +
+    `🎁 Antes de pagar, te regalo la *Convocatoria* con el nombre y NIT de tu conjunto. Responde *1*, *2* o *PRUEBA* 👇`;
+}
+
 function textoPitch(producto, lead = {}) {
   if (producto === 'fotomultas') return textoPitchFotomultas(lead);
   if (producto === 'arriendos') return textoPitchArriendos(lead);
+  if (producto === 'asambleas') return textoPitchAsambleas(lead);
   if (producto === 'odontologia') return textoPitchOdontologia(lead);
   if (producto === 'drogueria') return textoPitchDrogueria(lead);
   if (producto === 'turismo') return textoPitchTurismo(lead);
@@ -627,9 +670,9 @@ function textoPitch(producto, lead = {}) {
 
 // Botones del primer mensaje (título máximo 20 caracteres en WhatsApp)
 function botonesPitch(producto, lead = {}) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto)) {
     const ps = preciosPlanes(!!lead.descuentoPlanes, producto);
-    const corto = (p) => (p.id === 'llave' ? (/blindaje/i.test(p.nombre || '') ? 'Blindaje' : 'Llave') : 'Plan');
+    const corto = (p) => (p.id === 'llave' ? (/blindaje/i.test(p.nombre || '') ? 'Blindaje' : /total/i.test(p.nombre || '') ? 'Total' : 'Llave') : 'Plan');
     return [...ps.map((p) => ({ id: `plan_${p.id}`, title: `${p.emoji} ${corto(p)} ${cop(p.valor)}` })), { id: 'muestra', title: '🎁 Prueba gratis' }];
   }
   if (producto === 'moldes' && require('./planes').hayPlanes()) {
@@ -696,6 +739,12 @@ function textoPago(producto, settings, precio, opciones = {}) {
       `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de tu inmueble y descargar ${INCLUYE_ARRIENDOS[pl.id]} 🏠` +
       (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y generas gratis tu Acta de Inventario._` : '');
   }
+  if (producto === 'asambleas') {
+    const pl = require('./asambleas/planes').info(opciones.plan || 'personalizado');
+    return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
+      `Cuando hagas la transferencia, *envíame la captura del comprobante por este chat*. Te llega tu enlace personal al instante para ingresar los datos de la copropiedad y descargar ${INCLUYE_ASAMBLEAS[pl.id]} 🏢` +
+      (opciones.ofrecerMuestra ? `\n\n_¿Quieres ver antes cómo queda? Escribe *PRUEBA* y te genero gratis la convocatoria._` : '');
+  }
   if (producto === 'odontologia') {
     const pl = require('./odontologia/planes').info(opciones.plan || 'personalizado');
     return `¡Listo! 🙌 Estas son las cuentas para tu transferencia de *${cop(precio)}* (${pl.nombre}):\n\n${cuentas(settings)}\n\n_Toca el número para copiarlo._\n\n` +
@@ -746,6 +795,11 @@ function textoDespuesMuestra(producto, precio) {
     return `Ahí puedes generar *gratis* tu Acta de Entrega e Inventario con la dirección de tu inmueble 🏠\n\n` +
       `Si te sirve, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (incluye Pagaré + 4 Cartas Legales): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
   }
+  if (producto === 'asambleas') {
+    const [a, b] = preciosPlanes(precio < precioNormal('asambleas', 'personalizado'), 'asambleas');
+    return `Ahí puedes generar *gratis* la Convocatoria a Asamblea con el nombre y NIT de tu conjunto 🏢\n\n` +
+      `Si te sirve, eliges:\n${a.emoji} ${a.nombre}: *${cop(a.valor)}*\n${b.emoji} ${b.nombre} (incluye cobro de cartera, presupuesto y paz y salvo): *${cop(b.valor)}*\n\nResponde *1* o *2* y te paso los datos de pago.`;
+  }
   if (producto === 'odontologia') {
     const [a, b] = preciosPlanes(precio < precioNormal('odontologia', 'personalizado'), 'odontologia');
     return `Ahí puedes ver toda la carpeta Res. 3100 y generar gratis tu planilla *ODO-01 de Control de Ciclos de Autoclave* con el nombre y NIT/REPS de tu consultorio odontológico 🖨️\n\n` +
@@ -782,7 +836,7 @@ function textoDespuesMuestra(producto, precio) {
 }
 
 function textoConfianza(producto) {
-  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'].includes(producto)) {
+  if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto)) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
@@ -956,6 +1010,28 @@ function textoSeguimientoArriendos(paso, precio, lead) {
     : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏠`;
 }
 
+function textoSeguimientoAsambleas(paso, precio, lead) {
+  const ps = preciosPlanes(true, 'asambleas');
+  const normal = (id) => precioNormal('asambleas', id);
+  const lista = ps.map((x) => `${x.emoji} ${x.nombre}: *${cop(x.valor)}* en lugar de ${cop(normal(x.id))}`).join('\n');
+  const elegido = lead.plan ? ps.find((x) => x.id === lead.plan) : null;
+  if (paso === 1) {
+    return elegido
+      ? `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el *${elegido.nombre}* en *${cop(precio)}* en lugar de ${cop(normal(elegido.id))}.\n\nSolo dime "sí" y te paso los datos 🏢`
+      : `¿Pudiste revisar? 🙌 Si hoy te animas, te dejo el Kit Asamblea con descuento:\n${lista}\n\nResponde *1* o *2* y te paso los datos 🏢`;
+  }
+  if (paso === 2) {
+    return `Así quedan la convocatoria, los poderes, la planilla de quórum y el acta con los datos de tu conjunto 👆\n\n¿Quieres generar *gratis* la convocatoria? Entra aquí:\n${enlaceVistaPrevia('asambleas')}`;
+  }
+  if (paso === 3) {
+    return `Un dato clave 📌 La convocatoria a la asamblea ordinaria debe llegar a los propietarios con al menos *15 días calendario* de anticipación (Art. 39 de la Ley 675). Si la asamblea es en marzo, conviene tener todo listo desde febrero.\n\n` +
+      (elegido ? `Tu precio con descuento sigue en *${cop(precio)}*. ¿Te paso los datos?` : `Tus precios con descuento siguen hoy:\n${lista}\n\nResponde *1* o *2*.`);
+  }
+  return elegido
+    ? `Último mensaje, para no molestarte 🙏 El *${elegido.nombre}* en *${cop(precio)}* sigue disponible hoy. Si lo quieres, escríbeme "sí". Si no te interesa, no te vuelvo a escribir 🏢`
+    : `Último mensaje, para no molestarte 🙏 Los precios con descuento siguen hoy:\n${lista}\n\nResponde con el número del plan. Si no te interesa, no te vuelvo a escribir 🏢`;
+}
+
 // Guías: 4 seguimientos cortos (beneficio → muestra → descuento → cierre)
 function textoSeguimientoGuias(paso, precio, lead) {
   const g = lead.guia && require('./guias/catalogo').get(lead.guia);
@@ -973,6 +1049,7 @@ function textoSeguimiento(paso, producto, precio, lead = {}) {
   if (producto === 'guias') return textoSeguimientoGuias(paso, precio, lead);
   if (producto === 'fotomultas') return textoSeguimientoFotomultas(paso, precio, lead);
   if (producto === 'arriendos') return textoSeguimientoArriendos(paso, precio, lead);
+  if (producto === 'asambleas') return textoSeguimientoAsambleas(paso, precio, lead);
   if (producto === 'odontologia') return textoSeguimientoOdontologia(paso, precio, lead);
   if (producto === 'drogueria') return textoSeguimientoDrogueria(paso, precio, lead);
   if (producto === 'turismo') return textoSeguimientoTurismo(paso, precio, lead);

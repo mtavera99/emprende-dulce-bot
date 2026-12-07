@@ -135,6 +135,7 @@ app.get(['/acceso/:token', '/prueba/:token'], (req, res) => {
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'odontologia') return res.redirect('/prueba-odontologia');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'fotomultas') return res.redirect('/prueba-fotomultas');
   if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'arriendos') return res.redirect('/prueba-arriendos');
+  if (st.acceso.tipo === 'prueba' && st.acceso.producto === 'asambleas') return res.redirect('/prueba-asambleas');
   res.send(st.acceso.tipo === 'prueba' ? paginaAcceso.paginaPrueba(st.acceso) : paginaAcceso.paginaCompleta(st.acceso, { guardado: req.query.ok === '1' }));
 });
 
@@ -288,6 +289,8 @@ require('./odontologia/rutas').montar(app, { alGuardar: (a, primera) => conversa
 require('./fotomultas/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Kit Blindaje para Propietarios / Arrendadores (arriendos): Ley 820 de 2003
 require('./arriendos/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
+// Kit Asamblea de Propiedad Horizontal (asambleas): Ley 675 de 2001
+require('./asambleas/rutas').montar(app, { alGuardar: (a, primera) => conversationFlow.avisarDocumentosSanidad(a, primera) });
 // Muestras de los kits generadas desde el chat de WhatsApp (enlace temporal que descarga Meta)
 require('./kits').montar(app);
 // Webhook de Whop: pagos internacionales en dólares → venta + entrega automática por WhatsApp

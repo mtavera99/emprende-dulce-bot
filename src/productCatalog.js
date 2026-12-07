@@ -122,6 +122,20 @@ const PRODUCTOS = {
     keywords: /(arriendo|arrendamiento|arrendador|inquilino|ley\s*820|contrato de arriendo|pagar[eé].*arriendo|acta de entrega.*inmueble|codeudor|arrendar (mi|un) (apartamento|casa|local))/i
   },
 
+  // 🏢 KIT ASAMBLEA DE PROPIEDAD HORIZONTAL (Ley 675 de 2001)
+  asambleas: {
+    id: 'asambleas',
+    nombre: 'Kit Asamblea de Propiedad Horizontal 2027 (Ley 675 de 2001)',
+    emoji: '🏢',
+    etiqueta: 'Asambleas PH',
+    color: '#1d4ed8',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_ASAMBLEAS) || 49900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_ASAMBLEAS) || 34900,
+    metaIds: [],
+    keywords: /(asambleas? (general|ordinaria|extraordinaria|de (co)?propietarios)|propiedad horizontal|copropiedad|ley\s*675|administrador(a)? de (conjuntos?|edificios?|copropiedad)|consejo de administraci[oó]n|convocatoria (a|de) (la )?asamblea|qu[oó]rum)/i
+  },
+
   // 🦷 KIT DE BIOSEGURIDAD, ESTERILIZACIÓN Y PGIRASA PARA ODONTOLOGÍA (Res. 3100/2019)
   // Dos planes (src/odontologia/planes.js): Personalizado $69.900 ($54.900) y Llave en Mano $99.900 ($79.900)
   odontologia: {
@@ -319,6 +333,7 @@ const PRODUCTOS = {
 const PIDE = {
   fotomultas: /\b(fotomultas?|foto multas?|comparendos?|simit|c-?038|ley 769|fotodeteccion|multas? de transito)\b/,
   arriendos: /\b(arriendos?|arrendamientos?|arrendadores?|inquilinos?|ley 820|contrato de arriendo)\b/,
+  asambleas: /\b(asambleas?|propiedad horizontal|copropiedad(es)?|ley 675|quorum|consejo de administracion)\b/,
   odontologia: /\b(odontolog\w*|clinicas? dentales?|consultorios? (dentales?|odontolog\w*)|autoclaves?|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
   drogueria: /\b(droguerias?|farmacias?|1403|regentes?|termohigrometros?|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glampings?|hoteles?|hostales?|viviendas? turisticas?|sostenibilidad|escnna|nts-ts|002|alojamientos?)\b/,
@@ -338,7 +353,7 @@ function productoPedido(texto) {
 }
 
 // Orden para las palabras clave: odontologia, drogueria, turismo y bioseguridad antes que sanidad.
-const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'asambleas', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

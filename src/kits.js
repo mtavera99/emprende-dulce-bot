@@ -1,5 +1,5 @@
 // ============================================================================
-// Kits normativos (sanidad, bioseguridad, turismo, droguería, odontología, fotomultas, arriendos)
+// Kits normativos (sanidad, bioseguridad, turismo, droguería, odontología, fotomultas, arriendos, asambleas)
 // ----------------------------------------------------------------------------
 // Embudo corto y con valor primero (diciembre 2026):
 //   1. Primer mensaje de 3 líneas, sin precios: gancho + regalo + 2 botones (muestra gratis / ver planes).
@@ -11,7 +11,7 @@
 // ============================================================================
 const crypto = require('crypto');
 
-const KITS = ['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos'];
+const KITS = ['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'];
 const esKit = (producto) => KITS.includes(producto);
 
 // Datos de cada kit para los mensajes nuevos
@@ -67,6 +67,14 @@ const INFO = {
     ejemplo: 'Ana Gómez 43123456 Calle 10 # 20-30 Medellín',
     deQuien: 'cada propietario',
   },
+  asambleas: {
+    emoji: '🏢',
+    gancho: 'Te armo la *convocatoria, el orden del día, los poderes, la planilla de quórum y el acta* de la asamblea de tu conjunto (Ley 675) con su nombre y NIT, listos para imprimir',
+    regalo: 'Convocatoria a Asamblea 2027',
+    pide: 'el *nombre del conjunto o edificio* y el *NIT*',
+    ejemplo: 'Conjunto Residencial Los Pinos 900123456-1',
+    deQuien: 'cada conjunto',
+  },
 };
 
 function info(producto) {
@@ -105,6 +113,7 @@ function textoDespuesMuestraChat(producto, datos, planes) {
   const cop = (v) => '$' + Math.round(Number(v) || 0).toLocaleString('es-CO');
   const extraB = producto === 'fotomultas' ? 'incluye Tutela + Recurso de Reposición'
     : producto === 'arriendos' ? 'incluye Pagaré + 4 Cartas Legales'
+      : producto === 'asambleas' ? 'incluye cobro de cartera, presupuesto y paz y salvo'
       : 'te entregamos 4 meses de planillas ya diligenciadas';
   return `Listo 👆 Así queda con los datos de ${quien}. Todos los documentos del paquete salen igual, personalizados.\n\n` +
     `${a.emoji} *${a.nombre}*: *${cop(a.valor)}*\n${b.emoji} *${b.nombre}* (${extraB}): *${cop(b.valor)}*\n\n` +
@@ -122,6 +131,7 @@ function textoRescateKit(tipo, producto, lead = {}) {
   if (tipo === 'pide_datos') {
     return `Sigo atento 🙌 Cuando puedas, escríbeme ${i.pide} y te mando gratis tu *${i.regalo}* ${i.emoji}`;
   }
+  if (producto === 'asambleas' && nombre) return `¿Pudiste abrir la convocatoria de *${nombre}*? 🙌 Si te sirvió, te armo el kit completo con esos mismos datos: responde *1* o *2*.`;
   return nombre
     ? `¿Pudiste abrir la planilla de *${nombre}*? 🙌 Si te sirvió, te armo el paquete completo con esos mismos datos: responde *1* o *2*.`
     : `¿Pudiste abrir tu *${i.regalo}*? 🙌 Si te sirvió, te armo el paquete completo: responde *1* o *2*.`;
@@ -246,7 +256,7 @@ function generarPdf(producto, datos) {
 
 function nombreArchivo(producto, datos) {
   const base = String(datos.placa || datos.nombre || 'Muestra').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
-  const pref = { sanidad: 'Planilla_Recepcion', bioseguridad: 'Planilla_BIO01', turismo: 'Planilla_TUR01', drogueria: 'Planilla_FAR01', odontologia: 'Planilla_ODO01', fotomultas: 'Diagnostico_Fotomulta', arriendos: 'Acta_Inventario' }[producto] || 'Muestra';
+  const pref = { sanidad: 'Planilla_Recepcion', bioseguridad: 'Planilla_BIO01', turismo: 'Planilla_TUR01', drogueria: 'Planilla_FAR01', odontologia: 'Planilla_ODO01', fotomultas: 'Diagnostico_Fotomulta', arriendos: 'Acta_Inventario', asambleas: 'Convocatoria_Asamblea' }[producto] || 'Muestra';
   return `${pref}_${base}.pdf`;
 }
 

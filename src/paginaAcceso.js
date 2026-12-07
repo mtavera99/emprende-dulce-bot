@@ -132,6 +132,7 @@ function paginaCompleta(a, opciones = {}) {
   if (a.producto === 'drogueria') return require('./drogueria/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'fotomultas') return require('./fotomultas/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'arriendos') return require('./arriendos/pagina').paginaCompleta(a, opciones);
+  if (a.producto === 'asambleas') return require('./asambleas/pagina').paginaCompleta(a, opciones);
   if (a.producto === 'odontologia') return require('./odontologia/pagina').paginaCompleta(a, opciones);
   const c = accesos.contenido(a.producto, a);
   const h = headerPlan(a, c);

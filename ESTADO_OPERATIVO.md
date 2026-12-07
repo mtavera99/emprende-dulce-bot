@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-07 tarde (COT) — Claude Code (Kit Asamblea PH + guías Ventilación Mecánica y Frenos de Aire)
+**Última actualización:** 2026-12-07 noche (COT) — Claude Code (campañas Frenos/Ventilación revisadas, Kit Asamblea creada apagada, diagnóstico de pérdidas)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -87,6 +87,15 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 - **Guía Ventilación Mecánica para Enfermería** (`ventilacion-mecanica`) y **Guía Frenos de Aire en Camiones y Buses** (`frenos-de-aire`): 60 páginas, 49 fichas cada una, $31.900. **Subidas a Render el 7-dic** (sin anuncios). Reels vertical + 1x1 en `guias-privadas/salida/<slug>/` (fuera de Git).
 - Propuesta (falta aprobación del dueño): una campaña WA por producto en Colombia a $10.000–15.000/día; se apaga la que gaste ~$40.000 sin venta. El kit de asambleas conviene lanzarlo ya para llegar a enero.
 - Commit `09ddb15` local, **sin push** (requiere aprobación).
+
+## Campañas nuevas y diagnóstico (7-dic noche)
+- **Antigravity** montó y ACTIVÓ: [CO] Guía Frenos de Aire - WA (campaña 120250803315190743, conjunto 120250803315550743, anuncio 120250803319930743) y [CO] Guía Ventilación Mecánica - WA (120250803304770743 / 120250803304940743 / 120250803309610743), $15.000/día cada una, página Novika, reel 1x1+9x16, texto correcto. IDs cargados en el `info.json` de cada guía en Render.
+- **[CO] Kit Asamblea PH - WA** creada **APAGADA** (120250802964860743 / conjunto 120250802964920743 / anuncio 120250802964890743): imagen `asambleas_1_catalogo.jpg`, $15.000/día al prender. IDs en `metaIds` de `asambleas`.
+- Quedan 2 borradores sobrantes en Ads Manager (copia de Ventilación y una copia de Docente): descartarlos con aprobación del dueño.
+- **4–7 dic:** gasto ~$522.000 vs ventas $316.300. La pérdida viene sobre todo de lo que ya se apagó (Moldes MX/EC ~$104.000, Arriendos+Fotomultas ~$59.000, RNT ~$64.000, Lab. Clínico/PH ~$24.000, todos sin venta).
+- Por producto (4–7 dic): **Sanidad** ~$141.000 gastado vs $214.600 vendido (ROAS ~1,5, lo único rentable); Docente ~$57.000 vs $56.800 (empate); Gallinas ~$25.000 vs $31.900; **Calderería LATAM ~$25.000, 28 conversaciones, 0 ventas**.
+- Calderería: los clientes de Perú/Ecuador piden Yape o depósito al Pichincha; solo hay pago con tarjeta por Whop → propuesta de apagarla (pendiente de aprobación).
+- 7-dic: 2 ventas ($104.800) antes del mediodía, 0 fallas de entrega en WhatsApp.
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

@@ -132,7 +132,7 @@ const PRODUCTOS = {
     precioPropio: true,
     precio: Number(process.env.PRECIO_ASAMBLEAS) || 49900,
     precioDescuento: Number(process.env.PRECIO_DESCUENTO_ASAMBLEAS) || 34900,
-    metaIds: [],
+    metaIds: ["120250802964860743", "120250802964920743", "120250802964890743"], // [CO] Kit Asamblea PH - WA (creada en pausa 7-dic)
     keywords: /(asambleas? (general|ordinaria|extraordinaria|de (co)?propietarios)|propiedad horizontal|copropiedad|ley\s*675|administrador(a)? de (conjuntos?|edificios?|copropiedad)|consejo de administraci[oó]n|convocatoria (a|de) (la )?asamblea|qu[oó]rum)/i
   },
 

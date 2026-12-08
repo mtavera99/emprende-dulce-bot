@@ -342,7 +342,8 @@ const PIDE = {
   sanidad: /\b(saneamiento|sanidad|bpm|secretaria de salud)\b/,
   muebles: /\b(muebles?|melamina|carpinter\w*|ebanister\w*)\b/,
   moldes: /\b(moldes?|costura|patron(es)? de costura|modister\w*)\b/,
-  helados: /\b(helad\w*|postres?|reposter\w*)\b/,
+  // "heladería" y "repostería" NO: son nombres de negocios de alimentos en Sanidad ("Frutería y heladería ALOHA", "Panadería y repostería...")
+  helados: /\b(helados?( artesanales)?|postres?( en vaso)?|recetas? de (helados?|postres?|reposteria)|recetario|emprende dulce)\b/,
 };
 const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // Producto que el mensaje nombra de forma explícita, o null si no nombra ninguno o nombra varios

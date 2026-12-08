@@ -134,12 +134,18 @@ class ConversationFlow {
     if (detection.metodo === 'DEFAULT' && internacional.activo() && internacional.pais(phone)) detection.producto = 'moldes';
     if (lead && lead.producto) {
       // Pide otro producto por su nombre ("muebles", "melamina", "moldes", "postres") o llega por un anuncio de otro producto
-      // No cambia si está respondiendo la oferta del upsell ni si dice que no quiere algo
+      // No cambia por texto si: responde al upsell, niega, está escribiendo los datos de su negocio para la muestra (ESPERA_DATOS_MUESTRA), o el operador fijó el producto
       const negando = ventas.esRechazo(text) || /\bno\b.{0,20}\b(quiero|interesa|necesito|busco)\b/.test(ventas.normalizar(text));
-      const pide = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando ? null : productCatalog.productoPedido(text);
+      const dandoDatosMuestra = kits.esKit(lead.producto) && lead.step === 'ESPERA_DATOS_MUESTRA';
+      const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado;
+      let pide = bloqueaTexto ? null : productCatalog.productoPedido(text);
+      // En Sanidad, hablar de "postres" o "helados" es hablar del negocio de alimentos, salvo que pida explícitamente recetas/recetario
+      if (pide === 'helados' && lead.producto === 'sanidad' && !/\b(recetas?|recetario|emprende dulce)\b/.test(ventas.normalizar(text))) {
+        pide = null;
+      }
       const porAnuncio = detection.metodo && detection.metodo.startsWith('META') && detection.producto !== lead.producto && productCatalog.PRODUCTOS[detection.producto] && productCatalog.PRODUCTOS[detection.producto].keywords;
       // Nombra una guía ("la guía de administración del conjunto") estando en otro producto: pasa a esa guía
-      const porTextoGuia = !negando && !pide && detection.metodo === 'TEXT_KEYWORD_GUIAS' && lead.producto !== 'guias' && lead.status !== 'PAGADO';
+      const porTextoGuia = !bloqueaTexto && !pide && detection.metodo === 'TEXT_KEYWORD_GUIAS' && lead.producto !== 'guias' && lead.status !== 'PAGADO';
       const nuevo = pide && pide !== lead.producto ? pide : porAnuncio ? detection.producto : porTextoGuia ? 'guias' : null;
       if (nuevo) {
         const ref = (message && message.referral) || null;

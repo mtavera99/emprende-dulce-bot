@@ -513,8 +513,12 @@ app.post('/api/chats/:id/responder', authPanel, async (req, res) => {
       // 1. Enviar mensaje por WhatsApp
       await waService.sendTextMessage(phone, mensaje);
 
-      // 2. Guardar en el historial como 'operador'
+      // 2. Guardar en el historial como 'operador' y destrabar pitchPendiente si acababan de corregir el producto
       store.agregarMensaje(phone, { from: 'operador', text: mensaje, type: 'text' });
+      const leadOp = store.getLead(phone);
+      if (leadOp && leadOp.pitchPendiente) {
+        store.saveLead(phone, { pitchPendiente: false, ...(leadOp.step === 'INICIO' ? { step: 'PLANES_ENVIADOS' } : {}) });
+      }
 
       // 3. Pausar el bot automáticamente para que el humano tenga el control total
       store.setPaused(phone, true);

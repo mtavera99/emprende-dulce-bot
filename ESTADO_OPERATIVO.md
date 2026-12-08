@@ -96,6 +96,7 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 - Por producto (4–7 dic): **Sanidad** ~$141.000 gastado vs $214.600 vendido (ROAS ~1,5, lo único rentable); Docente ~$57.000 vs $56.800 (empate); Gallinas ~$25.000 vs $31.900; **Calderería LATAM ~$25.000, 28 conversaciones, 0 ventas**.
 - Calderería: los clientes de Perú/Ecuador piden Yape o depósito al Pichincha; solo hay pago con tarjeta por Whop → **APAGADA el 7-dic noche (aprobado por el dueño)**, campaña 120250779114670743. Activas quedan: Sanidad (original + CBO), Docente (original + CBO), Gallinas, Frenos de Aire y Ventilación Mecánica.
 - 7-dic: 2 ventas ($104.800) antes del mediodía, 0 fallas de entrega en WhatsApp.
+- **8-dic tarde (arreglo enrutamiento kits):** `PIDE.helados` ya no coincide con *"heladería"* ni *"repostería"*, y `detectarProducto` bloquea cambios de producto por palabras del texto mientras un kit espera datos de la muestra (`ESPERA_DATOS_MUESTRA`) o cuando `productoFijado` está activo; corregidos y rescatados en vivo los 2 leads de Sanidad afectados.
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

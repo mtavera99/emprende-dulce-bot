@@ -97,6 +97,7 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 - Calderería: los clientes de Perú/Ecuador piden Yape o depósito al Pichincha; solo hay pago con tarjeta por Whop → **APAGADA el 7-dic noche (aprobado por el dueño)**, campaña 120250779114670743. Activas quedan: Sanidad (original + CBO), Docente (original + CBO), Gallinas, Frenos de Aire y Ventilación Mecánica.
 - 7-dic: 2 ventas ($104.800) antes del mediodía, 0 fallas de entrega en WhatsApp.
 - **8-dic tarde (arreglo enrutamiento kits):** `PIDE.helados` ya no coincide con *"heladería"* ni *"repostería"*, y `detectarProducto` bloquea cambios de producto por palabras del texto mientras un kit espera datos de la muestra (`ESPERA_DATOS_MUESTRA`) o cuando `productoFijado` está activo; corregidos y rescatados en vivo los 2 leads de Sanidad afectados.
+- **8-dic noche (aprobado por el dueño):** apagada **`[CO] Docente CBO 1-1-5 - WA`** (`120250787201060743`) tras llegar a `$43.883` gastados (27 conversaciones, `$1.625/conv`) con `0 ventas`, mientras `[CO] Guía Metodología Docente - WA` (ABO) sigue activa con `3 ventas` (`$81.800`). Activas quedan 7 campañas (`$120.000/día`): Sanidad (original + CBO 1-1-5), Docente ABO, Gallinas, Kit Asamblea PH (1ra venta hoy de `$79.900`), Frenos de Aire y Ventilación Mecánica.
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

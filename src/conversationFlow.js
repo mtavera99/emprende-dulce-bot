@@ -292,7 +292,26 @@ class ConversationFlow {
           if (previo) store.saveLead(phone, { muestraParcial: null });
           return await this.enviarMuestraChat(phone, producto, datos);
         }
-        if (text.length <= 120 && !/[?¿]/.test(text)) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
+        // Ya dio el nombre y no tiene el NIT a mano ("sin nit", "no tengo nit"): se arma la muestra solo con el nombre
+        if (previo && /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|no tengo|no se cual es|no lo se|no me lo se)\b/.test(nk)) {
+          const nombrePrevio = previo.replace(/\s+/g, ' ').trim().slice(0, 80);
+          store.saveLead(phone, { muestraParcial: null });
+          return await this.enviarMuestraChat(phone, producto, { nombre: nombrePrevio, nit: '__________' });
+        }
+        const esAfirmacion = /^(si+|me gustaria|me interesa|se ve bien|muy bien|bien|ok|okay|listo|dale|claro|bueno|perfecto|genial|excelente|de una|quiero|lo quiero|la quiero|gracias)( (mucho|por favor|porfa|gracias))?$/.test(nk);
+        // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar"): se le pide únicamente el NIT, sin decirle que no se leyó
+        const soloNombre = !esAfirmacion && producto !== 'fotomultas' && producto !== 'arriendos' && text.length <= 80 &&
+          /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü&.,'´\- ]+$/.test(text.trim()) && text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
+        if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
+        if (soloNombre && !lead.muestraPidioNit) {
+          store.saveLead(phone, { muestraPidioNit: true });
+          const i = kits.info(producto);
+          return await this.decir(phone, `¡Perfecto, *${text.trim()}*! 🙌 Ahora solo me falta el *NIT* (o tu cédula si eres persona natural).\n\nSi no lo tienes a mano, escribe *sin NIT* y te armo tu *${i.regalo}* solo con el nombre.`);
+        }
+        if (esAfirmacion && !lead.muestraReintento) {
+          store.saveLead(phone, { muestraReintento: true });
+          return await this.decir(phone, kits.textoPedirDatos(producto));
+        }
         // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
         const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
           /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk) ||
@@ -563,7 +582,7 @@ class ConversationFlow {
     if (kits.esKit(producto) && !opciones.web) {
       // Muestra dentro del chat: ya tiene sus datos → se le reenvía el PDF; si no, se le piden
       if (lead.muestraDatos && (lead.muestraEnviada || opciones.reenvio)) return await this.enviarMuestraChat(phone, producto, lead.muestraDatos, { reenvio: true });
-      store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraOfrecidaAt: Date.now(), status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO',
+      store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraOfrecidaAt: Date.now(), status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO',
         rescate: { tipo: 'pide_datos', at: Date.now(), enviado: false } });
       if (!opciones.sinIntro) {
         const imgP = ventas.imagenes(producto).planilla;

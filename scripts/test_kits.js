@@ -73,7 +73,7 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   await txt(B, 'si');
   check(store.getLead(B).step === 'ESPERA_DATOS_MUESTRA', 'escribir "si" al gancho pide los datos');
   o = await txt(B, 'mi restaurante');
-  check(/No alcancé a leer/.test(todo(o)), 'sin NIT: pide los datos otra vez');
+  check(/solo me falta el \*NIT\*/.test(todo(o)), 'solo el nombre: pide solo el NIT');
   o = await txt(B, 'La Fonda de Mary cc 43123456');
   check(o.some((e) => e.tipo === 'doc'), 'segundo intento con cédula: envía el PDF');
 
@@ -82,9 +82,24 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   await txt(B2, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(B2, 'si');
   o = await txt(B2, 'Delipollos jep');
-  check(/No alcancé a leer/.test(todo(o)), 'solo el nombre: pide los datos otra vez');
+  check(/solo me falta el \*NIT\*/.test(todo(o)), 'solo el nombre: pide solo el NIT');
   o = await txt(B2, '9001236246');
   check(o.some((e) => e.tipo === 'doc') && /Delipollos/i.test(store.getLead(B2).muestraDatos ? store.getLead(B2).muestraDatos.nombre : ''), 'luego el NIT solo: junta ambos y envía el PDF');
+
+  // 2c. Solo el nombre y "sin NIT": sale la muestra con el NIT en blanco (casos reales del 8 y 9-dic)
+  const B3 = '573100000023';
+  await txt(B3, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(B3, 'si');
+  o = await txt(B3, 'Kao coffe gastrobar');
+  check(/solo me falta el \*NIT\*/.test(todo(o)), 'nombre sin NIT: pide el NIT');
+  o = await txt(B3, 'sin nit');
+  check(o.some((e) => e.tipo === 'doc') && /Kao/i.test((store.getLead(B3).muestraDatos || {}).nombre || ''), '"sin nit": envía el PDF solo con el nombre');
+  // 2d. Responde "me gustaría" cuando se le piden los datos: no le dice que no leyó nada
+  const B4 = '573100000024';
+  await txt(B4, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(B4, 'si');
+  o = await txt(B4, 'Me gustaría');
+  check(!/No alcancé a leer/.test(todo(o)) && /nombre de tu negocio/.test(todo(o)), '"me gustaría": vuelve a pedir los datos sin decir que no leyó');
 
   // 3. Ver precios desde el gancho → pitch completo con planes
   const C = '573100000003';

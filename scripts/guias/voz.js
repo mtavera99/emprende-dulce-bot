@@ -10,7 +10,9 @@ const slug = process.argv[2];
 const KEY = process.env.GEMINI_API_KEY;
 // Con ELEVENLABS_API_KEY la voz sale de ElevenLabs (ELEVENLABS_VOICE_ID opcional); si no, de Gemini TTS
 const ELEVEN = process.env.ELEVENLABS_API_KEY;
-if (!slug || !(KEY || ELEVEN)) { console.error('Uso: GEMINI_API_KEY=... (o ELEVENLABS_API_KEY=...) node scripts/guias/voz.js <slug> [--variante x]'); process.exit(1); }
+// Con VOZ_LOCAL=<voz de macOS> (ej. Paulina) la voz sale del comando `say` del Mac, sin API (respaldo si no hay créditos)
+const LOCAL = process.env.VOZ_LOCAL;
+if (!slug || !(KEY || ELEVEN || LOCAL)) { console.error('Uso: GEMINI_API_KEY=... (o ELEVENLABS_API_KEY=...) node scripts/guias/voz.js <slug> [--variante x]'); process.exit(1); }
 // --variante <nombre>: otra versión del reel en reel/<nombre>/ (mismo producto, otro ángulo)
 const vi = process.argv.indexOf('--variante');
 const VAR = vi > -1 ? process.argv[vi + 1] : '';
@@ -45,7 +47,15 @@ async function ttsEleven(texto, out) {
   throw new Error('ElevenLabs sin audio: ' + texto);
 }
 
+function ttsLocal(texto, out) {
+  const aiff = out + '.aiff';
+  execFileSync('say', ['-v', LOCAL, '-r', String(process.env.VOZ_LOCAL_VELOCIDAD || 185), '-o', aiff, texto]);
+  ff(['-i', aiff, '-af', RECORTE, '-ar', '44100', '-ac', '1', out]);
+  fs.unlinkSync(aiff);
+}
+
 async function tts(texto, out) {
+  if (LOCAL) return ttsLocal(texto, out);
   if (ELEVEN) return ttsEleven(texto, out);
   for (let i = 1; i <= 3; i++) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {

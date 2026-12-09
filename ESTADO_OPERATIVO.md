@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-07 noche (COT) — Claude Code (campañas Frenos/Ventilación revisadas, Kit Asamblea creada apagada, diagnóstico de pérdidas)
+**Última actualización:** 2026-12-09 noche (COT) — Claude Code (4 guías nuevas con campañas activas, arreglo de muestra en kits)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -99,6 +99,21 @@ Elegidos por el dueño a partir del ranking de la competencia (`docs/ESTUDIO_GUI
 - **8-dic tarde (arreglo enrutamiento kits):** `PIDE.helados` ya no coincide con *"heladería"* ni *"repostería"*, y `detectarProducto` bloquea cambios de producto por palabras del texto mientras un kit espera datos de la muestra (`ESPERA_DATOS_MUESTRA`) o cuando `productoFijado` está activo; corregidos y rescatados en vivo los 2 leads de Sanidad afectados.
 - **8-dic noche (aprobado por el dueño):** apagada **`[CO] Docente CBO 1-1-5 - WA`** (`120250787201060743`) tras llegar a `$43.883` gastados (27 conversaciones, `$1.625/conv`) con `0 ventas`, mientras `[CO] Guía Metodología Docente - WA` (ABO) sigue activa con `3 ventas` (`$81.800`). Activas quedan 7 campañas (`$120.000/día`): Sanidad (original + CBO 1-1-5), Docente ABO, Gallinas, Kit Asamblea PH (1ra venta hoy de `$79.900`), Frenos de Aire y Ventilación Mecánica.
 - **9-dic (aprobado por el dueño), tras evaluar 1–9 dic:** Sanidad CBO 1-1-5 $20.000 → **$30.000/día** (ROAS ~5, $460/conv); Sanidad original (120250671073870743) $25.000 → **$10.000/día** (ROAS ~0,67, frecuencia 2,07); Kit Asamblea (conjunto 120250802964920743) $15.000 → **$20.000/día** (ROAS 3 con 1 venta); **apagada [CO] Guía Ventilación Mecánica** (CTR 0,73 %, $2.458/conv, 0 ventas: falla el anuncio). Sin cambios: Docente ABO, Gallinas (corte ~$70.000 sin otra venta) y Frenos (corte ~$40.000; falla el cierre, 8 de 15 no responden). Activas 6 campañas, ~$105.000/día. Pendiente manual del dueño: seguir los 2 pagos pendientes de Frenos y un lead B2B (capacitador de empresas de transporte).
+
+## 4 guías nuevas (9-dic noche) — ACTIVAS en Colombia a $12.000/día cada una
+Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 páginas, 49 fichas, $31.900 (desc. $24.900). Subidas a Render con sus IDs en `info.json`. Campañas copiadas de Frenos de Aire (Interacción → WhatsApp, Advantage+ 22-65, página Novika), reel 9x16 + 1x1 como contenido flexible.
+| Guía (slug) | Campaña | Conjunto | Anuncio |
+| :-- | :-- | :-- | :-- |
+| Mecánica de Motos y Motocarros (`mecanica-motos`) | 120250836239050743 | 120250836239130743 | 120250836239090743 |
+| Pollos de Engorde (`pollos-engorde`) | 120250836239060743 | 120250836239140743 | 120250836239100743 |
+| Raciones para Animales de Granja (`raciones-animales`) | 120250836239070743 | 120250836239150743 | 120250836239110743 |
+| Piscicultura de Tilapia y Cachama (`piscicultura`) | 120250836239080743 | 120250836239160743 | 120250836239120743 |
+- Regla: se apaga la que gaste ~$40.000 sin venta. Gasto diario activo sube ~$48.000.
+- Reels con voz local de macOS (`VOZ_LOCAL=Paulina` en `scripts/guias/voz.js`): los créditos de la API de Gemini (402) y la cuota de ElevenLabs están agotados. **Recargar antes de la próxima guía** (Gemini también hace las ilustraciones).
+- Kits: si el cliente manda solo el nombre del negocio, el bot pide solo el NIT (o "sin NIT" para armar la muestra sin él); "Me gustaría"/"Ok" ya no se toman como nombre.
+- Kit SG-SST: en pausa por decisión del dueño (muy demorado). Buscar productos más rápidos de armar.
+- Pendiente: Gallinas CBO 1-1-5 (idea del dueño: CBO $20.000/día con el anuncio original + 3–4 reels nuevos, dejando la ABO a $15.000) — falta hacer las variantes de reel.
+- En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

@@ -31,6 +31,16 @@ const UPSELL_MS = () => Number(process.env.UPSELL_MINUTOS || 3) * 60 * 1000;
 // Palabra que la IA escribe cuando el cliente quiere pagar; el sistema la cambia por las cuentas reales
 const MARCA_PAGO = '[ENVIAR_DATOS_PAGO]';
 
+let _claude = null;
+function claudeCliente() {
+  if (!_claude) {
+    const Anthropic = require('@anthropic-ai/sdk');
+    const Cls = Anthropic.default || Anthropic;
+    _claude = new Cls({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 60000 });
+  }
+  return _claude;
+}
+
 class ConversationFlow {
   constructor() {
     this.defaultPrice = 10000;
@@ -641,6 +651,11 @@ class ConversationFlow {
       ? `Gracias por escribirnos 🙌 Un asesor te responde en un momento. Tu enlace personal sigue activo: ${opciones.enlace}`
       : `Déjame confirmarte eso y te respondo en un momento 🙌`;
     const proveedores = [];
+    // Chat con Claude cuando AI_PROVIDER=claude; Gemini queda detrás como
+    // respaldo (y sigue siendo el único para audios y comprobantes).
+    if ((process.env.AI_PROVIDER || '').toLowerCase() === 'claude' && process.env.ANTHROPIC_API_KEY) {
+      proveedores.push({ tipo: 'claude', model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5' });
+    }
     if (process.env.GEMINI_API_KEY) {
       proveedores.push({
         key: process.env.GEMINI_API_KEY,
@@ -691,6 +706,26 @@ Sofía:`;
       let cand = {}, aiText = '', ultimoErr = null;
       for (const prov of proveedores) {
         try {
+          if (prov.tipo === 'claude') {
+            // Lo estable (personaje, conocimiento, reglas) va en el sistema con
+            // caché; la conversación va como mensaje del cliente.
+            const corte = prompt.indexOf('\nConversación reciente:');
+            const sistema = corte > 0 ? prompt.slice(0, corte) : prompt;
+            const usuario = corte > 0 ? prompt.slice(corte + 1) : `Cliente: ${userText}\nSofía:`;
+            const r = await claudeCliente().messages.create({
+              model: prov.model,
+              max_tokens: 2048,
+              system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
+              output_config: { effort: process.env.ANTHROPIC_EFFORT || 'low' },
+              messages: [{ role: 'user', content: usuario + '\n\n(Responde solo con el mensaje de Sofía.)' }],
+            });
+            if (r.stop_reason === 'refusal') { ultimoErr = new Error('Claude refusal'); continue; }
+            aiText = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim().replace(/^Sof[ií]a:\s*/i, '');
+            cand = { finishReason: r.stop_reason === 'max_tokens' ? 'MAX_TOKENS' : 'STOP' };
+            if (aiText) break;
+            ultimoErr = new Error('Claude: respuesta vacía');
+            continue;
+          }
           const pedir = (conThinking) => fetch(`${prov.baseUrl}/v1beta/models/${prov.model}:generateContent?key=${prov.key}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -708,7 +743,7 @@ Sofía:`;
           if (aiText) break;
           ultimoErr = new Error('Respuesta vacía');
         } catch (e) {
-          ultimoErr = e;
+          ultimoErr = e; console.error(`[FLOW IA] ${prov.tipo === "claude" ? "Claude" : "Gemini"} falló: ${e.message}`);
         }
       }
       if (!aiText) throw ultimoErr || new Error('Sin respuesta de IA');

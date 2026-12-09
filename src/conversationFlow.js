@@ -300,9 +300,10 @@ class ConversationFlow {
         }
         const esAfirmacion = /^(si+|me gustaria|me interesa|se ve bien|muy bien|bien|ok|okay|listo|dale|claro|bueno|perfecto|genial|excelente|de una|quiero|lo quiero|la quiero|gracias)( (mucho|por favor|porfa|gracias))?$/.test(nk);
         // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar"): se le pide únicamente el NIT, sin decirle que no se leyó
-        const soloNombre = !esAfirmacion && producto !== 'fotomultas' && producto !== 'arriendos' && text.length <= 80 &&
+        const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula))\b/.test(nk);
+        const soloNombre = !esAfirmacion && !diceSinNit && producto !== 'fotomultas' && producto !== 'arriendos' && text.length <= 80 &&
           /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü&.,'´\- ]+$/.test(text.trim()) && text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
-        if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
+        if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         if (soloNombre && !lead.muestraPidioNit) {
           store.saveLead(phone, { muestraPidioNit: true });
           const i = kits.info(producto);

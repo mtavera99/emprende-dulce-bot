@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-09 noche (COT) — Claude Code (4 guías nuevas a $15.000, Gallinas CBO creada apagada)
+**Última actualización:** 2026-12-09 noche (COT) — Claude Code (4 guías nuevas a $15.000, Gallinas CBO activa)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -113,7 +113,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - Reels de estas 4 guías con voz local de macOS (`VOZ_LOCAL=Paulina`). Desde el 9-dic noche la clave de Gemini del `.env` vuelve a responder (voz e imágenes). ElevenLabs sigue sin cuota: como `voz.js` usa ElevenLabs primero si hay `ELEVENLABS_API_KEY`, correrlo con `env -u ELEVENLABS_API_KEY` para forzar Gemini.
 - Kits: si el cliente manda solo el nombre del negocio, el bot pide solo el NIT (o "sin NIT" para armar la muestra sin él); "Me gustaría"/"Ok" ya no se toman como nombre.
 - Kit SG-SST: en pausa por decisión del dueño (muy demorado). Buscar productos más rápidos de armar.
-- **[CO] Gallinas CBO 1-1-5 - WA creada APAGADA (9-dic noche)** para que el dueño la revise y la prenda: campaña 120250837048280743, conjunto 120250837048300743, CBO $20.000/día. 4 anuncios: original v3 libro (120250837048290743) + Costos (120250837066470743), Postura (120250837066480743) y Campesino (120250837066490743), cada uno reel 1x1+9x16 con voz de Gemini y el mismo texto. La ABO de Gallinas sigue igual. IDs cargados en el `info.json` de Render (9 IDs).
+- **[CO] Gallinas CBO 1-1-5 - WA ACTIVA desde el 9-dic noche (aprobado por el dueño):** campaña 120250837048280743, conjunto 120250837048300743, CBO $20.000/día. 4 anuncios: original v3 libro (120250837048290743) + Costos (120250837066470743), Postura (120250837066480743) y Campesino (120250837066490743), cada uno reel 1x1+9x16 con voz de Gemini y el mismo texto. La ABO de Gallinas sigue igual. IDs cargados en el `info.json` de Render (9 IDs).
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

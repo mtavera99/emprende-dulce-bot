@@ -94,6 +94,21 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   check(/solo me falta el \*NIT\*/.test(todo(o)), 'nombre sin NIT: pide el NIT');
   o = await txt(B3, 'sin nit');
   check(o.some((e) => e.tipo === 'doc') && /Kao/i.test((store.getLead(B3).muestraDatos || {}).nombre || ''), '"sin nit": envía el PDF solo con el nombre');
+  // 2c2. Asamblea: primero "No tengo el NIT" y luego solo el nombre con número (caso real del 9-dic)
+  const B5 = '573100000025';
+  await txt(B5, 'Hola, info del Kit Asamblea de Propiedad Horizontal');
+  await txt(B5, 'si');
+  o = await txt(B5, 'No tengo el NIT.');
+  check(/solo el \*nombre del conjunto o edificio\*/.test(todo(o)) && !/No alcancé a leer/.test(todo(o)), '"No tengo el NIT": pide solo el nombre del conjunto');
+  o = await txt(B5, 'Mazuren 15.');
+  check(o.some((e) => e.tipo === 'doc') && (store.getLead(B5).muestraDatos || {}).nombre === 'Mazuren 15', '"Mazuren 15": envía la convocatoria solo con el nombre');
+  // Nombre con número sin avisar antes: pide el NIT, no dice que no leyó
+  const B6 = '573100000026';
+  await txt(B6, 'Hola, info del Kit Asamblea de Propiedad Horizontal');
+  await txt(B6, 'si');
+  o = await txt(B6, 'Torres del Parque 2');
+  check(/solo me falta el \*NIT\*/.test(todo(o)), 'nombre con número: pide solo el NIT');
+
   // 2d. Responde "me gustaría" cuando se le piden los datos: no le dice que no leyó nada
   const B4 = '573100000024';
   await txt(B4, '¡Hola! Quiero mi plan de saneamiento!');

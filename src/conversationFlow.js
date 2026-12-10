@@ -299,10 +299,26 @@ class ConversationFlow {
           return await this.enviarMuestraChat(phone, producto, { nombre: nombrePrevio, nit: '__________' });
         }
         const esAfirmacion = /^(si+|me gustaria|me interesa|se ve bien|muy bien|bien|ok|okay|listo|dale|claro|bueno|perfecto|genial|excelente|de una|quiero|lo quiero|la quiero|gracias)( (mucho|por favor|porfa|gracias))?$/.test(nk);
-        // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar"): se le pide únicamente el NIT, sin decirle que no se leyó
+        // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar", "Mazuren 15"): se le pide únicamente el NIT, sin decirle que no se leyó.
+        // Se admiten números cortos en el nombre (torre, etapa, número del conjunto), no uno largo que parezca NIT o cédula.
         const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula))\b/.test(nk);
-        const soloNombre = !esAfirmacion && !diceSinNit && producto !== 'fotomultas' && producto !== 'arriendos' && text.length <= 80 &&
-          /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü&.,'´\- ]+$/.test(text.trim()) && text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
+        const sinNitAplica = producto !== 'fotomultas' && producto !== 'arriendos';
+        const pareceNombre = !esAfirmacion && !diceSinNit && text.length <= 80 && !/[?¿]/.test(text) && !/\d{5,}/.test(text) &&
+          /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
+          text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
+        const soloNombre = sinNitAplica && pareceNombre;
+        // Avisó antes que no tiene el NIT ("No tengo el NIT") y ahora manda solo el nombre: se arma la muestra sin NIT
+        if (sinNitAplica && lead.muestraSinNit && pareceNombre) {
+          store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
+          return await this.enviarMuestraChat(phone, producto, { nombre: text.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+        }
+        // Dice que no tiene el NIT antes de dar el nombre: se le pide solo el nombre y se recuerda para el siguiente mensaje
+        if (sinNitAplica && diceSinNit && !previo) {
+          store.saveLead(phone, { muestraSinNit: true });
+          const i = kits.info(producto);
+          const queNombre = producto === 'asambleas' ? 'el *nombre del conjunto o edificio*' : 'el *nombre de tu negocio*';
+          return await this.decir(phone, `¡Tranquilo, no hay problema! 🙌 Escríbeme solo ${queNombre} y te armo tu *${i.regalo}* sin el NIT.`);
+        }
         if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         if (soloNombre && !lead.muestraPidioNit) {
           store.saveLead(phone, { muestraPidioNit: true });
@@ -583,7 +599,7 @@ class ConversationFlow {
     if (kits.esKit(producto) && !opciones.web) {
       // Muestra dentro del chat: ya tiene sus datos → se le reenvía el PDF; si no, se le piden
       if (lead.muestraDatos && (lead.muestraEnviada || opciones.reenvio)) return await this.enviarMuestraChat(phone, producto, lead.muestraDatos, { reenvio: true });
-      store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraOfrecidaAt: Date.now(), status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO',
+      store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraSinNit: false, muestraOfrecidaAt: Date.now(), status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO',
         rescate: { tipo: 'pide_datos', at: Date.now(), enviado: false } });
       if (!opciones.sinIntro) {
         const imgP = ventas.imagenes(producto).planilla;

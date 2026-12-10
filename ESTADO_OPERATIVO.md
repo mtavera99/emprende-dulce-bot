@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-09 noche (COT) — Claude Code (4 guías nuevas a $15.000, Gallinas CBO activa)
+**Última actualización:** 2026-12-10 madrugada (COT) — Claude Code (Frenos de Aire apagada, balance de diciembre)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -114,6 +114,9 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - Kits: si el cliente manda solo el nombre del negocio, el bot pide solo el NIT (o "sin NIT" para armar la muestra sin él); "Me gustaría"/"Ok" ya no se toman como nombre.
 - Kit SG-SST: en pausa por decisión del dueño (muy demorado). Buscar productos más rápidos de armar.
 - **[CO] Gallinas CBO 1-1-5 - WA ACTIVA desde el 9-dic noche (aprobado por el dueño):** campaña 120250837048280743, conjunto 120250837048300743, CBO $20.000/día. 4 anuncios: original v3 libro (120250837048290743) + Costos (120250837066470743), Postura (120250837066480743) y Campesino (120250837066490743), cada uno reel 1x1+9x16 con voz de Gemini y el mismo texto. La ABO de Gallinas sigue igual. IDs cargados en el `info.json` de Render (9 IDs).
+- **10-dic madrugada (aprobado por el dueño): apagada [CO] Guía Frenos de Aire - WA** (120250803315190743): $37.462 gastados, 37 conversaciones ($1.498 c/u), 0 ventas.
+- **Balance 1–10 dic:** pauta $1.243.700 vs ventas $1.053.500 (ROAS 0,85). Por producto: Asamblea 2,05 · Sanidad 1,57 · Gallinas 1,48 · Muebles 1,08 · Turismo 0,91 · Docente 0,78 · Moldes 0,45 (MX/EC $104.874 sin venta). ~$350.000 se fueron en campañas ya apagadas sin venta. Desde el 8-dic las ventas diarias superan el gasto (9-dic: $261.600 vs ~$151.000).
+- Guías nuevas al 10-dic: Piscicultura $683/conv (bien), Pollos $1.696, Raciones $1.788, Motos $2.221; evaluar el 12-dic con el corte de ~$40.000.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

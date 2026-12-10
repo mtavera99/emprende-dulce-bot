@@ -102,6 +102,13 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   check(/solo el \*nombre del conjunto o edificio\*/.test(todo(o)) && !/No alcancé a leer/.test(todo(o)), '"No tengo el NIT": pide solo el nombre del conjunto');
   o = await txt(B5, 'Mazuren 15.');
   check(o.some((e) => e.tipo === 'doc') && (store.getLead(B5).muestraDatos || {}).nombre === 'Mazuren 15', '"Mazuren 15": envía la convocatoria solo con el nombre');
+  // Sanidad: da el nombre y luego "Aún no lo e registrado" (caso real del 10-dic): sale la muestra sin NIT
+  const B7 = '573100000027';
+  await txt(B7, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(B7, 'si');
+  await txt(B7, 'Comidas rapidas La Esquina');
+  o = await txt(B7, 'Aún no lo e registrado');
+  check(o.some((e) => e.tipo === 'doc') && /Esquina/i.test((store.getLead(B7).muestraDatos || {}).nombre || ''), '"Aún no lo e registrado": envía la muestra solo con el nombre');
   // Nombre con número sin avisar antes: pide el NIT, no dice que no leyó
   const B6 = '573100000026';
   await txt(B6, 'Hola, info del Kit Asamblea de Propiedad Horizontal');

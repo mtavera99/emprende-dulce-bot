@@ -293,7 +293,7 @@ class ConversationFlow {
           return await this.enviarMuestraChat(phone, producto, datos);
         }
         // Ya dio el nombre y no tiene el NIT a mano ("sin nit", "no tengo nit"): se arma la muestra solo con el nombre
-        if (previo && /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|no tengo|no se cual es|no lo se|no me lo se)\b/.test(nk)) {
+        if (previo && /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|no tengo|no se cual es|no lo se|no me lo se|(aun |todavia )?no (lo |la )?(he|e|hemos|emos|ha|a) (registrado|sacado|tramitado)|no (estoy|esta|estamos) registrad\w*|no (tiene|tenemos|tengo) (nit|rut|registro)|sin (rut|registro))\b/.test(nk)) {
           const nombrePrevio = previo.replace(/\s+/g, ' ').trim().slice(0, 80);
           store.saveLead(phone, { muestraParcial: null });
           return await this.enviarMuestraChat(phone, producto, { nombre: nombrePrevio, nit: '__________' });
@@ -301,7 +301,7 @@ class ConversationFlow {
         const esAfirmacion = /^(si+|me gustaria|me interesa|se ve bien|muy bien|bien|ok|okay|listo|dale|claro|bueno|perfecto|genial|excelente|de una|quiero|lo quiero|la quiero|gracias)( (mucho|por favor|porfa|gracias))?$/.test(nk);
         // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar", "Mazuren 15"): se le pide únicamente el NIT, sin decirle que no se leyó.
         // Se admiten números cortos en el nombre (torre, etapa, número del conjunto), no uno largo que parezca NIT o cédula.
-        const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula))\b/.test(nk);
+        const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|(aun |todavia )?no (lo |la )?(he|e|hemos|emos|ha|a) (registrado|sacado|tramitado)|no (estoy|esta|estamos) registrad\w*|no (tiene|tenemos|tengo) (nit|rut|registro)|sin (rut|registro))\b/.test(nk);
         const sinNitAplica = producto !== 'fotomultas' && producto !== 'arriendos';
         const pareceNombre = !esAfirmacion && !diceSinNit && text.length <= 80 && !/[?¿]/.test(text) && !/\d{5,}/.test(text) &&
           /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&

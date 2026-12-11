@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-10 madrugada (COT) — Claude Code (Frenos de Aire apagada, balance de diciembre)
+**Última actualización:** 2026-12-10 noche (COT) — Claude Code (Motos y Docente original apagadas, reels Asamblea, guía eléctricos)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -117,6 +117,12 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - **10-dic madrugada (aprobado por el dueño): apagada [CO] Guía Frenos de Aire - WA** (120250803315190743): $37.462 gastados, 37 conversaciones ($1.498 c/u), 0 ventas.
 - **Balance 1–10 dic:** pauta $1.243.700 vs ventas $1.053.500 (ROAS 0,85). Por producto: Asamblea 2,05 · Sanidad 1,57 · Gallinas 1,48 · Muebles 1,08 · Turismo 0,91 · Docente 0,78 · Moldes 0,45 (MX/EC $104.874 sin venta). ~$350.000 se fueron en campañas ya apagadas sin venta. Desde el 8-dic las ventas diarias superan el gasto (9-dic: $261.600 vs ~$151.000).
 - Guías nuevas al 10-dic: Piscicultura $683/conv (bien), Pollos $1.696, Raciones $1.788, Motos $2.221; evaluar el 12-dic con el corte de ~$40.000.
+- **10-dic tarde:** publicados 4 reels nuevos en Kit Asamblea (Plazo, Nombre, Quórum, Cartera; IDs en `metaIds` de `asambleas`, cambio local sin commit). Guía nueva **Reparación de Scooters, Bicicletas y Motos Eléctricas** (`electricos`, $31.900) subida a Render; reel vertical listo, falta el 1x1 y la campaña. Anuncio "[CO] Sanidad - Ruleta 1x1+9x16" (120250854440410743) a medio armar como borrador en Sanidad CBO.
+- **10-dic noche (aprobado por el dueño):** apagadas **[CO] Guía Mecánica de Motos** (120250836239050743, ~2 días sin venta) y **[CO] Guía Metodología Docente original** (120250779104610743, $2.675/conv hoy). Pollos sigue (evaluar 12-dic); Asamblea se espera porque se le acaban de sumar reels. Ventas 10-dic: $105.800 (Sanidad, Raciones, Piscicultura) vs ~$137.000 de pauta.
+- **10-dic noche (aprobado por el dueño), creado todo por Marketing API:** publicado el anuncio **[CO] Sanidad - Ruleta 1x1+9x16** (120250854440410743, solo los 2 videos de ruleta; ID en `metaIds` de sanidad). **[CO] Guía Motos Eléctricas - WA ACTIVA** a $15.000/día: campaña 120250855341310743, conjunto 120250855341890743 (CO, Advantage+ 22-65), anuncio 120250855343560743 (reel vertical, mismo esquema que Pollos). IDs cargados en el `info.json` de Render. Regla: se apaga si gasta ~$40.000 sin venta. Pollos al 10-dic: $18.962, 23 conversaciones ($824 c/u), 0 ventas; se evalúa el 12-dic.
+- API: `copies` con deep_copy falla (máx. 3 objetos); crear campaña con `is_adset_budget_sharing_enabled=false`, conjunto sin `attribution_spec` (solo admite 1 día) y creativo sin `standard_enhancements` (listar funciones una por una en OPT_OUT). Python del sistema no tiene certificados SSL: usar curl.
+- Marketing API: el `META_ACCESS_TOKEN` del `.env` es solo de WhatsApp (#10 al leer campañas). El token de anuncios se saca en Graph API Explorer (developers.facebook.com/tools/explorer) con la app **Bot Novika** (no BikerPro Bot) y queda en `.env` local como `META_ADS_TOKEN` (ads_management, ads_read, business_management). **Token largo cargado el 10-dic, vence el 8-feb-2027** (renovar antes). El de corta duración vence en ~1 h; para 60 días: "Abrir en la herramienta de tokens" → "Ampliar token de acceso" (pide la contraseña del dueño). Por Business Settings pide un código a un celular que el dueño no tiene a mano.
+- **11-dic:** los IDs de los 4 reels de Asamblea y del anuncio Ruleta estaban solo en local; un lead de un reel de Asamblea se vendió como guía PH a $31.900. Subidos a `main` el 11-dic. Ventas 11-dic a las 11:40: $198.600 (Sanidad x2, Piscicultura x2, 1ra de Pollos, guía PH) vs $64.003 de pauta. 10-dic cerró $105.800 vs $165.901.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

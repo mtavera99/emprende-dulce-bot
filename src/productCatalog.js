@@ -132,7 +132,7 @@ const PRODUCTOS = {
     precioPropio: true,
     precio: Number(process.env.PRECIO_ASAMBLEAS) || 49900,
     precioDescuento: Number(process.env.PRECIO_DESCUENTO_ASAMBLEAS) || 34900,
-    metaIds: ["120250802964860743", "120250802964920743", "120250802964890743"], // [CO] Kit Asamblea PH - WA (creada en pausa 7-dic)
+    metaIds: ["120250802964860743", "120250802964920743", "120250802964890743", "120250851702230743", "120250851796630743", "120250852802070743", "120250852802080743"], // [CO] Kit Asamblea PH - WA + 4 reels (Plazo, Nombre, Quorum, Cartera; 10-dic)
     keywords: /(asambleas? (general|ordinaria|extraordinaria|de (co)?propietarios)|propiedad horizontal|copropiedad|ley\s*675|administrador(a)? de (conjuntos?|edificios?|copropiedad)|consejo de administraci[oó]n|convocatoria (a|de) (la )?asamblea|qu[oó]rum)/i
   },
 
@@ -278,6 +278,7 @@ const PRODUCTOS = {
       '120250787656670743',
       '120250787656680743',
       '120250787663380743',
+      '120250854440410743', // Sanidad - Ruleta (10-dic)
       '120250787696660743',
       '120250787720390743',
       '120250787752860743'

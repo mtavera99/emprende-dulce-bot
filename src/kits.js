@@ -95,9 +95,9 @@ const SECTORES_SANIDAD = {
 };
 // IDs de anuncios, conjuntos y campañas de cada sector (además van en metaIds de sanidad en productCatalog.js)
 const ANUNCIOS_SECTOR = {
-  panaderia: [],
-  comidas_rapidas: [],
-  charcuteria: [],
+  panaderia: ['120250879091530743', '120250879092090743', '120250879094130743', '120250879095270743'], // [CO] Sanidad Panaderías - WA (12-dic)
+  comidas_rapidas: ['120250879104750743', '120250879104800743', '120250879106220743', '120250879107480743'], // [CO] Sanidad Comidas Rápidas - WA (12-dic)
+  charcuteria: ['120250879095420743', '120250879095470743', '120250879096760743', '120250879098180743'], // [CO] Sanidad Carnicerías - WA (12-dic)
 };
 const PALABRAS_SECTOR = [
   ['panaderia', /\b(panader\w*|pasteler\w*|reposter\w*|bizcocher\w*|pan)\b/],

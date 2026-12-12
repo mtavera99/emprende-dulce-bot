@@ -131,7 +131,9 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | [CO] Sanidad Panaderías - WA | 120250879091530743 | 120250879092090743 | 120250879094130743 / 120250879095270743 |
   | [CO] Sanidad Carnicerías - WA | 120250879095420743 | 120250879095470743 | 120250879096760743 / 120250879098180743 |
   | [CO] Sanidad Comidas Rápidas - WA | 120250879104750743 | 120250879104800743 | 120250879106220743 / 120250879107480743 |
+  Cada conjunto tiene 4 ángulos × 2 formatos (8 anuncios): Visita, Carpeta, Nombre y Asesor; IDs en `ANUNCIOS_SECTOR` y `metaIds` de sanidad.
   Conjuntos Advantage+ CO 22-65, página Novika, reel "Visita" por sector (`guias-privadas/salida/sanidad-ads/reel/{panaderia,carnes,rapidas}/`, fuera de Git). Regla propuesta: se apaga la que gaste ~$40.000 sin venta. Siguiente en la lista: kit Plan de Emergencias (visita de Bomberos), primero con anuncio de prueba.
+- **12-dic noche (aprobado por el dueño): Sanidad CBO 1-1-5 $30.000 → $40.000/día** (6–12 dic: ~$157.000 de gasto vs $688.000 vendidos en Sanidad, ~$430/conv, frecuencia 1,1). Plan: +30 % cada 2-3 días si el costo por conversación se mantiene (siguiente paso $52.000).
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

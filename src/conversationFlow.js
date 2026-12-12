@@ -190,6 +190,11 @@ class ConversationFlow {
     if (ref) { updates.referral = ref; if (!updates.adId && ref.source_id) updates.adId = String(ref.source_id); }
     // Identificador del clic en el anuncio (para enviar la compra a Meta con la API de conversiones)
     if (ref && ref.ctwa_clid) updates.ctwaClid = ref.ctwa_clid;
+    // Sanidad por sector (panadería, comidas rápidas, carnes): por el anuncio o por lo que cuenta el cliente
+    if (detection.producto === 'sanidad') {
+      const sector = kits.sectorDe(updates.adId, `${(ref && ref.headline) || ''} ${(ref && ref.body) || ''} ${text || ''}`);
+      if (sector && !(lead && lead.sector && !updates.adId)) updates.sector = sector;
+    }
 
     store.saveLead(phone, updates);
     return detection.producto;
@@ -315,19 +320,19 @@ class ConversationFlow {
         // Dice que no tiene el NIT antes de dar el nombre: se le pide solo el nombre y se recuerda para el siguiente mensaje
         if (sinNitAplica && diceSinNit && !previo) {
           store.saveLead(phone, { muestraSinNit: true });
-          const i = kits.info(producto);
+          const i = kits.info(producto, store.getLead(phone));
           const queNombre = producto === 'asambleas' ? 'el *nombre del conjunto o edificio*' : 'el *nombre de tu negocio*';
           return await this.decir(phone, `¡Tranquilo, no hay problema! 🙌 Escríbeme solo ${queNombre} y te armo tu *${i.regalo}* sin el NIT.`);
         }
         if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         if (soloNombre && !lead.muestraPidioNit) {
           store.saveLead(phone, { muestraPidioNit: true });
-          const i = kits.info(producto);
+          const i = kits.info(producto, store.getLead(phone));
           return await this.decir(phone, `¡Perfecto, *${text.trim()}*! 🙌 Ahora solo me falta el *NIT* (o tu cédula si eres persona natural).\n\nSi no lo tienes a mano, escribe *sin NIT* y te armo tu *${i.regalo}* solo con el nombre.`);
         }
         if (esAfirmacion && !lead.muestraReintento) {
           store.saveLead(phone, { muestraReintento: true });
-          return await this.decir(phone, kits.textoPedirDatos(producto));
+          return await this.decir(phone, kits.textoPedirDatos(producto, false, store.getLead(phone)));
         }
         // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
         const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
@@ -337,7 +342,7 @@ class ConversationFlow {
           nk.split(' ').length > 8;
         if (!esPregunta && text.length <= 120 && !lead.muestraReintento) {
           store.saveLead(phone, { muestraReintento: true });
-          return await this.decir(phone, kits.textoPedirDatos(producto, true));
+          return await this.decir(phone, kits.textoPedirDatos(producto, true, store.getLead(phone)));
         }
       }
     }
@@ -608,7 +613,7 @@ class ConversationFlow {
           store.saveLead(phone, { muestraImagenVista: true });
         }
       }
-      return await this.decir(phone, kits.textoPedirDatos(producto));
+      return await this.decir(phone, kits.textoPedirDatos(producto, false, store.getLead(phone)));
     }
     if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto)) {
       // Vista previa interactiva: el cliente escribe sus datos y genera gratis su muestra real
@@ -997,7 +1002,7 @@ Sofía:`;
     const img = ventas.imagenes(producto);
     if (img.catalogo) await this.enviarImagen(phone, img.catalogo);
     const desde = conPrecio ? Math.min(...ventas.preciosPlanes(false, producto).map((x) => Number(x.valor) || Infinity)) : 0;
-    const texto = kits.textoGancho(producto, Number.isFinite(desde) ? desde : 0);
+    const texto = kits.textoGancho(producto, Number.isFinite(desde) ? desde : 0, store.getLead(phone));
     const botones = kits.botonesGancho();
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
@@ -1018,7 +1023,7 @@ Sofía:`;
   async enviarMuestraChat(phone, producto, datos, opciones = {}) {
     const lead = store.getLead(phone) || {};
     const { url, nombre } = kits.crearEnlace(ventas.host(), producto, datos);
-    const ok = await this.enviarDocumento(phone, { url, nombre, caption: `${kits.info(producto).regalo} · ${datos.nombre}` });
+    const ok = await this.enviarDocumento(phone, { url, nombre, caption: `${kits.info(producto, lead).regalo} · ${datos.nombre}` });
     if (!ok) {
       // Si WhatsApp no aceptó el documento, la vista previa web de siempre
       return await this.enviarMuestra(phone, producto, { web: true, reenvio: true });
@@ -1403,7 +1408,7 @@ Sofía:`;
       if (esUpgrade) { store.saveLead(phone, { esperaUpgrade: null, montoUpgrade: null, plan }); opciones.sinUpsell = true; }
       if (pedido) store.actualizarPedido(pedido.id, { plan, ...(esUpgrade ? { upgrade: true } : {}) });
     }
-    const acceso = accesos.crear(phone, producto, 'completo', { pedidoId: pedido && pedido.id, ...(plan ? { plan } : {}) });
+    const acceso = accesos.crear(phone, producto, 'completo', { pedidoId: pedido && pedido.id, ...(plan ? { plan } : {}), ...(producto === 'sanidad' && lead && lead.sector ? { sector: lead.sector } : {}) });
     const enlace = `${host}/acceso/${acceso.token}`;
     if (pedido) store.actualizarPedido(pedido.id, { accesoToken: acceso.token });
     if (pedido && !pedido.capiSent) {

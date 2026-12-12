@@ -1,0 +1,83 @@
+// Prueba de Sanidad por sector (panadería, comidas rápidas, carnes): node scripts/test_sanidad_sectores.js
+// Sin Meta ni Gemini; usa una carpeta de datos temporal.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'kits-'));
+delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_AUDIO_API_KEY; delete process.env.OPENAI_API_KEY; delete process.env.META_ACCESS_TOKEN; delete process.env.META_CAPI_TOKEN;
+process.env.SILENCIO_DESDE = '23'; process.env.SILENCIO_HASTA = '23';
+const R = path.join(__dirname, '../src/');
+const wa = require(R + 'whatsappService');
+const enviados = [];
+wa.sendTextMessage = async (to, t) => { enviados.push({ to, tipo: 'texto', t }); return {}; };
+wa.sendImage = async (to, u, c) => { enviados.push({ to, tipo: 'imagen', t: u.split('/').pop() + (c ? ' | ' + c : '') }); return {}; };
+wa.sendButtons = async (to, body, botones) => { enviados.push({ to, tipo: 'botones', t: body + ' [' + botones.map((b) => b.id + ':' + b.title).join(' | ') + ']', botones }); return {}; };
+wa.sendDocument = async (to, u, n) => { enviados.push({ to, tipo: 'doc', t: n + ' <- ' + u, url: u }); return {}; };
+wa.sendTemplate = async () => { throw new Error('sin plantilla'); };
+wa.markAsRead = async () => {};
+const store = require(R + 'store');
+const flow = require(R + 'conversationFlow');
+const seg = require(R + 'seguimiento');
+const kits = require(R + 'kits');
+const metaCapi = require(R + 'metaCapi');
+
+let fallos = 0;
+function check(cond, msg) { console.log((cond ? '  ✔ ' : '  ✘ ') + msg); if (!cond) fallos++; }
+function log(phone, quien, out) {
+  console.log(`\n[${phone.slice(-4)}] CLIENTE: ${quien}`);
+  out.forEach((e) => console.log(`   → ${e.tipo}: ${e.t.replace(/\n+/g, ' ⏎ ').slice(0, 170)}`));
+}
+async function txt(phone, body, referral) {
+  const n = enviados.length;
+  await flow.handleIncomingMessage(phone, { type: 'text', text: { body }, ...(referral ? { referral } : {}) });
+  const out = enviados.slice(n); log(phone, body, out); return out;
+}
+async function boton(phone, id, title) {
+  const n = enviados.length;
+  await flow.handleIncomingMessage(phone, { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id, title } } });
+  const out = enviados.slice(n); log(phone, '🔘 ' + title, out); return out;
+}
+const todo = (o) => o.map((e) => e.t).join(' \n ');
+
+
+(async () => {
+  // Anuncio registrado como panadería (ID de prueba)
+  kits.ANUNCIOS_SECTOR.panaderia.push('999000111');
+  require(R + 'productCatalog').PRODUCTOS.sanidad.metaIds.push('999000111');
+  const A = '573100000101';
+  let o = await txt(A, 'Hola, quiero más información', { source_id: '999000111', source_type: 'ad', headline: 'Plan de Saneamiento' });
+  check(store.getLead(A).producto === 'sanidad', 'panadería: producto sanidad');
+  check(store.getLead(A).sector === 'panaderia', 'panadería: sector por ID de anuncio');
+  check(/para tu panader/.test(todo(o)) && !/\$\d/.test(todo(o)), 'panadería: gancho de panadería sin precios');
+  o = await boton(A, 'muestra', '🎁 Sí, la quiero');
+  check(/Panadería La Espiga/.test(todo(o)), 'panadería: ejemplo de panadería');
+  o = await txt(A, 'Panadería Mi Pan 901234567');
+  check(o.some((e) => e.tipo === 'doc'), 'panadería: envía la muestra en PDF');
+  check(/\$49\.900/.test(todo(o)), 'panadería: precios de Sanidad');
+
+  // Comidas rápidas por lo que escribe el cliente
+  const B = '573100000102';
+  o = await txt(B, 'Hola, quiero el plan de saneamiento para mi negocio de hamburguesas');
+  check(store.getLead(B).sector === 'comidas_rapidas', 'comidas rápidas: sector por texto');
+  check(/comidas r[aá]pidas/.test(todo(o)), 'comidas rápidas: gancho propio');
+
+  // Carnes por titular del anuncio
+  const C = '573100000103';
+  o = await txt(C, 'Hola', { source_id: '999000222', source_type: 'ad', headline: 'Plan de Saneamiento para Expendios de Carne', body: 'plan de saneamiento carnicería' });
+  check(store.getLead(C).producto === 'sanidad' && store.getLead(C).sector === 'charcuteria', 'carnes: sector por titular');
+  check(/expendio de carnes/.test(todo(o)) && /240/.test(todo(o)), 'carnes: gancho con Res. 240');
+
+  // Restaurante sigue igual
+  const D = '573100000104';
+  o = await txt(D, '¡Hola! Quiero mi plan de saneamiento!');
+  check(!store.getLead(D).sector && /nombre y NIT de tu negocio/.test(todo(o)) && !/panader/.test(todo(o)), 'sin sector: gancho de siempre');
+
+  // Formulario del comprador: tipo preseleccionado
+  const accesos = require(R + 'accesos');
+  const pagina = require(R + 'sanidad/pagina');
+  const a = accesos.crear(A, 'sanidad', 'completo', { sector: 'panaderia' });
+  check(/value="panaderia" selected/.test(pagina.paginaCompleta(a)), 'formulario: panadería preseleccionada');
+
+  console.log(fallos ? `\n✘ ${fallos} fallos` : '\n✔ todo correcto');
+  process.exit(fallos ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

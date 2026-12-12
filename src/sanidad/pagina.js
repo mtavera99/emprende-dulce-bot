@@ -106,7 +106,7 @@ function paginaCompleta(a, o = {}) {
   const { base, esc, waLink } = pa();
   const pl = S.info(a.plan || 'personalizado');
   const d = a.negocio;
-  const entrada = o.entrada || d || {};
+  const entrada = o.entrada || d || (a.sector ? { tipo: a.sector } : {});
   const dif = S.PLANES.llave.precio - S.PLANES.personalizado.precio;
   const sinEdiciones = d && (a.ediciones || 0) >= MAX_EDICIONES;
   const planBox = `<div class="box"><b>${pl.emoji} Tu plan: ${esc(pl.nombre)}</b> · ${pl.id === 'llave'

@@ -77,16 +77,57 @@ const INFO = {
   },
 };
 
-function info(producto) {
-  return INFO[producto] || INFO.sanidad;
+// Sanidad por sector (12-dic): mismo kit y mismos precios; cambia cómo se le habla al cliente según el anuncio.
+// El tipo coincide con TIPOS de src/sanidad/datos.js (los documentos completos ya se arman por tipo de negocio).
+const SECTORES_SANIDAD = {
+  panaderia: {
+    gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu panadería* (Res. 2674): limpieza de hornos, latas y amasadora, control de plagas en la bodega de harinas y agua, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
+    ejemplo: 'Panadería La Espiga 901234567',
+  },
+  comidas_rapidas: {
+    gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu negocio de comidas rápidas* (Res. 2674): freidoras y aceite usado, cadena de frío, limpieza y plagas, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
+    ejemplo: 'Hamburguesas El Parche 1032456789',
+  },
+  charcuteria: {
+    gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu expendio de carnes* (Res. 2674 y Res. 240 de 2013): cadena de frío, limpieza de tajadora, molino y sierra, control de plagas y residuos, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
+    ejemplo: 'Carnes La Mejor 901234567',
+  },
+};
+// IDs de anuncios, conjuntos y campañas de cada sector (además van en metaIds de sanidad en productCatalog.js)
+const ANUNCIOS_SECTOR = {
+  panaderia: [],
+  comidas_rapidas: [],
+  charcuteria: [],
+};
+const PALABRAS_SECTOR = [
+  ['panaderia', /\b(panader\w*|pasteler\w*|reposter\w*|bizcocher\w*|pan)\b/],
+  ['charcuteria', /\b(carnicer\w*|expendio(s)? de carnes?|famas?|charcuter\w*|carnes? (de res|de cerdo)|cerdo|pollo crudo|avicola|res 240|resolucion 240)\b/],
+  ['comidas_rapidas', /\b(comidas? rapidas?|hamburgues\w*|perros? calientes?|salchipap\w*|pizzer\w*|pizzas?|asaderos?|picadas?|arepas?|empanadas?|food ?truck)\b/],
+];
+const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Sector de Sanidad: primero por el ID del anuncio, después por palabras del anuncio o del mensaje
+function sectorDe(adId, texto) {
+  const id = String(adId || '');
+  if (id) for (const [s, ids] of Object.entries(ANUNCIOS_SECTOR)) if (ids.includes(id)) return s;
+  const t = normalizar(texto);
+  for (const [s, re] of PALABRAS_SECTOR) if (re.test(t)) return s;
+  return null;
+}
+
+// lead (opcional): si es Sanidad con sector, el texto se adapta a ese negocio
+function info(producto, lead) {
+  const base = INFO[producto] || INFO.sanidad;
+  const sector = producto === 'sanidad' && lead && SECTORES_SANIDAD[lead.sector];
+  return sector ? { ...base, ...sector } : base;
 }
 
 // ---------------------------------------------------------------------------
 // Mensajes
 // ---------------------------------------------------------------------------
 // desde: precio más bajo, cuando el primer mensaje ya pedía los precios ("diagnóstico gratis y precios")
-function textoGancho(producto, desde = 0) {
-  const i = info(producto);
+function textoGancho(producto, desde = 0, lead) {
+  const i = info(producto, lead);
   const precio = desde ? `💰 Planes desde *$${Math.round(desde).toLocaleString('es-CO')}*, pago único.\n\n` : '';
   return `¡Hola! 👋 ${i.gancho}.\n\n` + precio +
     `🎁 Antes de pagar nada, te regalo tu *${i.regalo}* hecha con tus datos, para que veas cómo queda.\n\n` +
@@ -97,8 +138,8 @@ function botonesGancho() {
   return [{ id: 'muestra', title: '🎁 Sí, la quiero' }, { id: 'ver_planes', title: '💰 Ver precios' }];
 }
 
-function textoPedirDatos(producto, reintento = false) {
-  const i = info(producto);
+function textoPedirDatos(producto, reintento = false, lead) {
+  const i = info(producto, lead);
   if (reintento) {
     return `No alcancé a leer bien los datos 🙈 Escríbeme en un solo mensaje ${i.pide}.\n\nEjemplo: _${i.ejemplo}_`;
   }
@@ -122,7 +163,7 @@ function textoDespuesMuestraChat(producto, datos, planes) {
 
 // Rescate a los 15 minutos, propio de los kits
 function textoRescateKit(tipo, producto, lead = {}) {
-  const i = info(producto);
+  const i = info(producto, lead);
   const nombre = lead.muestraDatos && lead.muestraDatos.nombre;
   if (tipo === 'datos') {
     return `¿Pudiste hacer la transferencia? 🙌 Si tienes algún problema con Nequi o Daviplata, dime y te ayudo.\n\n` +
@@ -141,7 +182,7 @@ function textoRescateKit(tipo, producto, lead = {}) {
 //   1 (25 min): muestra/valor   2 (2 h): por qué lo piden en la visita   3 (6 h): cierre suave a precio normal
 //   4 (18 h): único descuento, último mensaje
 function textoSeguimientoKit(paso, producto, lead, ventas) {
-  const i = info(producto);
+  const i = info(producto, lead);
   const cop = ventas.cop;
   const nombre = lead.muestraDatos && lead.muestraDatos.nombre;
   const normales = ventas.preciosPlanes(false, producto);
@@ -286,6 +327,6 @@ function montar(app) {
 }
 
 module.exports = {
-  KITS, esKit, info, textoGancho, botonesGancho, textoPedirDatos, textoDespuesMuestraChat,
+  KITS, esKit, info, sectorDe, SECTORES_SANIDAD, ANUNCIOS_SECTOR, textoGancho, botonesGancho, textoPedirDatos, textoDespuesMuestraChat,
   textoRescateKit, textoSeguimientoKit, leerDatos, pareceNombre, generarPdf, crearEnlace, montar, _MUESTRAS: MUESTRAS,
 };

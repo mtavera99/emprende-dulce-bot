@@ -7,7 +7,7 @@ const TIPOS = {
   panaderia: { nombre: 'Panadería / pastelería', areas: ['recepcion', 'panaderia', 'lavado', 'barra', 'banos', 'residuos'] },
   cafeteria: { nombre: 'Cafetería', areas: ['recepcion', 'cocina', 'lavado', 'barra', 'comedor', 'banos', 'residuos'] },
   comidas_rapidas: { nombre: 'Comidas rápidas', areas: ['recepcion', 'cocina', 'frio', 'lavado', 'barra', 'comedor', 'banos', 'residuos'] },
-  charcuteria: { nombre: 'Charcutería / fama', areas: ['recepcion', 'frio', 'lavado', 'barra', 'banos', 'residuos'] },
+  charcuteria: { nombre: 'Expendio de carnes / charcutería / fama', areas: ['recepcion', 'frio', 'lavado', 'barra', 'banos', 'residuos'] },
   otro: { nombre: 'Otro negocio de alimentos', areas: ['recepcion', 'cocina', 'lavado', 'banos', 'residuos'] },
 };
 

@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-10 noche (COT) — Claude Code (Motos y Docente original apagadas, reels Asamblea, guía eléctricos)
+**Última actualización:** 2026-12-12 noche (COT) — Claude Code (Sanidad por sector: Panaderías, Carnicerías, Comidas Rápidas)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -123,6 +123,15 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - API: `copies` con deep_copy falla (máx. 3 objetos); crear campaña con `is_adset_budget_sharing_enabled=false`, conjunto sin `attribution_spec` (solo admite 1 día) y creativo sin `standard_enhancements` (listar funciones una por una en OPT_OUT). Python del sistema no tiene certificados SSL: usar curl.
 - Marketing API: el `META_ACCESS_TOKEN` del `.env` es solo de WhatsApp (#10 al leer campañas). El token de anuncios se saca en Graph API Explorer (developers.facebook.com/tools/explorer) con la app **Bot Novika** (no BikerPro Bot) y queda en `.env` local como `META_ADS_TOKEN` (ads_management, ads_read, business_management). **Token largo cargado el 10-dic, vence el 8-feb-2027** (renovar antes). El de corta duración vence en ~1 h; para 60 días: "Abrir en la herramienta de tokens" → "Ampliar token de acceso" (pide la contraseña del dueño). Por Business Settings pide un código a un celular que el dueño no tiene a mano.
 - **11-dic:** los IDs de los 4 reels de Asamblea y del anuncio Ruleta estaban solo en local; un lead de un reel de Asamblea se vendió como guía PH a $31.900. Subidos a `main` el 11-dic. Ventas 11-dic a las 11:40: $198.600 (Sanidad x2, Piscicultura x2, 1ra de Pollos, guía PH) vs $64.003 de pauta. 10-dic cerró $105.800 vs $165.901.
+- **11-dic mediodía (aprobado por el dueño): apagada Sanidad original** (120250671073870743): sin venta desde el 7-dic, ~$2.000/conv; todas las ventas de Sanidad entran por la CBO. **Apagada también Gallinas CBO** (120250837048280743): $36.365, 68 conv, 0 ventas; las 3 de Gallinas son de la ABO, que sigue.
+- **12-dic tarde (aprobado por el dueño): apagada [CO] Guía Raciones** (120250836239070743): $44.671, 34 conv ($1.314 c/u), 1 venta ($31.900 el 10-dic). Siguen Pollos (corte ~$55.000), Motos Eléctricas (corte ~$40.000), Piscicultura, Gallinas ABO, Sanidad CBO y Asamblea (evaluar el lunes 14-dic).
+- **12-dic noche (pedido del dueño): Sanidad por sector, 3 campañas ACTIVAS a $15.000/día cada una** (+$45.000/día). Mismo kit y precios de Sanidad ($49.900 / $79.900); el lead guarda `sector` (por ID de anuncio en `ANUNCIOS_SECTOR` de `src/kits.js`, o por palabras del titular/mensaje) y el gancho, el ejemplo y el formulario del comprador hablan de su negocio. Prueba: `node scripts/test_sanidad_sectores.js`. Elegidas por la investigación del 12-dic: en los chats de Sanidad las panaderías cerraron 4 de 9 y comidas rápidas 3 de 9 (restaurantes 7 de 25).
+  | Campaña | Campaña ID | Conjunto | Anuncios (9x16 / 1x1) |
+  | :-- | :-- | :-- | :-- |
+  | [CO] Sanidad Panaderías - WA | 120250879091530743 | 120250879092090743 | 120250879094130743 / 120250879095270743 |
+  | [CO] Sanidad Carnicerías - WA | 120250879095420743 | 120250879095470743 | 120250879096760743 / 120250879098180743 |
+  | [CO] Sanidad Comidas Rápidas - WA | 120250879104750743 | 120250879104800743 | 120250879106220743 / 120250879107480743 |
+  Conjuntos Advantage+ CO 22-65, página Novika, reel "Visita" por sector (`guias-privadas/salida/sanidad-ads/reel/{panaderia,carnes,rapidas}/`, fuera de Git). Regla propuesta: se apaga la que gaste ~$40.000 sin venta. Siguiente en la lista: kit Plan de Emergencias (visita de Bomberos), primero con anuncio de prueba.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

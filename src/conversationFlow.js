@@ -312,6 +312,11 @@ class ConversationFlow {
           /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
           text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
         const soloNombre = sinNitAplica && pareceNombre;
+        // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
+        if (soloNombre && kits.info(producto, lead).soloNombre) {
+          store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
+          return await this.enviarMuestraChat(phone, producto, { nombre: text.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+        }
         // Avisó antes que no tiene el NIT ("No tengo el NIT") y ahora manda solo el nombre: se arma la muestra sin NIT
         if (sinNitAplica && lead.muestraSinNit && pareceNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
@@ -324,7 +329,7 @@ class ConversationFlow {
           const queNombre = producto === 'asambleas' ? 'el *nombre del conjunto o edificio*' : 'el *nombre de tu negocio*';
           return await this.decir(phone, `¡Tranquilo, no hay problema! 🙌 Escríbeme solo ${queNombre} y te armo tu *${i.regalo}* sin el NIT.`);
         }
-        if (text.length <= 120 && !/[?¿]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
+        if (text.length <= 120 && !/[?¿@]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         if (soloNombre && !lead.muestraPidioNit) {
           store.saveLead(phone, { muestraPidioNit: true });
           const i = kits.info(producto, store.getLead(phone));

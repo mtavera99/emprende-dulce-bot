@@ -50,7 +50,7 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   check(g && g.botones.length === 2 && g.botones[0].id === 'muestra' && g.botones[1].id === 'ver_planes', 'botones: muestra y ver precios');
   check(store.getLead(A).step === 'GANCHO_ENVIADO', 'queda en GANCHO_ENVIADO');
   o = await boton(A, 'muestra', '🎁 Sí, la quiero');
-  check(/nombre de tu negocio/.test(todo(o)) && /NIT/.test(todo(o)), 'pide nombre y NIT en el chat');
+  check(/nombre de tu negocio/.test(todo(o)) && !/NIT/.test(todo(o)), 'Sanidad (13-dic): pide solo el nombre del negocio');
   check(!o.some((e) => /prueba-sanidad/.test(e.t)), 'ya no manda el enlace web genérico');
   check(store.getLead(A).step === 'ESPERA_DATOS_MUESTRA', 'queda esperando los datos');
   o = await txt(A, 'Restaurante El Buen Sabor 901.234.567-1');
@@ -72,28 +72,26 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   await txt(B, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(B, 'si');
   check(store.getLead(B).step === 'ESPERA_DATOS_MUESTRA', 'escribir "si" al gancho pide los datos');
-  o = await txt(B, 'mi restaurante');
-  check(/solo me falta el \*NIT\*/.test(todo(o)), 'solo el nombre: pide solo el NIT');
+  o = await txt(B, 'mi correo es cliente@gmail.com');
+  check(!o.some((e) => e.tipo === 'doc'), 'un correo no se toma como nombre del negocio');
+  o = await txt(B, '3001234567');
+  check(!o.some((e) => e.tipo === 'doc') || !/@/.test((store.getLead(B).muestraDatos || {}).nombre || ''), 'correo + número: no sale muestra con el correo');
   o = await txt(B, 'La Fonda de Mary cc 43123456');
-  check(o.some((e) => e.tipo === 'doc'), 'segundo intento con cédula: envía el PDF');
+  check(o.some((e) => e.tipo === 'doc') && /Fonda/.test((store.getLead(B).muestraDatos || {}).nombre || ''), 'nombre + cédula: envía el PDF');
 
   // 2b. Nombre y NIT en dos mensajes (caso real del 6-dic): se juntan y sale el PDF
   const B2 = '573100000022';
   await txt(B2, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(B2, 'si');
   o = await txt(B2, 'Delipollos jep');
-  check(/solo me falta el \*NIT\*/.test(todo(o)), 'solo el nombre: pide solo el NIT');
-  o = await txt(B2, '9001236246');
-  check(o.some((e) => e.tipo === 'doc') && /Delipollos/i.test(store.getLead(B2).muestraDatos ? store.getLead(B2).muestraDatos.nombre : ''), 'luego el NIT solo: junta ambos y envía el PDF');
+  check(o.some((e) => e.tipo === 'doc') && /Delipollos/i.test(store.getLead(B2).muestraDatos ? store.getLead(B2).muestraDatos.nombre : ''), 'Sanidad: solo el nombre ya envía el PDF');
 
   // 2c. Solo el nombre y "sin NIT": sale la muestra con el NIT en blanco (casos reales del 8 y 9-dic)
   const B3 = '573100000023';
   await txt(B3, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(B3, 'si');
   o = await txt(B3, 'Kao coffe gastrobar');
-  check(/solo me falta el \*NIT\*/.test(todo(o)), 'nombre sin NIT: pide el NIT');
-  o = await txt(B3, 'sin nit');
-  check(o.some((e) => e.tipo === 'doc') && /Kao/i.test((store.getLead(B3).muestraDatos || {}).nombre || ''), '"sin nit": envía el PDF solo con el nombre');
+  check(o.some((e) => e.tipo === 'doc') && /Kao/i.test((store.getLead(B3).muestraDatos || {}).nombre || '') && store.getLead(B3).muestraDatos.nit === '__________', 'Sanidad: nombre solo → PDF con el NIT en blanco');
   // 2c2. Asamblea: primero "No tengo el NIT" y luego solo el nombre con número (caso real del 9-dic)
   const B5 = '573100000025';
   await txt(B5, 'Hola, info del Kit Asamblea de Propiedad Horizontal');
@@ -106,9 +104,9 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   const B7 = '573100000027';
   await txt(B7, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(B7, 'si');
-  await txt(B7, 'Comidas rapidas La Esquina');
   o = await txt(B7, 'Aún no lo e registrado');
-  check(o.some((e) => e.tipo === 'doc') && /Esquina/i.test((store.getLead(B7).muestraDatos || {}).nombre || ''), '"Aún no lo e registrado": envía la muestra solo con el nombre');
+  o = await txt(B7, 'Comidas rapidas La Esquina');
+  check(o.some((e) => e.tipo === 'doc') && /Esquina/i.test((store.getLead(B7).muestraDatos || {}).nombre || ''), '"Aún no lo e registrado" y luego el nombre: envía la muestra');
   // Nombre con número sin avisar antes: pide el NIT, no dice que no leyó
   const B6 = '573100000026';
   await txt(B6, 'Hola, info del Kit Asamblea de Propiedad Horizontal');

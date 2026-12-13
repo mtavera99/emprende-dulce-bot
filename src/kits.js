@@ -20,8 +20,10 @@ const INFO = {
     emoji: '📋',
     gancho: 'Te armo tu *Plan de Saneamiento Básico 2026-2027* (Res. 2674) con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
     regalo: 'Planilla de Recepción de Materias Primas',
-    pide: 'el *nombre de tu negocio* y el *NIT* (o tu cédula si eres persona natural)',
-    ejemplo: 'Restaurante El Buen Sabor 901234567',
+    // 13-dic: solo el nombre (12 de 20 se quedaban en el paso del NIT); el NIT se pide después del pago
+    pide: 'el *nombre de tu negocio*',
+    ejemplo: 'Restaurante El Buen Sabor',
+    soloNombre: true,
   },
   bioseguridad: {
     emoji: '💈',
@@ -82,15 +84,15 @@ const INFO = {
 const SECTORES_SANIDAD = {
   panaderia: {
     gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu panadería* (Res. 2674): limpieza de hornos, latas y amasadora, control de plagas en la bodega de harinas y agua, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
-    ejemplo: 'Panadería La Espiga 901234567',
+    ejemplo: 'Panadería La Espiga',
   },
   comidas_rapidas: {
     gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu negocio de comidas rápidas* (Res. 2674): freidoras y aceite usado, cadena de frío, limpieza y plagas, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
-    ejemplo: 'Hamburguesas El Parche 1032456789',
+    ejemplo: 'Hamburguesas El Parche',
   },
   charcuteria: {
     gancho: 'Te armo el *Plan de Saneamiento Básico 2026-2027 para tu expendio de carnes* (Res. 2674 y Res. 240 de 2013): cadena de frío, limpieza de tajadora, molino y sierra, control de plagas y residuos, con el nombre y NIT de tu negocio, listo para la visita de la Secretaría de Salud',
-    ejemplo: 'Carnes La Mejor 901234567',
+    ejemplo: 'Carnes La Mejor',
   },
 };
 // IDs de anuncios, conjuntos y campañas de cada sector (además van en metaIds de sanidad en productCatalog.js)
@@ -241,6 +243,8 @@ function pareceNombre(t) {
 
 function leerDatos(producto, texto) {
   let t = String(texto || '').replace(/\s+/g, ' ').trim();
+  // Un correo no es nombre de negocio (13-dic: la muestra salió con el correo del cliente)
+  t = t.replace(/\S+@\S+/g, ' ').replace(/\s+/g, ' ').trim();
   if (t.length < 4 || t.length > 300 || /[?¿]/.test(t)) return null;
   const datos = {};
   if (producto === 'fotomultas') {

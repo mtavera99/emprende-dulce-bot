@@ -136,6 +136,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - **12-dic noche (aprobado por el dueño): Sanidad CBO 1-1-5 $30.000 → $40.000/día** (6–12 dic: ~$157.000 de gasto vs $688.000 vendidos en Sanidad, ~$430/conv, frecuencia 1,1). Plan: +30 % cada 2-3 días si el costo por conversación se mantiene (siguiente paso $52.000).
 - **12-dic noche (aprobado por el dueño):** Kit Asamblea (conjunto 120250802964920743) $20.000 → **$10.000/día** ($93.625 gastados, ~$2.035/conv, sin venta desde el 11-dic; se espera a enero). **Apagada [CO] Guía Motos Eléctricas** (120250855341310743): $29.294, 27 conv ($1.085 c/u), 0 ventas. Sectores Sanidad día 1: Panaderías $342/conv, Carnicerías $380, Comidas Rápidas $794.
 - **13-dic tarde (aprobado por el dueño): apagada [CO] Guía Pollos de Engorde** (120250836239060743): $56.797, 76 conv, 1 venta ($25.000); pasó el corte de ~$55.000. Ese día Sanidad Carnicerías hizo su 1ra venta ($79.900) con ~$17.000 gastados ($275/conv).
+- **13-dic tarde (aprobado por el dueño): apagada [CO] Kit Asamblea PH** (120250802964860743): $101.668, 48 conv ($2.118 c/u), 2 ventas ($111.800) y ninguna desde el 11-dic. **Relanzar a comienzos de enero** (convocatorias de asambleas ordinarias de marzo-abril); conjunto y anuncios quedan listos.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

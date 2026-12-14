@@ -321,6 +321,7 @@ app.get('/webhook', (req, res) => {
 // ----------------------------------------------------------------------------
 // 3. Webhook de Meta: Recepción de eventos y mensajes (POST)
 // ----------------------------------------------------------------------------
+const ultimosReferral = []; // diagnóstico de ctwa_clid (en memoria, sin datos personales)
 app.post('/webhook', async (req, res) => {
   // Respuesta inmediata 200 OK a Meta para evitar reintentos duplicados
   res.status(200).send('EVENT_RECEIVED');
@@ -354,6 +355,11 @@ app.post('/webhook', async (req, res) => {
       const message = messages[0];
       const from = message.from;
       if (!from || from === 'undefined') return;
+      if (message.referral) {
+        ultimosReferral.unshift({ at: new Date().toISOString(), campos: Object.keys(message.referral), ctwa: !!message.referral.ctwa_clid, sourceType: message.referral.source_type || null });
+        ultimosReferral.length = Math.min(ultimosReferral.length, 30);
+        console.log('[REFERRAL]', JSON.stringify(ultimosReferral[0]));
+      }
 
       if (message.id) {
         waService.markAsRead(message.id).catch(() => {});
@@ -690,6 +696,20 @@ app.get('/api/chats/exportar', authPanel, (req, res) => {
 // Diagnóstico de entrega de WhatsApp (protegido por el token del panel)
 app.get('/api/delivery-status', authPanel, (req, res) => {
   res.json({ statuses: store.estadosEntrega() });
+});
+
+// Diagnóstico de atribución (14-dic): ¿los leads de anuncios traen el código de clic (ctwa_clid)?
+// Solo cuenta y lista los nombres de los campos del referral; nunca teléfonos ni valores.
+app.get('/api/diagnostico-ctwa', authPanel, (req, res) => {
+  const desde = Number(req.query.desde) || 0;
+  const leads = store.getAllLeads().filter((l) => (l.createdAt || l.updatedAt || 0) >= desde);
+  const conRef = leads.filter((l) => l.referral && (l.referral.source_id || l.referral.source_url || l.referral.headline));
+  const conClid = conRef.filter((l) => l.ctwaClid || (l.referral && l.referral.ctwa_clid));
+  const campos = {};
+  for (const l of conRef) for (const k of Object.keys(l.referral)) campos[k] = (campos[k] || 0) + 1;
+  const tipos = {};
+  for (const l of conRef) { const t = l.referral.source_type || '—'; tipos[t] = (tipos[t] || 0) + 1; }
+  res.json({ leads: leads.length, conReferral: conRef.length, conCtwaClid: conClid.length, camposDelReferral: campos, sourceType: tipos, ultimos: ultimosReferral });
 });
 
 // ----------------------------------------------------------------------------

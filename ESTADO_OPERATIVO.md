@@ -162,7 +162,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Cría y Engorde de Cerdos (`cerdos-engorde`) | 120250901132350743 | 120250901132430743 | 120250901132650743 / 120250901132770743 |
   Las 3 guías están subidas a Render ($31.900, activas: el bot ya las vende por palabras clave) con los IDs en `info.json`. **Ninguna campaña está encendida: encenderlas (y a qué presupuesto) lo decide el dueño.**
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
-- Código de la fábrica: commit local en `main`, **sin push** (requiere aprobación; un push reinicia el bot).
+- Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

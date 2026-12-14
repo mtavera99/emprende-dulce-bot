@@ -1,0 +1,14 @@
+{
+  "lote": "t1-ejemplo",
+  "pais": "Colombia",
+  "precio": 31900,
+  "precioDescuento": 24900,
+  "presupuesto": 5000,
+  "paises": ["CO"],
+  "campanas": false,
+  "hilos": 2,
+  "temas": [
+    { "slug": "aire-inverter", "titulo": "Aire acondicionado inverter: instalación, diagnóstico y reparación", "publico": "técnicos de refrigeración y personas que quieren aprender el oficio" },
+    { "titulo": "Presupuestos de obra y análisis de precios unitarios (APU)", "publico": "maestros de obra, contratistas y estudiantes de construcción", "precio": 31900 }
+  ]
+}

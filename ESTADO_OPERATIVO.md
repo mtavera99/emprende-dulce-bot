@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-12 noche (COT) — Claude Code (Sanidad por sector: Panaderías, Carnicerías, Comidas Rápidas)
+**Última actualización:** 2026-12-14 tarde (COT) — Claude Code (fábrica de guías PDF por tandas)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -142,6 +142,20 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - **14-dic tarde (aprobado por el dueño): atribución de compras.** En 30 días Meta no atribuía ninguna compra a los anuncios. El 97 % de los leads trae `ctwa_clid` (diagnóstico en `GET /api/diagnostico-ctwa`), pero el dataset 1620320046038812 es un píxel web sin página ni WhatsApp vinculados. Se aceptaron las Condiciones de herramientas empresariales y se creó en "Emprende Dulce Ads" el dataset de mensajes **"Novika - Chats WhatsApp" (1504528468309776)**, vinculado a la página Novika. `src/metaCapi.js` manda además cada InitiateCheckout/Purchase con `ctwa_clid` a ese dataset (`META_DATASET_CHATS`, token `META_CAPI_TOKEN_CHATS` o `META_CAPI_TOKEN`); el resultado queda en el diagnóstico (`capi.ultimosEnvios`). La WABA está en el portafolio "Emprende Dulce". Revisar en 2-3 días si las campañas muestran compras; después evaluar campaña de Ventas de Sanidad.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
+
+## Fábrica de guías (14-dic) — `scripts/guias/fabrica.js`
+- Método decidido por el dueño: tandas de 10-20 guías hechas por IA, prueba a ~$5.000/día con tope ~$15.000 por guía, revisión diaria para apagar/escalar, guías por debajo del 15 % de la pauta.
+- `node scripts/guias/fabrica.js guias-privadas/fabrica/lotes/<lote>.json [--campanas]`: contenido IA (7×7 fichas, `contenido.js` + control de calidad `calidad.js`) → ilustraciones → PDF/muestra/portada → reel vertical y 1x1 con voz (`reel_auto.js` arma el guion solo) → subida a Render (verificada) → campaña WA **EN PAUSA** por Marketing API (`campana.js`, $5.000/día, Advantage+ 22-65, página Novika, 2 anuncios 9x16/1x1) → `info.json` con los IDs. Reanudable; informe en `guias-privadas/fabrica/<lote>/informe.md`. Uso completo: `docs/FABRICA_GUIAS.md`.
+- Texto: `gemini-3.1-pro-preview` directo a la API de Google con `GEMINI_API_KEY` (el proxy de `GEMINI_BASE_URL` responde 401).
+- **Tanda de prueba `prueba-14dic` (3 guías, 3/3 completas, ~38 min con 2 a la vez, ~US$3,3 de IA por guía: ~US$1 texto + ~US$2,3 en 57 ilustraciones):**
+  | Guía (slug) | Campaña (EN PAUSA) | Conjunto | Anuncios 9x16 / 1x1 |
+  | :-- | :-- | :-- | :-- |
+  | Aire Acondicionado Inverter (`aire-inverter`) | 120250900925440743 | 120250900925560743 | 120250900925900743 / 120250900926020743 |
+  | Presupuestos de Obra y APU (`presupuestos-obra`) | 120250901041230743 | 120250901041610743 | 120250901042170743 / 120250901043070743 |
+  | Cría y Engorde de Cerdos (`cerdos-engorde`) | 120250901132350743 | 120250901132430743 | 120250901132650743 / 120250901132770743 |
+  Las 3 guías están subidas a Render ($31.900, activas: el bot ya las vende por palabras clave) con los IDs en `info.json`. **Ninguna campaña está encendida: encenderlas (y a qué presupuesto) lo decide el dueño.**
+- Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
+- Código de la fábrica: commit local en `main`, **sin push** (requiere aprobación; un push reinicia el bot).
 
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).

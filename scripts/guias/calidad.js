@@ -9,7 +9,7 @@ const UNIDADES = 7, FICHAS = 7;
 // Largos máximos: salen de las guías que ya están a la venta (p90 + margen) para que todo quepa en una página
 const MAX = { titulo: 70, objetivo: 175, paso: 190, pasosTotal: 950, error: 230, dato: 230, consejo: 230, diagT: 24, diagD: 70, celda: 48 };
 const MIN = { objetivo: 40, paso: 25, error: 50, dato: 40, consejo: 40, escena: 40 };
-const RELLENO = /lorem ipsum|\bxxx\b|\btodo\b:|\[[^\]]*\]|\{[^}]*\}|insertar|texto aqu[ií]|placeholder|n\/a\b|\.\.\.\s*$/i;
+const RELLENO = /lorem ipsum|\bxxx\b|\btodo\b:|\[[^\]]*\]|\{[^}]*\}|insertar aqu[ií]|texto aqu[ií]|placeholder|n\/a\b|\.\.\.\s*$/i;
 
 const STOP = new Set('para como con los las del una uno unos unas que por sus son este esta estos estas desde entre sobre cada todo toda todos todas cual cuando donde hacer tener debe deben puede pueden segun más mas muy sin hasta antes despues tipo tipos'.split(' '));
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();

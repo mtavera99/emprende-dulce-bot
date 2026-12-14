@@ -160,7 +160,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Aire Acondicionado Inverter (`aire-inverter`) | 120250900925440743 | 120250900925560743 | 120250900925900743 / 120250900926020743 |
   | Presupuestos de Obra y APU (`presupuestos-obra`) | 120250901041230743 | 120250901041610743 | 120250901042170743 / 120250901043070743 |
   | Cría y Engorde de Cerdos (`cerdos-engorde`) | 120250901132350743 | 120250901132430743 | 120250901132650743 / 120250901132770743 |
-  Las 3 guías están subidas a Render ($31.900, activas: el bot ya las vende por palabras clave) con los IDs en `info.json`. **Ninguna campaña está encendida: encenderlas (y a qué presupuesto) lo decide el dueño.**
+  Las 3 guías están subidas a Render ($31.900, activas) con los IDs en `info.json`. **Las 3 campañas se ENCENDIERON el 14-dic tarde (aprobado por el dueño), $5.000/día cada una (+$15.000/día).** Anuncios en revisión de Meta al encender. Regla: se apaga la que llegue a ~$15.000 sin venta. Plan del dueño: llegar a ~10 guías de prueba a $5.000/día (~$50.000/día).
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
 - Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 

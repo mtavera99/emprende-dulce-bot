@@ -104,3 +104,16 @@ Biblioteca de anuncios, búsqueda "aprendia", ordenada por impresiones: se leyer
 - construcción (incluye NSR-10 de Colombia).
 
 **Límite del dato:** que haya copias y que un anuncio siga activo sugiere ventas, pero no las prueba.
+
+## Colombia, 14-dic-2026: qué guías siguen al aire
+Biblioteca de anuncios, búsqueda "aprendia", país Colombia, anuncios activos: ~370 resultados; se leyeron 356, de ellos 246 de la red AprendIA (datos crudos en `guias-privadas/fabrica/aprendia_co_14dic.json`, fuera de Git).
+**Criterio:** la red apaga en pocos días lo que no vende. Una guía que sigue activa desde octubre (6-9 semanas) y con 2 a 4 anuncios a la vez es la mejor señal pública de que vende. Lo lanzado en diciembre todavía es prueba y no prueba nada. Meta no publica gasto ni ventas.
+
+**Activas desde octubre en Colombia (señal fuerte):**
+- negocio y oficio: comida oriental al wok para vender (3 anuncios), arepas y masas de maíz (oct + copia nueva en nov), bloquetas/adoquines/prefabricados de concreto (2), reparación de equipos de sonido y amplificadores (3), reparación de tarjetas inverter (4, desde el 9-oct), mantenimiento de motos eléctricas y scooters (4), construcción con bambú y guadua (2), video con drones (3);
+- oficina y trámites: informática básica desde cero (3), contabilidad de pequeña empresa (3), contabilidad de empresas de transporte (3), contabilidad de clínicas (oct + nov), servicios públicos domiciliarios (facturas y reclamos, 3), pérdida de capacidad laboral y Juntas (3), Propiedad Horizontal Ley 675 (oct ×2 + nov);
+- técnico e ingeniería: procesos industriales (4), control de pozos (4), diseño geométrico vial (4), aceras y ciclovías (4), POT y normas urbanísticas (3), ingeniería económica (2), ergonomía REBA/RULA (2), huella de carbono (3), Mastercam, DJ, colorimetría.
+- noviembre con copias nuevas: potabilización de agua (4), RAS acueductos (2), OSINT (2), supervisor de seguridad privada (3), técnicas de ventas (2).
+- **Formato nuevo:** "¿todavía lo calculas a mano? plantilla en Excel" (avalúos IGAC, ceba de ganado, raciones, IATF bovina, inspección de bomberos, estados financieros, retención en la fuente), desde el 30-oct.
+
+**Ojo:** ellos también tienen activas desde octubre motos eléctricas y Propiedad Horizontal, que a nosotros no nos vendieron (Motos Eléctricas: $29.294 y 0 ventas; PH: 4 conversaciones). El tema solo no asegura la venta: pesan también el precio, el anuncio y el cierre por WhatsApp.

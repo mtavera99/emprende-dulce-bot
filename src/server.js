@@ -709,7 +709,7 @@ app.get('/api/diagnostico-ctwa', authPanel, (req, res) => {
   for (const l of conRef) for (const k of Object.keys(l.referral)) campos[k] = (campos[k] || 0) + 1;
   const tipos = {};
   for (const l of conRef) { const t = l.referral.source_type || '—'; tipos[t] = (tipos[t] || 0) + 1; }
-  res.json({ leads: leads.length, conReferral: conRef.length, conCtwaClid: conClid.length, camposDelReferral: campos, sourceType: tipos, ultimos: ultimosReferral });
+  res.json({ leads: leads.length, conReferral: conRef.length, conCtwaClid: conClid.length, camposDelReferral: campos, sourceType: tipos, ultimos: ultimosReferral, capi: { datasetChats: require('./metaCapi').DATASET_CHATS, ultimosEnvios: require('./metaCapi').ultimosEnvios } });
 });
 
 // ----------------------------------------------------------------------------

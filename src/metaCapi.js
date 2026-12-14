@@ -13,6 +13,31 @@ const crypto = require('crypto');
 const API_VERSION = 'v22.0';
 const DEFAULT_PIXEL_ID = '1620320046038812';
 
+// 14-dic: conjunto de datos de mensajes vinculado a la página Novika (el que Meta usa para atribuir
+// compras de anuncios Click-to-WhatsApp). Las compras con ctwa_clid se mandan también ahí.
+const DATASET_CHATS = (process.env.META_DATASET_CHATS || '1504528468309776').trim();
+const ultimosEnvios = []; // diagnóstico: resultado de los últimos envíos (sin datos personales)
+
+function registrar(r) {
+  ultimosEnvios.unshift({ at: new Date().toISOString(), ...r });
+  ultimosEnvios.length = Math.min(ultimosEnvios.length, 30);
+}
+
+async function enviarCopiaChats(event, cfg) {
+  if (!DATASET_CHATS || DATASET_CHATS === cfg.pixelId || event.action_source !== 'business_messaging') return;
+  const token = (process.env.META_CAPI_TOKEN_CHATS || cfg.token || '').trim();
+  try {
+    const res = await fetch(`https://graph.facebook.com/${API_VERSION}/${DATASET_CHATS}/events?access_token=${encodeURIComponent(token)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [event] })
+    });
+    const body = await res.json().catch(() => ({}));
+    registrar({ dataset: 'chats', evento: event.event_name, ok: res.ok, recibidos: body.events_received || 0, error: res.ok ? null : ((body.error && body.error.message) || `HTTP ${res.status}`).slice(0, 200) });
+    if (!res.ok) console.error('[META CAPI CHATS ERROR]', JSON.stringify(body).slice(0, 250));
+  } catch (err) {
+    registrar({ dataset: 'chats', evento: event.event_name, ok: false, error: err.message.slice(0, 200) });
+  }
+}
+
 function sha256(val) {
   return crypto.createHash('sha256').update(String(val || '').trim().toLowerCase()).digest('hex');
 }
@@ -102,6 +127,8 @@ async function sendPurchase({ phone, pedido, lead, producto }) {
       return { ok: false, status: res.status, error: body };
     }
     console.log(`[META CAPI] ✅ Purchase enviado (${value} ${currency}, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'}, events_received=${body.events_received})`);
+    registrar({ dataset: 'pixel', evento: 'Purchase', ok: true, ctwa: !!ctwaClid });
+    await enviarCopiaChats(event, cfg);
     return { ok: true, events_received: body.events_received, fbtrace_id: body.fbtrace_id };
   } catch (err) {
     console.error('[META CAPI ERROR]:', err.message);
@@ -160,6 +187,8 @@ async function sendInitiateCheckout({ phone, value, lead, producto, currency = '
       return { ok: false, status: res.status, error: body };
     }
     console.log(`[META CAPI] ✅ InitiateCheckout enviado (${val} ${currency}, ${prodId}, ctwa=${ctwaClid ? 'sí' : 'no'})`);
+    registrar({ dataset: 'pixel', evento: 'InitiateCheckout', ok: true, ctwa: !!ctwaClid });
+    await enviarCopiaChats(event, cfg);
     return { ok: true, events_received: body.events_received };
   } catch (err) {
     console.error('[META CAPI IC ERROR]:', err.message);
@@ -167,4 +196,4 @@ async function sendInitiateCheckout({ phone, value, lead, producto, currency = '
   }
 }
 
-module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256, datosUsuario };
+module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256, datosUsuario, ultimosEnvios, DATASET_CHATS };

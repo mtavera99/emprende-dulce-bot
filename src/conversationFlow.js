@@ -273,6 +273,8 @@ class ConversationFlow {
       store.saveLead(phone, { optOut: true, optOutAt: Date.now() });
       return await this.decir(phone, `Listo, no te escribo más 🙏 Si algún día lo quieres, me escribes por aquí y con gusto te ayudo.`);
     }
+    // 14-dic: "Ok" o "Gracias" justo después de pedir que no le escriban no reactiva los seguimientos
+    if (lead.optOut && /^((ok\w*|vale|listo|gracias|muchas|mil|bueno|dale|bendiciones|amen|igualmente|feliz|buen|dia|tarde|noche|que|este|bien)\s*)*$/.test(ventas.normalizar(text) || '')) return null;
     if (lead.optOut) store.saveLead(phone, { optOut: false });
 
     // B1. Moldes desde un número fuera de Colombia: embudo en dólares con link de pago de Whop (src/internacional.js)
@@ -311,7 +313,9 @@ class ConversationFlow {
         const pareceNombre = !esAfirmacion && !diceSinNit && text.length <= 80 && !/[?¿]/.test(text) && !/\d{5,}/.test(text) &&
           /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
           text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
-        const soloNombre = sinNitAplica && pareceNombre;
+        // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
+        const noEsNombre = /^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa)/.test(nk);
+        const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
@@ -732,7 +736,7 @@ class ConversationFlow {
 - NO escribas números de cuenta. Si el cliente quiere comprar o pagar, dice "lo quiero", "quiero mi plan/manual/pack", pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. NUNCA respondas "¡De una! Te lo dejo en..." sin enviar ${MARCA_PAGO}. No le preguntes otra vez si se los envías.
 ${lead.muestraEnviada
     ? `- La muestra gratis (${ventas.descripcionMuestra(producto)}) ya se le envió más arriba en el chat. No la vuelvas a ofrecer; si no la ve, dile que escriba "no me llegó".`
-    : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto) ? 'el enlace para generar tu documento de muestra personalizado' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
+    : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas'].includes(producto) ? 'una planilla de muestra con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
       const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
 ${intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
@@ -742,6 +746,8 @@ REGLAS:
 - Solo afirma lo que está en el CONTENIDO EXACTO. Si preguntan por algo que no está (una prenda, fotos reales, videos), dilo con honestidad y menciona lo más parecido que sí trae.
 ${opciones.comprador ? '- El único enlace que puedes escribir es su enlace personal. Nunca escribas corchetes como "[Link]". Nunca pidas correos.' : '- Nunca escribas enlaces ni corchetes como "[Link]". Nunca pidas correos.'}
 - No inventes datos de la empresa (ciudad, años, número de clientes) ni digas que hay un "sistema bancario".
+- Si preguntan si eres un bot o piden hablar con una persona o un asesor, di con honestidad que eres la asistente virtual y que una persona del equipo revisa este chat y le responde por aquí. Nunca digas que eres una persona ni que respondes "en persona".
+- Nunca prometas escribir o llamar a una hora o día concretos ("a las 2 te escribo"): di que quedas pendiente y que te escriba cuando pueda.
 ${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGuia(phone, internacional.guiaDe(phone, lead), lead) : internacional.reglasIA(phone, lead)) : reglasVenta}
 
 Conversación reciente:

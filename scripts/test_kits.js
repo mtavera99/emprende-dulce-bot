@@ -201,6 +201,27 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   o = await txt(M, 'Hola, quiero los +2.000 Moldes de Costura en PDF por $10.000 🧵', { source_id: '120250542591850743', headline: '+2.000 Moldes' });
   check(/2\.420 moldes/.test(todo(o)), 'moldes: pitch de siempre');
 
+  // 14-dic: saludos y frases no son el nombre del negocio; "Ok" tras "no me interesa" no reactiva
+  const N1 = '573100000091';
+  await txt(N1, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(N1, 'si');
+  o = await txt(N1, 'Buenas');
+  check(!o.some((e) => e.tipo === 'doc'), '"Buenas" no se toma como nombre del negocio');
+  o = await txt(N1, 'Yo tengo es una Drogueria');
+  check(!o.some((e) => e.tipo === 'doc'), '"Yo tengo es una Drogueria" no se toma como nombre');
+  o = await txt(N1, 'Carnes Don Pepe');
+  check(o.some((e) => e.tipo === 'doc') && /Don Pepe/.test((store.getLead(N1).muestraDatos || {}).nombre || ''), 'después sí toma el nombre real');
+  const N2 = '573100000092';
+  await txt(N2, '¡Hola! Quiero mi plan de saneamiento!');
+  o = await txt(N2, 'Gracias ya no me interesa');
+  check(store.getLead(N2).optOut && /no te escribo más/.test(todo(o)), 'no me interesa: opt-out');
+  o = await txt(N2, 'Ok');
+  check(store.getLead(N2).optOut && o.length === 0, '"Ok" después del opt-out: no responde ni reactiva');
+  o = await txt(N2, 'Ok muchas gracias');
+  check(store.getLead(N2).optOut, '"Ok muchas gracias": sigue en opt-out');
+  o = await txt(N2, 'Pensándolo bien sí quiero el plan');
+  check(!store.getLead(N2).optOut, 'si vuelve con interés real, se reactiva');
+
   console.log(fallos ? `\n✘ ${fallos} fallos` : '\n✔ todo correcto');
   process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

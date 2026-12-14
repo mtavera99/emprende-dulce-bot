@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-14 tarde (COT) — Claude Code (fábrica de guías PDF por tandas)
+**Última actualización:** 2026-12-14 tarde (COT) — Claude Code (Kit Visita de Bomberos + fábrica de guías)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -142,6 +142,13 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - **14-dic tarde (aprobado por el dueño): atribución de compras.** En 30 días Meta no atribuía ninguna compra a los anuncios. El 97 % de los leads trae `ctwa_clid` (diagnóstico en `GET /api/diagnostico-ctwa`), pero el dataset 1620320046038812 es un píxel web sin página ni WhatsApp vinculados. Se aceptaron las Condiciones de herramientas empresariales y se creó en "Emprende Dulce Ads" el dataset de mensajes **"Novika - Chats WhatsApp" (1504528468309776)**, vinculado a la página Novika. `src/metaCapi.js` manda además cada InitiateCheckout/Purchase con `ctwa_clid` a ese dataset (`META_DATASET_CHATS`, token `META_CAPI_TOKEN_CHATS` o `META_CAPI_TOKEN`); el resultado queda en el diagnóstico (`capi.ultimosEnvios`). La WABA está en el portafolio "Emprende Dulce". Revisar en 2-3 días si las campañas muestran compras; después evaluar campaña de Ventas de Sanidad.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
+
+## Kit Visita de Bomberos (14-dic) — producto `bomberos`, aprobado por el dueño
+- Plan de Emergencias y Contingencias 2026-2027 (`src/bomberos/`, mismo patrón que asambleas). **Kit Visita de Bomberos $49.900** (desc. $34.900, solo formatos con los datos del negocio) / **Llave en Mano $79.900** (desc. $59.900, además planillas con 12 meses fechados, señalización, simulacro, capacitación, cronograma, locativa y gas). Variables `PRECIO_BOMBEROS[_LLAVE]`, `PRECIO_DESCUENTO_BOMBEROS[_LLAVE]`. 13 documentos PDF + Word.
+- Muestra en el chat con **solo el nombre del negocio**: Lista de Chequeo para la Visita de Bomberos (PDF). Rutas `/prueba-bomberos`, `/acceso/:token/datos-bo`, `/bo/:token/...`. Prueba: `node scripts/test_bomberos.js` (32 comprobaciones).
+- **Regla de mensajes (del dueño):** nunca decir que emitimos el certificado/concepto de Bomberos ni que lo garantizamos, y tampoco decir "no damos el certificado" en anuncios. Ángulos: "¿te llega la visita de Bomberos?", "ten todo listo", "¿estás listo para la visita?". Si el cliente pregunta, la IA explica con naturalidad que la visita y el concepto los hace Bomberos y el kit deja lista la documentación.
+- **Campaña `[CO] Kit Visita de Bomberos - WA`** (Interacción → WhatsApp, Advantage+ CO 22-65, página Novika, $15.000/día): campaña 120250901162320743, conjunto 120250901162850743, 8 anuncios (Visita, Carpeta, Nombre, Asesor × 9x16/1x1): 120250901163360743, 120250901164700743, 120250901165610743, 120250901166680743, 120250901167170743, 120250901167790743, 120250901168180743, 120250901168270743. IDs en `metaIds` de bomberos. Creada con `node scripts/bomberos/campana.js` (todo en pausa; se enciende aparte). Regla: se apaga si gasta ~$40.000 sin venta.
+- Reels (voz Gemini, `reel.js --variante`) y escenas en `guias-privadas/salida/bomberos-ads/` (fuera de Git); páginas para reels e imágenes de catálogo con `scripts/bomberos/build_imagenes.js`.
 
 ## Fábrica de guías (14-dic) — `scripts/guias/fabrica.js`
 - Método decidido por el dueño: tandas de 10-20 guías hechas por IA, prueba a ~$5.000/día con tope ~$15.000 por guía, revisión diaria para apagar/escalar, guías por debajo del 15 % de la pauta.

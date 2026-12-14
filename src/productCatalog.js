@@ -133,7 +133,10 @@ const PRODUCTOS = {
     precioPropio: true,
     precio: Number(process.env.PRECIO_BOMBEROS) || 49900,
     precioDescuento: Number(process.env.PRECIO_DESCUENTO_BOMBEROS) || 34900,
-    metaIds: [],
+    metaIds: [
+      // [CO] Kit Visita de Bomberos - WA: campaña, conjunto y 8 anuncios (Visita, Carpeta, Nombre, Asesor × 9x16/1x1)
+      '120250901162320743', '120250901162850743', '120250901163360743', '120250901164700743', '120250901165610743', '120250901166680743', '120250901167170743', '120250901167790743', '120250901168180743', '120250901168270743'
+    ],
     keywords: /(bomberos|plan de emergencias?|plan de contingencias?|emergencias y contingencias|extintor(es)?|brigada de emergencias?|concepto (t[eé]cnico )?de bomberos|certificado de bomberos|seguridad humana|ruta de evacuaci[oó]n|simulacro)/i
   },
 

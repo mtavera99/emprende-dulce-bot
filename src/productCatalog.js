@@ -122,6 +122,21 @@ const PRODUCTOS = {
     keywords: /(arriendo|arrendamiento|arrendador|inquilino|ley\s*820|contrato de arriendo|pagar[eé].*arriendo|acta de entrega.*inmueble|codeudor|arrendar (mi|un) (apartamento|casa|local))/i
   },
 
+  // 🧯 KIT VISITA DE BOMBEROS (Plan de Emergencias y Contingencias del establecimiento)
+  // Dos planes (src/bomberos/planes.js): Kit Visita $49.900 ($34.900) y Llave en Mano $79.900 ($59.900)
+  bomberos: {
+    id: 'bomberos',
+    nombre: 'Kit Visita de Bomberos · Plan de Emergencias y Contingencias 2026-2027',
+    emoji: '🧯',
+    etiqueta: 'Bomberos',
+    color: '#b91c1c',
+    precioPropio: true,
+    precio: Number(process.env.PRECIO_BOMBEROS) || 49900,
+    precioDescuento: Number(process.env.PRECIO_DESCUENTO_BOMBEROS) || 34900,
+    metaIds: [],
+    keywords: /(bomberos|plan de emergencias?|plan de contingencias?|emergencias y contingencias|extintor(es)?|brigada de emergencias?|concepto (t[eé]cnico )?de bomberos|certificado de bomberos|seguridad humana|ruta de evacuaci[oó]n|simulacro)/i
+  },
+
   // 🏢 KIT ASAMBLEA DE PROPIEDAD HORIZONTAL (Ley 675 de 2001)
   asambleas: {
     id: 'asambleas',
@@ -341,6 +356,7 @@ const PIDE = {
   fotomultas: /\b(fotomultas?|foto multas?|comparendos?|simit|c-?038|ley 769|fotodeteccion|multas? de transito)\b/,
   arriendos: /\b(arriendos?|arrendamientos?|arrendadores?|inquilinos?|ley 820|contrato de arriendo)\b/,
   asambleas: /\b(asambleas?|propiedad horizontal|copropiedad(es)?|ley 675|quorum|consejo de administracion)\b/,
+  bomberos: /\b(bomberos?|plan de emergencias?|plan de contingencias?|extintor(es)?|brigada de emergencias?|seguridad humana|evacuacion|simulacro)\b/,
   odontologia: /\b(odontolog\w*|clinicas? dentales?|consultorios? (dentales?|odontolog\w*)|autoclaves?|3100|reps|ortodoncia|endodoncia|salud oral)\b/,
   drogueria: /\b(droguerias?|farmacias?|1403|regentes?|termohigrometros?|cadena de frio|inyectologia|recepcion tecnica)\b/,
   turismo: /\b(rnt|airbnb|glampings?|hoteles?|hostales?|viviendas? turisticas?|sostenibilidad|escnna|nts-ts|002|alojamientos?)\b/,
@@ -361,7 +377,7 @@ function productoPedido(texto) {
 }
 
 // Orden para las palabras clave: odontologia, drogueria, turismo y bioseguridad antes que sanidad.
-const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'asambleas', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
+const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'asambleas', 'bomberos', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'muebles', 'moldes', 'helados'];
 
 /**
  * Identifica el producto de una conversación entrante.

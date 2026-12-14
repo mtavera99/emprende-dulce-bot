@@ -203,13 +203,23 @@ function contenidoAsambleas() {
   };
 }
 
-const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia, fotomultas: contenidoFotomultas, arriendos: contenidoArriendos, asambleas: contenidoAsambleas };
+function contenidoBomberos() {
+  return {
+    titulo: 'Kit Visita de Bomberos · Plan de Emergencias', emoji: '🧯',
+    intro: 'Plan de emergencias, lista de chequeo de la visita, plan de evacuación, acta de brigada y planillas personalizados con los datos del negocio.',
+    nota: 'Los documentos se generan en PDF y Word editable con el nombre y NIT del negocio.',
+    items: [],
+  };
+}
+
+const CONTENIDOS = { moldes: contenidoMoldes, helados: contenidoHelados, muebles: contenidoMuebles, sanidad: contenidoSanidad, bioseguridad: contenidoBioseguridad, turismo: contenidoTurismo, drogueria: contenidoDrogueria, odontologia: contenidoOdontologia, fotomultas: contenidoFotomultas, arriendos: contenidoArriendos, asambleas: contenidoAsambleas, bomberos: contenidoBomberos };
 
 // Planes del producto del acceso
 function modPlanes(producto) {
   if (producto === 'fotomultas') return require('./fotomultas/planes');
   if (producto === 'arriendos') return require('./arriendos/planes');
   if (producto === 'asambleas') return require('./asambleas/planes');
+  if (producto === 'bomberos') return require('./bomberos/planes');
   if (producto === 'odontologia') return require('./odontologia/planes');
   if (producto === 'drogueria') return require('./drogueria/planes');
   if (producto === 'turismo') return require('./turismo/planes');

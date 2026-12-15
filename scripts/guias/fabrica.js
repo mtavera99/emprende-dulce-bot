@@ -52,7 +52,7 @@ if (HASTA && !PASOS.includes(HASTA)) { console.error(`--hasta debe ser uno de: $
 
 // Temas: completa con los valores por defecto del lote
 const temas = (lote.temas || []).map((t) => {
-  const base = { pais: lote.pais || 'Colombia', precio: lote.precio || 31900, precioDescuento: lote.precioDescuento || 24900, presupuesto: lote.presupuesto || 5000, paises: lote.paises || ['CO'] };
+  const base = { pais: lote.pais || 'Colombia', precio: lote.precio || 31900, precioDescuento: lote.precioDescuento || 24900, presupuesto: lote.presupuesto || 10000, paises: lote.paises || ['CO'] };
   const x = { ...base, ...t };
   x.tema = x.tema || x.titulo;
   x.slug = x.slug || slugify(x.tema);

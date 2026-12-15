@@ -1,6 +1,6 @@
 // Crea por Marketing API la campaña de WhatsApp de una guía, TODA EN PAUSA (campaña, conjunto y anuncios).
 // Encenderla lo decide el dueño en Ads Manager: este script nunca manda status ACTIVE.
-//   node scripts/guias/campana.js <slug> [--presupuesto 5000] [--paises CO] [--edad 22-65]
+//   node scripts/guias/campana.js <slug> [--presupuesto 10000] [--paises CO] [--edad 22-65]
 // Esquema (igual que Pollos / Motos Eléctricas): Interacción → WhatsApp, conversaciones, Advantage+ 22-65, página Novika,
 // 2 anuncios: reel vertical (9x16) y reel cuadrado (1x1). Token: META_ADS_TOKEN del .env (app Bot Novika).
 // Cada paso queda en salida/<slug>/campana.json: si algo falla, al repetir sigue donde iba.
@@ -80,7 +80,7 @@ async function esperarVideo(id, log) {
   throw new Error(`el video ${id} no quedó listo en 10 min`);
 }
 
-async function crearCampana(slug, { presupuesto = 5000, paises = ['CO'], edad = [22, 65], log = console.log } = {}) {
+async function crearCampana(slug, { presupuesto = 10000, paises = ['CO'], edad = [22, 65], log = console.log } = {}) {
   const fGuia = path.join(RAIZ, `${slug}.json`);
   const guia = JSON.parse(fs.readFileSync(fGuia, 'utf8'));
   const sal = path.join(RAIZ, 'salida', slug);
@@ -163,8 +163,8 @@ module.exports = { crearCampana, textoAnuncio };
 if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
   const slug = process.argv[2];
-  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 5000] [--paises CO]'); process.exit(1); }
-  crearCampana(slug, { presupuesto: Number(arg('presupuesto', 5000)), paises: arg('paises', 'CO').split(','), edad: arg('edad', '22-65').split('-').map(Number) })
+  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 10000] [--paises CO]'); process.exit(1); }
+  crearCampana(slug, { presupuesto: Number(arg('presupuesto', 10000)), paises: arg('paises', 'CO').split(','), edad: arg('edad', '22-65').split('-').map(Number) })
     .then((e) => console.log('Listo (todo EN PAUSA):', JSON.stringify(e)))
     .catch((e) => { console.error('Error:', e.message); process.exit(1); });
 }

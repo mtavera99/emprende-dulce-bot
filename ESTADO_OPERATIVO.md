@@ -160,8 +160,14 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - Reels (voz Gemini, `reel.js --variante`) y escenas en `guias-privadas/salida/bomberos-ads/` (fuera de Git); páginas para reels e imágenes de catálogo con `scripts/bomberos/build_imagenes.js`.
 
 ## Fábrica de guías (14-dic) — `scripts/guias/fabrica.js`
-- Método decidido por el dueño: tandas de 10-20 guías hechas por IA, prueba a ~$5.000/día con tope ~$15.000 por guía, revisión diaria para apagar/escalar, guías por debajo del 15 % de la pauta.
-- `node scripts/guias/fabrica.js guias-privadas/fabrica/lotes/<lote>.json [--campanas]`: contenido IA (7×7 fichas, `contenido.js` + control de calidad `calidad.js`) → ilustraciones → PDF/muestra/portada → reel vertical y 1x1 con voz (`reel_auto.js` arma el guion solo) → subida a Render (verificada) → campaña WA **EN PAUSA** por Marketing API (`campana.js`, $5.000/día, Advantage+ 22-65, página Novika, 2 anuncios 9x16/1x1) → `info.json` con los IDs. Reanudable; informe en `guias-privadas/fabrica/<lote>/informe.md`. Uso completo: `docs/FABRICA_GUIAS.md`.
+- Método decidido por el dueño: tandas de 10-20 guías hechas por IA, revisión diaria para apagar/escalar, guías por debajo del 15 % de la pauta.
+- **Regla de prueba nueva (aprobada por el dueño el 14-dic noche; reemplaza $5.000/día con corte en ~$15.000):**
+  - Presupuesto: **$10.000/día por guía**, máximo **~5 guías en prueba a la vez** (~$50.000/día). Cuando una se apaga, entra la siguiente en espera.
+  - **Etapa 1 (~$8.000 gastados):** si el costo por conversación pasa de ~$1.200, el anuncio no engancha → apagar o cambiar el reel.
+  - **Etapa 2 (~$15.000):** si ningún chat pidió precio o datos de pago (InitiateCheckout = 0) → apagar.
+  - **Etapa 3 (~$30.000):** 0 ventas → apagar; 1 venta → seguir hasta ~$45.000; 2 o más → escalar a $15.000–20.000/día y hacerle 2–3 reels más.
+  - Por qué: las guías cierran ~2,4 % de los chats (las buenas ~4 %, Piscicultura 4/97). A ~$650/conv, $15.000 son ~23 chats y una guía buena tiene ~40 % de probabilidad de no vender ninguna; con $30.000 baja a ~15 %. Cortar a 1,5–2x el costo por venta objetivo (~$20.000 para una guía de $31.900).
+- `node scripts/guias/fabrica.js guias-privadas/fabrica/lotes/<lote>.json [--campanas]`: contenido IA (7×7 fichas, `contenido.js` + control de calidad `calidad.js`) → ilustraciones → PDF/muestra/portada → reel vertical y 1x1 con voz (`reel_auto.js` arma el guion solo) → subida a Render (verificada) → campaña WA **EN PAUSA** por Marketing API (`campana.js`, $10.000/día, Advantage+ 22-65, página Novika, 2 anuncios 9x16/1x1) → `info.json` con los IDs. Reanudable; informe en `guias-privadas/fabrica/<lote>/informe.md`. Uso completo: `docs/FABRICA_GUIAS.md`.
 - Texto: `gemini-3.1-pro-preview` directo a la API de Google con `GEMINI_API_KEY` (el proxy de `GEMINI_BASE_URL` responde 401).
 - **Tanda de prueba `prueba-14dic` (3 guías, 3/3 completas, ~38 min con 2 a la vez, ~US$3,3 de IA por guía: ~US$1 texto + ~US$2,3 en 57 ilustraciones):**
   | Guía (slug) | Campaña (EN PAUSA) | Conjunto | Anuncios 9x16 / 1x1 |
@@ -178,6 +184,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Bloques y prefabricados (`bloques-concreto`) | 120250902442440743 | 120250902442600743 | 120250902442830743 / 120250902442860743 |
   | Reparación de audio (`reparacion-sonido`) | 120250902460230743 | 120250902460330743 | 120250902460700743 / 120250902460940743 |
   Sin terminar: `informatica-basica` (contenido), `contabilidad-pyme` (ilustraciones a medias), `capacidad-laboral` (sin contenido). Causa: **la clave de Gemini se quedó sin saldo prepagado (error 402)**; el dueño debe recargar en AI Studio. Después, repetir `node scripts/guias/fabrica.js guias-privadas/fabrica/lotes/t1-14dic.json` y sigue donde iba. IA gastada en la tanda: ~US$17.
+- **14-dic noche, regla aplicada a las 7 guías activas:** quedan 5 a **$10.000/día**: Arepas (1ra venta el 14-dic), Presupuestos y APU (7 conv, ~$350 c/u), Cerdos (4 conv, ~$470), Aire Inverter (3 conv, ~$590) y Wok (recién encendida). **En pausa en espera** (entran cuando se apague una): Bloques y Prefabricados (120250902442440743) y Reparación de Audio (120250902460230743).
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
 - Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 

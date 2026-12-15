@@ -5,7 +5,7 @@ Por cada tema sale: contenido (60 páginas, 49 fichas) escrito por IA, ilustraci
 `info.json` con palabras clave, reel vertical y 1x1 con voz, la guía subida a Render y, si se pide, la campaña
 de WhatsApp creada **EN PAUSA**.
 
-Método (decisión del dueño, 14-dic): tandas de 10-20 guías, prueba a ~$5.000/día con tope de ~$15.000 por guía,
+Método (decisión del dueño, 14-dic): tandas de 10-20 guías, prueba por etapas a $10.000/día (ver "Regla de prueba"),
 revisión diaria para apagar y escalar. **Encender las campañas lo decide el dueño**: la fábrica nunca enciende nada.
 
 ## Uso
@@ -90,7 +90,7 @@ ElevenLabs), música de los reels anteriores (`FABRICA_MUSICA` para otra), subt�
 ### Campaña (siempre EN PAUSA)
 - Token `META_ADS_TOKEN` del `.env` (app Bot Novika; vence el 8-feb-2027).
 - Cuenta Emprende Dulce Ads, objetivo Interacción → WhatsApp (conversaciones), conjunto Advantage+ 22-65 en `paises`,
-  página Novika + Instagram, presupuesto del lote ($5.000/día por defecto) en el conjunto.
+  página Novika + Instagram, presupuesto del lote ($10.000/día por defecto) en el conjunto.
 - 2 anuncios: reel vertical y reel 1x1, miniatura = portada del PDF, texto armado con el gancho, el problema y las
   5 viñetas del temario, precio y "MUESTRA GRATIS".
 - `campana.js` bloquea cualquier `status: ACTIVE` antes de llamar a Meta.
@@ -102,6 +102,13 @@ ElevenLabs), música de los reels anteriores (`FABRICA_MUSICA` para otra), subt�
 - Medido en la tanda de prueba del 14-dic (3 guías, 2 a la vez): contenido ~7,5 min, ilustraciones ~7 min (6 hilos),
   PDF 1,5-4 min, reels ~11-14 min (vertical + 1x1, lo más lento), subir ~10 s, campaña ~40 s. Unas 3 guías en ~40 min;
   una tanda de 15 guías, ~3-4 h. IA ~US$3,3 por guía (~US$1 texto, ~US$2,3 ilustraciones).
+
+## Regla de prueba (aprobada por el dueño el 14-dic noche; reemplaza $5.000/día con corte en ~$15.000)
+- Presupuesto: **$10.000/día por guía**, máximo **~5 guías en prueba a la vez** (~$50.000/día). Cuando una se apaga, entra la siguiente en espera.
+- **Etapa 1 (~$8.000 gastados):** si el costo por conversación pasa de ~$1.200, el anuncio no engancha → apagar o cambiar el reel.
+- **Etapa 2 (~$15.000):** si ningún chat pidió precio o datos de pago (InitiateCheckout = 0) → apagar.
+- **Etapa 3 (~$30.000):** 0 ventas → apagar; 1 venta → seguir hasta ~$45.000; 2 o más → escalar a $15.000–20.000/día y hacerle 2–3 reels más.
+- Por qué: las guías cierran ~2,4 % de los chats (las buenas ~4 %, Piscicultura 4/97). A ~$650/conv, $15.000 son ~23 chats y una guía buena tiene ~40 % de probabilidad de no vender ninguna; con $30.000 baja a ~15 %. Cortar a 1,5–2x el costo por venta objetivo (~$20.000 para una guía de $31.900).
 
 ## Reglas
 - El contenido de las guías, los lotes, informes y logs viven en `guias-privadas/` (fuera de Git: el repo es público).

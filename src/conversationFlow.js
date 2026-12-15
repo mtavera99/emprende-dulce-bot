@@ -314,7 +314,7 @@ class ConversationFlow {
           /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
           text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
         // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
-        const noEsNombre = /^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa)/.test(nk);
+        const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa)/.test(nk);
         const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
@@ -430,6 +430,10 @@ class ConversationFlow {
       return await this.enviarMuestra(phone, producto);
     }
     // Si ya vio el pitch/seguimiento y vuelve a escribir "quiero mi plan / manual / kit" sin hacer pregunta → enviar datos de pago directo
+    // 14-dic: si aún está en el gancho del kit (repite el saludo del anuncio), primero va la muestra, no las cuentas
+    if (kits.esKit(producto) && pitchYaEnviado && lead.step === 'GANCHO_ENVIADO' && !lead.muestraEnviada && !/[?¿]/.test(text) && /\bquiero (mi |el |la )?(plan|manual|kit|paquete|pack)\b/.test(ventas.normalizar(text))) {
+      return await this.enviarMuestra(phone, producto);
+    }
     if (pitchYaEnviado && !/[?¿]/.test(text) && /\bquiero (mi |el |la )?(plan|manual|kit|paquete|pack)\b/.test(ventas.normalizar(text)) && !/\b(info|informacion|saber|pregun|duda)\b/.test(ventas.normalizar(text))) {
       return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     }

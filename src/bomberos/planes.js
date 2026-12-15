@@ -32,7 +32,7 @@ function deMonto(monto) {
 function elegido(texto) {
   const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (/\b(llave|en mano|completo|total|plus|79\.?900|80\.?000|59\.?900|60\.?000|79\b|80\b|59\b|60\b)\b/.test(t)) return 'llave';
-  if (/\b(kit visita|visita de bomberos|personalizado|basico|sencillo|formatos|49\.?900|50\.?000|34\.?900|35\.?000|49\b|50\b|34\b|35\b)\b/.test(t)) return 'personalizado';
+  if (/\b(kit visita|personalizado|basico|sencillo|formatos|49\.?900|50\.?000|34\.?900|35\.?000|49\b|50\b|34\b|35\b)\b/.test(t)) return 'personalizado';
   return null;
 }
 

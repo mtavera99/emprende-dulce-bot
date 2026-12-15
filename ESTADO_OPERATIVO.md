@@ -161,7 +161,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Presupuestos de Obra y APU (`presupuestos-obra`) | 120250901041230743 | 120250901041610743 | 120250901042170743 / 120250901043070743 |
   | Cría y Engorde de Cerdos (`cerdos-engorde`) | 120250901132350743 | 120250901132430743 | 120250901132650743 / 120250901132770743 |
   Las 3 guías están subidas a Render ($31.900, activas) con los IDs en `info.json`. **Las 3 campañas se ENCENDIERON el 14-dic tarde (aprobado por el dueño), $5.000/día cada una (+$15.000/día).** Anuncios en revisión de Meta al encender. Regla: se apaga la que llegue a ~$15.000 sin venta. Plan del dueño: llegar a ~10 guías de prueba a $5.000/día (~$50.000/día).
-- **Tanda `t1-14dic` (14-dic noche, temas elegidos con la Biblioteca de anuncios: guías de AprendIA activas en Colombia desde octubre; ver `docs/ESTUDIO_GUIAS_PDF.md`).** 4 de 7 completas, subidas a Render y con campaña **EN PAUSA** a $5.000/día (falta el OK del dueño para encender):
+- **Tanda `t1-14dic` (14-dic noche, temas elegidos con la Biblioteca de anuncios: guías de AprendIA activas en Colombia desde octubre; ver `docs/ESTUDIO_GUIAS_PDF.md`).** 4 de 7 completas, subidas a Render; **campañas ENCENDIDAS el 14-dic noche (aprobado por el dueño)** a $5.000/día cada una (+$20.000/día). Regla: se apaga la que llegue a ~$15.000 sin venta:
   | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 |
   | :-- | :-- | :-- | :-- |
   | Wok y comida oriental (`comida-wok`) | 120250902176360743 | 120250902176440743 | 120250902177080743 / 120250902177360743 |

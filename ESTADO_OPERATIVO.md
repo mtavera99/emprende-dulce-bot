@@ -143,6 +143,13 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 
+## Regla de imágenes (14-dic noche, decisión del dueño)
+- **Las imágenes de guías, PDFs, portadas y creativos ya NO se generan con la API de Gemini (Nano Banana).** Se hacen en Chrome, en gemini.google.com con la cuenta del dueño (suscripción Google AI), y luego se descargan, recortan y ajustan con el flujo de siempre.
+- Motivo: del 1 al 14-dic las imágenes por API costaron ~COP 243.000 (58 % del gasto de Gemini) y dejaron sin saldo la clave compartida con el bot de BikerPro.
+- Solo las imágenes necesarias; revisar que no quede marca de agua visible. Si se llega al límite diario, se sigue al otro día, sin volver a la API.
+- La API de Gemini sigue sirviendo para texto y OCR.
+- **Scripts por cambiar (no modificados, falta confirmación):** `scripts/guias/ilustrar.js` (ilustraciones por API) y `scripts/guias/fabrica.js` (paso "ilustrar" de la fábrica, que lo llama). Hasta que se cambien, la fábrica no debe correr el paso de ilustraciones por API.
+
 ## Kit Visita de Bomberos (14-dic) — producto `bomberos`, aprobado por el dueño
 - Plan de Emergencias y Contingencias 2026-2027 (`src/bomberos/`, mismo patrón que asambleas). **Kit Visita de Bomberos $49.900** (desc. $34.900, solo formatos con los datos del negocio) / **Llave en Mano $79.900** (desc. $59.900, además planillas con 12 meses fechados, señalización, simulacro, capacitación, cronograma, locativa y gas). Variables `PRECIO_BOMBEROS[_LLAVE]`, `PRECIO_DESCUENTO_BOMBEROS[_LLAVE]`. 13 documentos PDF + Word.
 - Muestra en el chat con **solo el nombre del negocio**: Lista de Chequeo para la Visita de Bomberos (PDF). Rutas `/prueba-bomberos`, `/acceso/:token/datos-bo`, `/bo/:token/...`. Prueba: `node scripts/test_bomberos.js` (32 comprobaciones).

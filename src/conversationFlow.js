@@ -314,7 +314,7 @@ class ConversationFlow {
           /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
           text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
         // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
-        const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa)/.test(nk);
+        const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa|(la|el) (primera?|segunda?|uno|dos|1|2)\b|(la )?opcion\b|perfecto\b|de acuerdo\b|esta bien\b)|\bme parece (bien|perfect\w*|buen\w*)\b/.test(nk);
         const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
@@ -496,6 +496,13 @@ class ConversationFlow {
     // I. Pide fotos, catálogo, ejemplo o la muestra
     // Guías: la muestra va una vez (y un reenvío si dice que no le llegó, punto C3); después, "un ejemplo de sociales" lo responde la IA
     if (ventas.esPedidoMuestra(text) && !(producto === 'guias' && lead.muestraEnviada)) return await this.enviarMuestra(phone, producto);
+    // 15-dic, kits: "Generame una planilla gratis para ver" también es pedir la muestra (antes lo atendía la IA y prometía sin generarla)
+    {
+      const nm = ventas.normalizar(text);
+      if (kits.esKit(producto) && !lead.muestraEnviada && lead.step !== 'ESPERA_DATOS_MUESTRA' && !/\b(precio|precios|cuanto|valor|costo|vale)\b/.test(nm)
+        && (/\b(generame|generamela|generarme|armame|armamela|armarme|hazme|hagame|enviame|mandame|regalame|quiero|quisiera|me (das|da|regalas|regala))\b.{0,30}\b(planilla|muestra|documento|formato|ejemplo|lista|prueba)\b/.test(nm)
+          || /\b(planilla|documento|formato|lista|prueba) (gratis|de prueba|de muestra)\b/.test(nm))) return await this.enviarMuestra(phone, producto);
+    }
 
     // I2. Respuesta a los botones escrita a mano (si el celular no mostró los botones)
     const nt = ventas.normalizar(text);
@@ -832,8 +839,27 @@ Sofía:`;
           if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
           return await this.decir(phone, `La muestra gratis te la envié más arriba en este chat 👆 (${ventas.descripcionMuestra(producto)}). Si no la ves, escríbeme *no me llegó* y te la reenvío.`);
         }
+        // 15-dic, kits: la IA no genera la muestra. Si dice que la está armando ("Ya te estoy generando la planilla"), la arma el flujo de verdad
+        // (con el nombre si el cliente lo acaba de escribir; si no, se lo pide). Si la IA pide el nombre, el chat queda esperando los datos.
+        const lk = store.getLead(phone) || {};
+        if (kits.esKit(producto) && !lk.muestraEnviada) {
+          const na = ventas.normalizar(aiText);
+          if (ventas.iaGeneraMuestraKit(aiText)) {
+            console.warn(`[FLOW IA] La IA dijo que generaba la muestra del kit a +${phone}; la genera el flujo.`);
+            if (lk.step !== 'ESPERA_DATOS_MUESTRA') store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraOfrecidaAt: Date.now() });
+            const datos = kits.leerDatos(producto, userText);
+            if (datos) return await this.enviarMuestraChat(phone, producto, datos);
+            if (kits.info(producto, lk).soloNombre && ventas.pareceNombreNegocio(userText)) {
+              return await this.enviarMuestraChat(phone, producto, { nombre: userText.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+            }
+            return await this.enviarMuestra(phone, producto, { sinIntro: true });
+          }
+          if (lk.step !== 'ESPERA_DATOS_MUESTRA' && /\b(nombre (de|del) (tu|su) (negocio|panaderia|restaurante|establecimiento|local|empresa|salon|barberia|drogueria|consultorio|carniceria|conjunto|edificio)|(comparteme|compartame|regalame|regaleme|pasame|paseme|dime|digame|escribeme|escribame|enviame|mandame) (el|tu|su) nombre)\b/.test(na)) {
+            store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraSinNit: false, muestraOfrecidaAt: Date.now() });
+          }
+        }
         // Si ofreció la muestra, un "sí", "dale" o "me parece bien" la envía (punto J)
-        if (!lead.muestraEnviada && ventas.iaOfreceMuestra(aiText)) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
+        if (!lead.muestraEnviada && store.getLead(phone)?.step !== 'ESPERA_DATOS_MUESTRA' && ventas.iaOfreceMuestra(aiText)) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
       }
       await this.decir(phone, aiText);
     } catch (err) {

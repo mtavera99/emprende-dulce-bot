@@ -1290,6 +1290,22 @@ function iaDiceQueEnvio(texto) {
       && /\b(muestra|paginas de muestra|pdf de muestra|vista previa)\b/.test(f) && !/\b(pag(o|as|ues|ar|ado)|comprobante|transferencia|acceso|enlace)\b/.test(f));
 }
 
+// 15-dic, kits: la IA dice que está generando/armando la muestra ("Ya te estoy generando la planilla con los datos de X")
+function iaGeneraMuestraKit(texto) {
+  const n = normalizar(texto).replace(/[^.!\n]*\?/g, ' ');
+  return n.split(/[.!\n]/).some((f) => /\b(te (la |lo )?estoy (generando|armando|preparando)|ya (mismo )?te (la |lo )?(genero|armo|preparo|estoy generando|estoy armando)|(generandote|armandote|preparandote) (la|tu|el)|ya (mismo )?(se )?(genera|arma) (la|tu))\b/.test(f)
+    && /\b(planilla|muestra|lista de chequeo|convocatoria|documento|formato|acta|diagnostico)\b/.test(f) && !/\b(pag(o|as|ues|ar|ado)|comprobante|transferencia|apenas)\b/.test(f));
+}
+// Texto que parece solo el nombre de un negocio ("Carnes finas shadday"), no una frase
+function pareceNombreNegocio(texto) {
+  const t = String(texto || '').trim();
+  const nk = normalizar(t);
+  if (t.length < 3 || t.length > 80 || /[?¿]/.test(t) || /\d{5,}/.test(t) || t.split(/\s+/).length > 8) return false;
+  if (!/^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(t) || !/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(t)) return false;
+  if (/\b(me parece|opcion|de acuerdo|esta bien)\b|^(la|el) (primera?|segunda?|uno|dos|1|2)\b/.test(nk)) return false;
+  return !/^((aun|todavia) no\b|no\b|si\b|ok|okay|listo|dale|claro|bueno|gracias|hola|buenas|buenos|buen dia|perfecto|genial|de una|quiero|me interesa|me gustaria|yo\b|tengo\b|soy\b|es (un|una|el|la)\b|el plan|plan de|precio|info|prueba|espere?\b|un momento)/.test(nk);
+}
+
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"
 // Respuesta automática de WhatsApp Business ("Gracias por tu mensaje. En este momento no podemos responder…")
 function esRespuestaAutomatica(texto) {
@@ -1359,5 +1375,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

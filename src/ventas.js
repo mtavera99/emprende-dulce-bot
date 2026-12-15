@@ -1284,7 +1284,10 @@ function iaOfreceMuestra(texto) {
 function iaDiceQueEnvio(texto) {
   // Sin las preguntas ("¿Quieres que te envíe…?") ni el subjuntivo "que te envíe", que sin tildes se escribe igual que "te envié"
   const n = normalizar(texto).replace(/¿[^?]*\?/g, ' ').replace(/[^.!?]*\?/g, ' ').replace(/\b(que|si) te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparta|comparti)\b/g, ' ');
-  return /\b(te (lo |la |los |las )?acabo de (enviar|mandar|reenviar|adjuntar|compartir)|te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparti)|ya (el sistema )?te (lo |la |los |las )?(envie|envio|mande|mando|reenvie|reenvio|adjunte|adjunto)|el sistema te (lo |la |los |las )?(envio|mando|adjunto)|te (lo |la |los |las )?(estoy enviando|reenvio|adjunto)|aqui (te )?(va|van|tienes) (el|la|los|las) (patron|molde|muestra|pdf|archivo|ficha|plano))\b/.test(n);
+  return /\b(te (lo |la |los |las )?acabo de (enviar|mandar|reenviar|adjuntar|compartir)|te (lo |la |los |las )?(envie|mande|reenvie|adjunte|comparti)|ya (el sistema )?te (lo |la |los |las )?(envie|envio|mande|mando|reenvie|reenvio|adjunte|adjunto)|el sistema te (lo |la |los |las )?(envio|mando|adjunto)|te (lo |la |los |las )?(estoy enviando|reenvio|adjunto)|aqui (te )?(va|van|tienes) (el|la|los|las) (patron|molde|muestra|pdf|archivo|ficha|plano))\b/.test(n)
+    // 15-dic: "Ya mismo el sistema te comparte la muestra en PDF" (promesa en presente/futuro, solo si habla de la muestra y no del pago)
+    || n.split(/[.!\n]/).some((f) => /\b(ya mismo|enseguida|ahorita|ahora mismo|en un momento|de una|el sistema)\b.{0,30}\bte (lo |la |los |las )?(envio|envia|mando|manda|comparto|comparte|paso|pasa|llega|llegan|enviare|enviara|compartira|mandare|mandara)\b/.test(f)
+      && /\b(muestra|paginas de muestra|pdf de muestra|vista previa)\b/.test(f) && !/\b(pag(o|as|ues|ar|ado)|comprobante|transferencia|acceso|enlace)\b/.test(f));
 }
 
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"

@@ -23,15 +23,22 @@ function registrar(r) {
   ultimosEnvios.length = Math.min(ultimosEnvios.length, 30);
 }
 
+const PAGINA_CHATS = (process.env.META_PAGE_ID_NOVIKA || '1394511833743138').trim();
 async function enviarCopiaChats(event, cfg) {
   if (!DATASET_CHATS || DATASET_CHATS === cfg.pixelId || event.action_source !== 'business_messaging') return;
   const token = (process.env.META_CAPI_TOKEN_CHATS || cfg.token || '').trim();
+  // Este dataset está vinculado a la página Novika (no a la WABA): Meta exige page_id en user_data
+  // y rechaza un whatsapp_business_account_id que no esté vinculado (error 2804115/2804116).
+  const user_data = { ...event.user_data, page_id: PAGINA_CHATS };
+  delete user_data.whatsapp_business_account_id;
+  const ev = { ...event, user_data };
   try {
     const res = await fetch(`https://graph.facebook.com/${API_VERSION}/${DATASET_CHATS}/events?access_token=${encodeURIComponent(token)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [event] })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [ev] })
     });
     const body = await res.json().catch(() => ({}));
-    registrar({ dataset: 'chats', evento: event.event_name, ok: res.ok, recibidos: body.events_received || 0, error: res.ok ? null : ((body.error && body.error.message) || `HTTP ${res.status}`).slice(0, 200) });
+    const e = body.error || {};
+    registrar({ dataset: 'chats', evento: event.event_name, ok: res.ok, recibidos: body.events_received || 0, error: res.ok ? null : (e.error_user_msg || e.message || `HTTP ${res.status}`).slice(0, 200) });
     if (!res.ok) console.error('[META CAPI CHATS ERROR]', JSON.stringify(body).slice(0, 250));
   } catch (err) {
     registrar({ dataset: 'chats', evento: event.event_name, ok: false, error: err.message.slice(0, 200) });

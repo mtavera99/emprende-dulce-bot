@@ -195,4 +195,4 @@ function anuncioValido(v) {
   return /^(\d{6,25}|todos|sin_anuncio)$/.test(s) ? s : null;
 }
 
-module.exports = { exportarTexto, resumenPorAnuncio, anuncioValido, limpiarTexto, telOculto, NOMBRES_ANUNCIO, SIN_ANUNCIO };
+module.exports = { exportarTexto, resumenPorAnuncio, anuncioValido, limpiarTexto, telOculto, embudo, NOMBRES_ANUNCIO, SIN_ANUNCIO };

@@ -378,9 +378,11 @@ app.post('/webhook', async (req, res) => {
 // ----------------------------------------------------------------------------
 // 4. Panel Web Administrativo
 // ----------------------------------------------------------------------------
-app.get('/panel', authPanel, (req, res) => {
+app.get('/panel', authPanel, async (req, res) => {
   const aviso = req.query.aviso || '';
-  res.send(panel.render(aviso));
+  // Pauta de Meta (opcional): solo si están META_ADS_TOKEN y META_AD_ACCOUNT; espera máx. ~3,5 s
+  const pautas = await panel.cargarPauta();
+  res.send(panel.render(aviso, { pautas }));
 });
 
 // 5. Visor de Chat Individual

@@ -22,6 +22,16 @@ function horaCorta(ms) {
   });
 }
 
+function diaCorto(ms) {
+  if (!ms) return '';
+  return new Date(ms).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function tituloGuia(slug) {
+  const g = require('./guias/catalogo').get(slug);
+  return (g && g.titulo) || String(slug).replace(/-/g, ' ');
+}
+
 // Las imágenes guardadas en el disco del bot se sirven por /panel/media y piden el token
 function conToken(url, tk) {
   if (!url || !String(url).startsWith('/panel/media/')) return url;
@@ -37,230 +47,223 @@ function renderChat(phone, aviso = '') {
   const pedido = store.obtenerPedidoPorTelefono(phone);
   const settings = store.getSettings();
 
+  const lead = store.getLead(phone) || {};
+  const info = productCatalog.infoProducto(lead.producto);
+  const o = store.origenDeLead(lead);
+  const acc = accesos.deTelefono(phone)[0];
+  const host = process.env.RENDER_EXTERNAL_URL || '';
+  const guia = lead.producto === 'guias' && lead.guia ? tituloGuia(lead.guia) : '';
+  const pend = store.pedidosDeTelefono(phone).some((p) => p.status === 'PENDIENTE');
+  const opts = Object.keys(productCatalog.PRODUCTOS).map((id) => { const i = productCatalog.infoProducto(id); return `<option value="${esc(id)}" ${id === (lead.producto || 'helados') ? 'selected' : ''}>${i.emoji} ${esc(i.etiqueta)}</option>`; }).join('');
+  const estado = lead.status === 'PAGADO' ? ['ok', '💰 Pagó'] : lead.status === 'ESPERA_PAGO' ? ['warn', '💳 Recibió datos de pago'] : lead.muestraEnviada ? ['info', '📄 Recibió la muestra'] : null;
+
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>💬 Chat con ${esc(nombre)} · Emprende Dulce</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <title>Chat · ${esc(nombre)}</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --card: #151c28;
-      --border: #222f44;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --green: #10b981;
-      --green-bg: rgba(16, 185, 129, 0.12);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.12);
-      --red: #ef4444;
-      --blue: #38bdf8;
-      --chat-in: #1c2637;
-      --chat-out: #064e3b;
+      color-scheme: light dark;
+      --bg: #f4f6fb; --card: #ffffff; --card2: #f1f4f9; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
+      --green: #059669; --green-bg: #d1fae5; --amber: #b45309; --amber-bg: #fef3c7; --red: #dc2626; --blue: #2563eb; --blue-bg: #dbeafe;
+      --accent: #10b981; --on-accent: #052e1c; --nav: rgba(255,255,255,.94); --input: #ffffff;
+      --chat-bg: #eef1f6; --in: #ffffff; --out: #d9fbe8; --op: #dbe7ff;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f17; --card: #141b27; --card2: #1a2333; --border: #253247; --text: #eef2f7; --muted: #94a3b8;
+        --green: #34d399; --green-bg: rgba(52,211,153,.14); --amber: #fbbf24; --amber-bg: rgba(251,191,36,.14); --red: #f87171; --blue: #60a5fa; --blue-bg: rgba(96,165,250,.14);
+        --accent: #34d399; --on-accent: #052e1c; --nav: rgba(13,19,29,.95); --input: #0b0f17;
+        --chat-bg: #080c13; --in: #1a2333; --out: #0b3b2c; --op: #1e2f5c;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+    a { color: inherit; }
+    .meta { font-size: .8rem; color: var(--muted); }
+    .aviso { background: var(--green-bg); color: var(--green); padding: 10px 16px; font-size: .9rem; font-weight: 700; }
 
-    header { background: #0f1622; border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
-    .header-left { display: flex; align-items: center; gap: 12px; }
-    .back-btn { background: var(--card); border: 1px solid var(--border); color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; }
-    .user-meta h2 { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .user-meta span { font-size: 0.78rem; color: var(--muted); }
+    header { background: var(--nav); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; flex-shrink: 0; }
+    .top { display: flex; align-items: center; gap: 8px; max-width: 960px; margin: 0 auto; }
+    .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); display: grid; place-items: center; font-size: 1.15rem; text-decoration: none; cursor: pointer; color: var(--text); flex-shrink: 0; font-family: inherit; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.1rem; background: var(--card2); border: 2px solid var(--c); flex-shrink: 0; }
+    .who { flex: 1; min-width: 0; }
+    .who b { display: block; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who span { font-size: .78rem; color: var(--muted); }
+    .estado-bot { height: 44px; border-radius: 12px; padding: 0 12px; font-weight: 800; font-size: .8rem; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .estado-bot.activo { background: var(--green-bg); color: var(--green); }
+    .estado-bot.pausado { background: var(--amber-bg); color: var(--amber); }
 
-    .header-actions { display: flex; align-items: center; gap: 8px; }
-    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; text-decoration: none; cursor: pointer; border: none; }
-    .btn-amber { background: var(--amber); color: #000; }
-    .btn-green { background: var(--green); color: #000; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; max-width: 960px; margin: 8px auto 0; }
+    .tag { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; font-weight: 750; padding: 3px 9px; border-radius: 999px; background: var(--card2); color: var(--muted); border: 1px solid var(--border); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+    .tag.ok { background: var(--green-bg); color: var(--green); border-color: transparent; }
+    .tag.warn { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
+    .tag.info { background: var(--blue-bg); color: var(--blue); border-color: transparent; }
 
-    /* Order snippet banner */
-    .order-banner { background: #0d141f; border-bottom: 1px solid var(--border); padding: 8px 16px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; }
+    /* Panel de acciones (se abre con ⚙️) */
+    .acciones { display: none; max-width: 960px; margin: 10px auto 0; max-height: 60vh; overflow-y: auto; }
+    .acciones.on { display: grid; gap: 10px; }
+    .caja { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+    .caja h4 { font-size: .85rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    input, select { font: inherit; font-size: 16px; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-height: 44px; width: 100%; }
+    input[type=checkbox] { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
+    .chk { display: flex; gap: 8px; align-items: center; font-size: .85rem; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 16px; border-radius: 12px; font: inherit; font-size: .9rem; font-weight: 800; text-decoration: none; cursor: pointer; border: 1px solid transparent; width: 100%; }
+    .btn-green { background: var(--accent); color: var(--on-accent); }
+    .btn-amber { background: var(--amber-bg); color: var(--amber); }
+    .btn-ghost { background: var(--card2); color: var(--text); border-color: var(--border); }
 
-    /* Chat messages scrollable area */
-    .chat-body { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 10px; background: #080c13; }
-    .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.4; position: relative; word-break: break-word; }
-    .msg.client { align-self: flex-start; background: var(--chat-in); border-bottom-left-radius: 2px; }
-    .msg.bot { align-self: flex-end; background: var(--chat-out); border-bottom-right-radius: 2px; }
-    .msg.operator { align-self: flex-end; background: #1e3a8a; border-bottom-right-radius: 2px; }
-    .msg-time { font-size: 0.68rem; opacity: 0.6; text-align: right; margin-top: 4px; }
-    .msg-badge { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; margin-bottom: 4px; font-weight: 700; }
-    .msg img { max-width: 100%; max-height: 300px; border-radius: 6px; margin-top: 6px; cursor: pointer; }
+    .order-banner { background: var(--card); border-bottom: 1px solid var(--border); padding: 8px 12px; font-size: .85rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+    .order-banner form { display: inline; }
+    .order-banner .btn { width: auto; min-height: 40px; padding: 6px 12px; font-size: .8rem; }
 
-    /* Quick snippets */
-    .snippets-bar { background: #0f1622; padding: 6px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .chip { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; transition: 0.15s ease; }
-    .chip:hover { color: #fff; background: var(--border); }
+    .chat-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; background: var(--chat-bg); }
+    .chat-inner { max-width: 960px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .msg { max-width: 86%; padding: 8px 12px; border-radius: 16px; font-size: .92rem; line-height: 1.4; word-break: break-word; box-shadow: 0 1px 1px rgba(0,0,0,.06); }
+    .msg.client { align-self: flex-start; background: var(--in); border-bottom-left-radius: 4px; }
+    .msg.bot { align-self: flex-end; background: var(--out); border-bottom-right-radius: 4px; }
+    .msg.operator { align-self: flex-end; background: var(--op); border-bottom-right-radius: 4px; }
+    .msg .txt { white-space: pre-wrap; }
+    .msg-badge { font-size: .66rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 2px; font-weight: 800; white-space: normal; }
+    .msg-time { font-size: .68rem; color: var(--muted); text-align: right; margin-top: 2px; }
+    .msg img { max-width: 100%; max-height: 300px; border-radius: 10px; margin-top: 6px; cursor: zoom-in; display: block; }
+    .dia { align-self: center; font-size: .72rem; font-weight: 800; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; margin: 6px 0; }
 
-    /* Chat input footer */
-    footer { background: #0f1622; border-top: 1px solid var(--border); padding: 12px 16px; }
-    .chat-form { display: flex; gap: 10px; }
-    .chat-input { flex: 1; background: #080c13; border: 1px solid var(--border); color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; outline: none; }
+    .snippets-bar { background: var(--card); padding: 8px 10px 0; display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-shrink: 0; border-top: 1px solid var(--border); }
+    .snippets-bar::-webkit-scrollbar { display: none; }
+    .chip { flex-shrink: 0; background: var(--card2); border: 1px solid var(--border); color: var(--text); min-height: 36px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+
+    footer { background: var(--card); padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); flex-shrink: 0; }
+    .chat-form { display: flex; gap: 8px; max-width: 960px; margin: 0 auto; align-items: flex-end; }
+    .chat-input { flex: 1; min-height: 46px; max-height: 140px; resize: none; border-radius: 22px; padding: 11px 16px; font: inherit; font-size: 16px; color: var(--text); background: var(--input); border: 1px solid var(--border); outline: none; }
     .chat-input:focus { border-color: var(--blue); }
-    .send-btn { background: var(--blue); color: #000; font-weight: 700; padding: 0 18px; border-radius: 8px; border: none; cursor: pointer; }
-    .send-btn:hover { filter: brightness(1.1); }
-
-    @media (max-width: 600px) {
-      header {
-        padding: 8px 12px;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
-      }
-      .header-left {
-        justify-content: space-between;
-        width: 100%;
-      }
-      .header-actions {
-        width: 100%;
-      }
-      .header-actions form, .header-actions .btn {
-        width: 100%;
-        justify-content: center;
-        padding: 8px;
-      }
-      .msg {
-        max-width: 90%;
-      }
-      footer {
-        padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-      }
-      .chat-input {
-        font-size: 16px !important;
-      }
-    }
+    .send-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 1.2rem; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+    @media (min-width: 720px) { .msg { max-width: 70%; } .acciones.on { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
 <body>
 
-  ${aviso ? `<div style="background: #064e3b; color: #d1fae5; padding: 10px 16px; font-size: 0.9rem; font-weight: 600;">${esc(aviso)}</div>` : ''}
+  ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
   <header>
-    <div class="header-left">
-      <a href="/panel?token=${esc(tk)}#chats" class="back-btn">← Volver al Panel</a>
-      <div class="user-meta">
-        <h2>
-          ${esc(nombre)}
-          ${esPausado ? '<span style="font-size: 0.75rem; color: var(--amber); background: var(--amber-bg); padding: 2px 8px; border-radius: 999px;">⏸️ Bot Silenciado</span>' : '<span style="font-size: 0.75rem; color: var(--green); background: var(--green-bg); padding: 2px 8px; border-radius: 999px;">🟢 Bot Activo</span>'}
-        </h2>
-        <span>Teléfono: +${esc(phone)}</span>
-        ${(() => {
-          const lead = store.getLead(phone) || {};
-          const i = productCatalog.infoProducto(lead.producto);
-          const o = store.origenDeLead(lead);
-          const a = accesos.deTelefono(phone)[0];
-          const host = process.env.RENDER_EXTERNAL_URL || '';
-          return `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 0.75rem;">
-            <span style="background:${i.color}22;color:${i.color};border:1px solid ${i.color}66;padding:2px 8px;border-radius:999px;font-weight:700;">${i.emoji} ${esc(i.etiqueta)}</span>
-            <span style="background:#1e293b;color:#93c5fd;border:1px solid #334155;padding:2px 8px;border-radius:999px;">${esc(o.canal)}${o.detalle ? ' · ' + esc(o.detalle) : ''}</span>
-            ${a ? `<span style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:2px 8px;border-radius:999px;">${a.tipo === 'prueba' ? '🤝 Prueba' : '🔑 Acceso'} ${a.activo ? '' : '(desactivado) '}· ${a.vistas || 0} visitas · ${a.descargas || 0} descargas · <a style="color:#c4b5fd" target="_blank" href="${host}/${a.tipo === 'prueba' ? 'prueba' : 'acceso'}/${esc(a.token)}">abrir</a></span>` : ''}
-          </div>`;
-        })()}
+    <div class="top">
+      <a href="/panel?token=${esc(tk)}#chats" class="icon-btn" title="Volver al panel">←</a>
+      <div class="avatar" style="--c:${info.color}">${info.emoji}</div>
+      <div class="who">
+        <b>${esc(nombre)}</b>
+        <span>+${esc(phone)}</span>
       </div>
+      <form method="POST" action="/api/chats/${esc(phone)}/pausar?token=${esc(tk)}" style="margin:0">
+        <input type="hidden" name="pausar" value="${esPausado ? '0' : '1'}">
+        <button type="submit" class="estado-bot ${esPausado ? 'pausado' : 'activo'}" title="${esPausado ? 'Reanudar el bot' : 'Silenciar el bot (atención humana)'}">
+          ${esPausado ? '⏸️ Pausado' : '🟢 Activo'}
+        </button>
+      </form>
+      <button type="button" class="icon-btn" id="btnAcc" onclick="toggleAcc()" title="Acciones">⚙️</button>
+    </div>
+    <div class="tags">
+      <span class="tag" style="--c:${info.color}"><i></i>${info.emoji} ${esc(info.etiqueta)}${guia ? ` · ${esc(guia)}` : ''}</span>
+      ${estado ? `<span class="tag ${estado[0]}">${estado[1]}</span>` : ''}
+      <span class="tag info">${esc(o.canal)}${o.detalle ? ' · ' + esc(o.detalle) : ''}</span>
+      ${acc ? `<span class="tag">${acc.tipo === 'prueba' ? '🤝 Prueba' : '🔑 Acceso'} ${acc.activo ? '' : '(desactivado) '}· ${acc.vistas || 0} visitas · ${acc.descargas || 0} descargas · <a target="_blank" href="${host}/${acc.tipo === 'prueba' ? 'prueba' : 'acceso'}/${esc(acc.token)}">abrir</a></span>` : ''}
     </div>
 
-    <div class="header-actions" style="flex-wrap: wrap; gap: 8px;">
-      ${(() => {
-        const lead = store.getLead(phone) || {};
-        const opts = Object.keys(productCatalog.PRODUCTOS).map((id) => { const i = productCatalog.infoProducto(id); return `<option value="${esc(id)}" ${id === (lead.producto || 'helados') ? 'selected' : ''}>${i.emoji} ${esc(i.etiqueta)}</option>`; }).join('');
-        const pend = store.pedidosDeTelefono(phone).some((p) => p.status === 'PENDIENTE');
-        return `
-      <form method="POST" action="/api/chats/${esc(phone)}/dar-acceso?token=${esc(tk)}" onsubmit="return confirm('¿Desbloquear el acceso completo y enviarle su enlace personal por WhatsApp?');" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-        <select name="producto" style="background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">${opts}</select>
-        <select name="plan" style="background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">
-          <option value="">Plan: auto (según monto)</option>
-          <option value="basico" ${lead.plan === 'basico' ? 'selected' : ''}>🧵 Moldes Básico</option>
-          <option value="emprendedor" ${lead.plan === 'emprendedor' ? 'selected' : ''}>⭐ Moldes Emprendedor</option>
-          <option value="master" ${lead.plan === 'master' ? 'selected' : ''}>👑 Moldes Taller Master</option>
-          <option value="personalizado" ${lead.plan === 'personalizado' ? 'selected' : ''}>📋 Sanidad Personalizado</option>
-          <option value="llave" ${lead.plan === 'llave' ? 'selected' : ''}>🔑 Sanidad Llave en Mano</option>
-        </select>
-        <input type="number" name="amount" placeholder="Monto COP (ej. 17000)" min="0" step="100" style="width: 145px; background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;">
-        <label style="font-size: 0.75rem; color: #cbd5e1; display: flex; gap: 4px; align-items: center;"><input type="checkbox" name="venta" value="1" checked> Registrar como venta${pend ? ' (tiene pedido pendiente)' : ''}</label>
+    <div class="acciones" id="acciones">
+      <form method="POST" action="/api/chats/${esc(phone)}/dar-acceso?token=${esc(tk)}" class="caja" onsubmit="return confirm('¿Desbloquear el acceso completo y enviarle su enlace personal por WhatsApp?');">
+        <h4>🔓 Dar acceso completo</h4>
+        <div class="grid2">
+          <select name="producto">${opts}</select>
+          <select name="plan">
+            <option value="">Plan: auto (según monto)</option>
+            <option value="basico" ${lead.plan === 'basico' ? 'selected' : ''}>🧵 Moldes Básico</option>
+            <option value="emprendedor" ${lead.plan === 'emprendedor' ? 'selected' : ''}>⭐ Moldes Emprendedor</option>
+            <option value="master" ${lead.plan === 'master' ? 'selected' : ''}>👑 Moldes Taller Master</option>
+            <option value="personalizado" ${lead.plan === 'personalizado' ? 'selected' : ''}>📋 Sanidad Personalizado</option>
+            <option value="llave" ${lead.plan === 'llave' ? 'selected' : ''}>🔑 Sanidad Llave en Mano</option>
+          </select>
+        </div>
+        <input type="number" name="amount" placeholder="Monto en pesos (opcional, ej. 31900)" min="0" step="100" inputmode="numeric">
+        <label class="chk"><input type="checkbox" name="venta" value="1" checked> Registrar como venta${pend ? ' (tiene pedido pendiente)' : ''}</label>
         <button type="submit" class="btn btn-green">🔓 Dar acceso completo</button>
       </form>
-      <form method="POST" action="/api/chats/${esc(phone)}/extender-prueba?token=${esc(tk)}" style="display: flex; gap: 6px; align-items: center;">
+      <form method="POST" action="/api/chats/${esc(phone)}/extender-prueba?token=${esc(tk)}" class="caja">
+        <h4>⏱ Reabrir prueba</h4>
         <input type="hidden" name="producto" value="${esc(lead.producto || 'helados')}">
-        <select name="minutos" style="background: #0b0f17; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 8px;"><option value="60">1 hora</option><option value="1440">24 horas</option></select>
+        <select name="minutos"><option value="60">1 hora</option><option value="1440">24 horas</option></select>
         <button type="submit" class="btn btn-amber">⏱ Reabrir prueba</button>
-      </form>`;
-      })()}
-      <form method="POST" action="/api/chats/${esc(phone)}/pausar?token=${esc(tk)}">
-        <input type="hidden" name="pausar" value="${esPausado ? '0' : '1'}">
-        <button type="submit" class="btn ${esPausado ? 'btn-green' : 'btn-amber'}">
-          ${esPausado ? '▶️ Reanudar Bot' : '⏸️ Silenciar Bot (Atención Humana)'}
-        </button>
       </form>
     </div>
   </header>
 
   ${pedido ? `
     <div class="order-banner">
-      <div>
-        Pedido: <b>${esc(pedido.id)}</b> · Monto: <b style="color: var(--green);">${pedido.amount ? '$' + Number(pedido.amount).toLocaleString('es-CO') : '$10.000'}</b> ·
-        Estado: <b>${esc(pedido.status)}</b>
-      </div>
+      <div>Pedido <b>${esc(pedido.id)}</b> · <b style="color: var(--green);">${pedido.amount ? '$' + Number(pedido.amount).toLocaleString('es-CO') : '$10.000'}</b> · ${esc(pedido.status)}</div>
       <div>
         ${pedido.status === 'PENDIENTE' ? `
-          <form method="POST" action="/api/pedidos/${esc(pedido.id)}/aprobar?token=${esc(tk)}" style="display: inline;">
-            <button type="submit" class="btn btn-green" style="padding: 3px 8px; font-size: 0.75rem;">✅ Aprobar</button>
+          <form method="POST" action="/api/pedidos/${esc(pedido.id)}/aprobar?token=${esc(tk)}">
+            <button type="submit" class="btn btn-green">✅ Aprobar</button>
           </form>
-          <form method="POST" action="/api/pedidos/${esc(pedido.id)}/descartar?token=${esc(tk)}" style="display: inline;" onsubmit="return confirm('¿Quitar este pedido de pendientes? NO se enviará mensaje al cliente.');">
-            <button type="submit" class="btn btn-ghost" style="padding: 3px 8px; font-size: 0.75rem; color: var(--muted); border-color: rgba(148,163,184,0.3);">✕ Descartar</button>
+          <form method="POST" action="/api/pedidos/${esc(pedido.id)}/descartar?token=${esc(tk)}" onsubmit="return confirm('¿Quitar este pedido de pendientes? NO se enviará mensaje al cliente.');">
+            <button type="submit" class="btn btn-ghost">✕ Descartar</button>
           </form>
-        ` : (pedido.status === 'VERIFICADO' || pedido.status === 'ENTREGADO' ? `<span style="color: var(--green); font-weight: 600;">✓ Entregado</span>` : `<span style="color: var(--muted); font-weight: 600;">${esc(pedido.status)}</span>`)}
+        ` : (pedido.status === 'VERIFICADO' || pedido.status === 'ENTREGADO' ? `<span style="color: var(--green); font-weight: 800;">✓ Entregado</span>` : `<span class="meta">${esc(pedido.status)}</span>`)}
       </div>
     </div>
   ` : ''}
 
   <div class="chat-body" id="chatContainer">
+    <div class="chat-inner">
     ${msgs.length === 0 ? `
-      <div style="text-align: center; color: var(--muted); margin: auto;">No hay mensajes registrados con este cliente.</div>
-    ` : msgs.map(m => {
-      const esBot = m.from === 'bot';
-      const esOperador = m.from === 'operador';
-      const rol = esBot ? 'bot' : (esOperador ? 'operator' : 'client');
-      const label = esBot ? '🤖 Bot Emprende Dulce' : (esOperador ? '👤 Operador Humano' : esc(nombre));
-
-      return `
+      <div class="meta" style="text-align: center; margin: 40px auto;">No hay mensajes registrados con este cliente.</div>
+    ` : (() => {
+      let diaAnterior = '';
+      return msgs.map(m => {
+        const esBot = m.from === 'bot';
+        const esOperador = m.from === 'operador';
+        const rol = esBot ? 'bot' : (esOperador ? 'operator' : 'client');
+        const label = esBot ? '🤖 Bot' : (esOperador ? '👤 Operador' : esc(nombre));
+        const dia = diaCorto(m.timestamp);
+        const sep = dia && dia !== diaAnterior ? `<div class="dia">${dia}</div>` : '';
+        diaAnterior = dia || diaAnterior;
+        return `${sep}
         <div class="msg ${rol}">
           <div class="msg-badge">${label}</div>
-          <div>${esc(m.text || '')}</div>
-          ${m.mediaUrl ? `<img src="${esc(conToken(m.mediaUrl, tk))}" alt="Adjunto" loading="lazy" style="max-width: 260px; border-radius: 8px; margin-top: 6px; cursor: zoom-in;" onclick="window.open(this.src)">` : ''}
+          <div class="txt">${esc(m.text || '')}</div>
+          ${m.mediaUrl ? `<img src="${esc(conToken(m.mediaUrl, tk))}" alt="Adjunto" loading="lazy" onclick="window.open(this.src)">` : ''}
           <div class="msg-time">${horaCorta(m.timestamp)}</div>
-        </div>
-      `;
-    }).join('')}
+        </div>`;
+      }).join('');
+    })()}
+    </div>
   </div>
 
   <!-- Atajos de respuesta rápida -->
   <div class="snippets-bar">
-    <span class="chip" onclick="pegarTexto('📲 Aquí tienes los datos para tu transferencia de $10.000 COP:\\n\\n💚 Nequi: ${esc(settings.nequiNumero)}\\n💛 Daviplata: ${esc(settings.daviplataNumero)}\\n👤 Titular: ${esc(settings.nequiTitular)}')">
-      💳 Enviar Cuentas
-    </span>
-    <span class="chip" onclick="pegarTexto('¡Hola! 📄 Ya recibí tu comprobante, estamos verificando el ingreso en la cuenta. En 1 minuto te entrego tus accesos 🙌')">
-      ⏳ Verificando Comprobante
-    </span>
-    <span class="chip" onclick="pegarTexto('¡Confirmadísimo tu pago! 🎉 Aquí tienes el enlace oficial para descargar tus 3 Libros y los 3 Bonos de Regalo:\\n\\n🔗 ${esc(settings.driveLink)}\\n\\n¡Muchos éxitos en tu emprendimiento dulce! 🍰')">
-      🚀 Enviar Link Drive
-    </span>
+    <button type="button" class="chip" onclick="pegarTexto('📲 Aquí tienes los datos para tu transferencia de $10.000 COP:\\n\\n💚 Nequi: ${esc(settings.nequiNumero)}\\n💛 Daviplata: ${esc(settings.daviplataNumero)}\\n👤 Titular: ${esc(settings.nequiTitular)}')">💳 Enviar cuentas</button>
+    <button type="button" class="chip" onclick="pegarTexto('¡Hola! 📄 Ya recibí tu comprobante, estamos verificando el ingreso en la cuenta. En 1 minuto te entrego tus accesos 🙌')">⏳ Verificando comprobante</button>
+    <button type="button" class="chip" onclick="pegarTexto('¡Confirmadísimo tu pago! 🎉 Aquí tienes el enlace oficial para descargar tus 3 Libros y los 3 Bonos de Regalo:\\n\\n🔗 ${esc(settings.driveLink)}\\n\\n¡Muchos éxitos en tu emprendimiento dulce! 🍰')">🚀 Enviar link Drive</button>
   </div>
 
   <footer>
     <form class="chat-form" method="POST" action="/api/chats/${esc(phone)}/responder?token=${esc(tk)}">
-      <input type="text" name="mensaje" id="inputMensaje" class="chat-input" placeholder="Escribe un mensaje para responder al cliente (silencia el bot automáticamente)..." required autocomplete="off">
-      <button type="submit" class="send-btn">Enviar 📤</button>
+      <textarea name="mensaje" id="inputMensaje" class="chat-input" rows="1" placeholder="Escribe al cliente (silencia el bot)…" required autocomplete="off"></textarea>
+      <button type="submit" class="send-btn" title="Enviar">➤</button>
     </form>
   </footer>
 
   <script>
-    // Scroll al final al abrir
-    const container = document.getElementById('chatContainer');
+    var container = document.getElementById('chatContainer');
     container.scrollTop = container.scrollHeight;
-
-    function pegarTexto(t) {
-      const input = document.getElementById('inputMensaje');
-      input.value = t;
-      input.focus();
-    }
+    var input = document.getElementById('inputMensaje');
+    function ajustar() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
+    input.addEventListener('input', ajustar);
+    function pegarTexto(t) { input.value = t; ajustar(); input.focus(); }
+    function toggleAcc() { document.getElementById('acciones').classList.toggle('on'); }
   </script>
 </body>
 </html>`;

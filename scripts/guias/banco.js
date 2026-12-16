@@ -52,10 +52,10 @@ const sinTilde = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/
 // Sujetos concretos (animal, producto, máquina): una imagen que muestra uno solo sirve a guías que hablan de él.
 // Así una guía de cerdos no recibe estanques de peces ni gallinas. Las imágenes sin sujeto (oficina, bodega, cuentas) sirven a todas.
 const SUJETOS = {
-  aves: /gallin|pollit|\bpollos?\b|pollon|avicol|\bgallo/, cerdos: /cerd|porcin|lechon|marran|cochin/,
+  aves: /gallin|pollit|\bpollos?\b|pollon|avicol|\bgallo/, cerdos: /cerd|porcin|lechon|marran|cochin|estercol|biodigest|lavaza|porquinaz/,
   peces: /\bpez\b|peces|tilapi|cachama|estanq|piscic|alevin|trucha/, bovinos: /\bvacas?\b|bovin|ganad|toret|ternero|novill|ordeñ|ordeno/,
   codornices: /codorn/, conejos: /conej|cunicul/, cabras: /cabra|caprin/, ovejas: /oveja|ovin/, abejas: /abeja|colmen|apicul|miel/,
-  wok: /arroz|\bwok\b|chino|tallar|chaufa|oriental/, arepas: /arepa|maiz|\bmasa\b/, hamburguesas: /hamburgues|food truck/, pizza: /pizz/,
+  wok: /\bwoks?\b|lumpia|chino|tallar|chaufa|oriental|soya|ostras|cai dao|salteand/, arepas: /arepa|maiz|\bmasa\b/, hamburguesas: /hamburgues|food truck/, pizza: /pizz/,
   empanadas: /empanad|frit/, helados: /helad|paleta/, cafe: /\bcafe\b|cafeter|barista/, panaderia: /panader|\bpan\b|hornead|pastel|torta/,
   motos: /\bmotos?\b|motocicl|motocarr/, carros: /\bcarros?\b|automov|vehicul|automotr/, electricos: /scooter|patinet|bicicl/,
   camiones: /camion|\bbus\b|buses|frenos? de aire/, aire: /aire acond|\bsplit\b|inverter|refriger|compresor/, caldera: /calder|soldad/,

@@ -208,6 +208,20 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Pizzería (`pizzeria-negocio`) | 120250923247070743 | 120250923247200743 | 120250923247680743 / 120250923248140743 |
   | Conejos (`conejos-carne`) | 120250923414210743 | 120250923415920743 | 120250923416720743 / 120250923417130743 |
   | Codornices (`codornices`) | 120250923424350743 | 120250923424480743 | 120250923425100743 / 120250923425450743 |
+- **Tanda `t3-15dic` (16-dic madrugada): 10/10 completas, subidas a Render, campañas EN PAUSA a $7.500/día** (en espera de cupo dentro del tope de ~$180.000/día; hoy hay ~$14.500 libres). IA por API ~US$0,10 (solo voz), 56 min.
+  | Guía (slug) | Campaña | Conjunto |
+  | :-- | :-- | :-- |
+  | Tamales y lechona (`tamales-lechona`) | 120250924018300743 | 120250924018340743 |
+  | Corrientazo (`corrientazo`) | 120250924019700743 | 120250924019760743 |
+  | Jugos naturales (`jugos-naturales`) | 120250924020200743 | 120250924020380743 |
+  | Salsas y ajíes (`salsas-envasadas`) | 120250924092170743 | 120250924092240743 |
+  | Cafetería de barrio (`cafeteria-barrio`) | 120250924099430743 | 120250924099560743 |
+  | Apicultura (`apicultura`) | 120250924097200743 | 120250924097300743 |
+  | Lombricultura (`lombricultura`) | 120250924212710743 | 120250924213030743 |
+  | Hidroponía (`hidroponia-casa`) | 120250924238550743 | 120250924238730743 |
+  | Engorde de toretes (`ganado-engorde`) | 120250924237280743 | 120250924237380743 |
+  | Cuyes (`cuyes`) | 120250924281920743 | 120250924282190743 |
+  Los IDs de anuncios están en el `info.json` de cada guía en Render. Conviene revisar a ojo normas y cifras (las fichas marcan los costos como ejemplo).
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
 - Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 

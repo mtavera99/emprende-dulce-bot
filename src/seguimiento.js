@@ -227,6 +227,21 @@ async function ejecutarRescate15(ahora = Date.now()) {
     if (lead.paused || lead.optOut || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
     try {
+      // 16-dic, prueba mitad y mitad: si pidió la muestra de un kit y no mandó el nombre, se la mandamos con "Tu Negocio"
+      const ik = kits.esKit(lead.producto) && kits.info(lead.producto, lead);
+      if (r.tipo === 'pide_datos' && ik && ik.soloNombre && !lead.muestraEnviada && lead.step === 'ESPERA_DATOS_MUESTRA' && ventas.grupoPrueba(phone) === 'prueba') {
+        const datos = { nombre: 'Tu Negocio' };
+        const { url, nombre } = kits.crearEnlace(ventas.host(), lead.producto, datos);
+        await waService.sendDocument(phone, url, nombre, `${ik.regalo} · ejemplo`);
+        store.agregarMensaje(phone, { from: 'bot', text: `📄 [Documento] ${nombre}`, type: 'document', mediaUrl: url });
+        const tx = `Te dejo un ejemplo 👆 así queda tu *${ik.regalo}*, lista para imprimir ${ik.emoji}\n\nEscríbeme el *nombre de tu negocio* y te la mando gratis con el tuyo.`;
+        await waService.sendTextMessage(phone, tx);
+        store.agregarMensaje(phone, { from: 'bot', text: `[RESCATE 15 MIN] ${tx}`, type: 'text' });
+        store.saveLead(phone, { rescate: { ...r, enviado: true }, rescateEnviadoAt: ahora, abNombre: 'prueba', muestraEjemplo: true });
+        console.log(`[RESCATE] Muestra de ejemplo a +${phone}`);
+        continue;
+      }
+      if (r.tipo === 'pide_datos' && ik && ik.soloNombre && !lead.abNombre) store.saveLead(phone, { abNombre: 'control' });
       const texto = ventas.textoRescate(r.tipo, lead.producto, lead);
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RESCATE 15 MIN] ${texto}`, type: 'text' });

@@ -735,9 +735,11 @@ function botonesPitch(producto, lead = {}) {
 }
 
 // Link de pago con tarjeta/PSE (opcional): LINK_PAGO_<PRODUCTO>_<PLAN>, LINK_PAGO_<PRODUCTO> o LINK_PAGO
+// 16-dic: link de Bold (monto abierto, tarjeta / PSE) por defecto si Render no tiene otro
+const LINK_PAGO_DEFECTO = 'https://checkout.bold.co/payment/LNK_ZDOOE0H48C';
 function linkPago(producto, plan) {
   const P = String(producto || '').toUpperCase(), L = String(plan || '').toUpperCase();
-  const v = (plan && process.env[`LINK_PAGO_${P}_${L}`]) || process.env[`LINK_PAGO_${P}`] || process.env.LINK_PAGO || '';
+  const v = (plan && process.env[`LINK_PAGO_${P}_${L}`]) || process.env[`LINK_PAGO_${P}`] || process.env.LINK_PAGO || LINK_PAGO_DEFECTO;
   return /^https:\/\//.test(v.trim()) ? v.trim() : '';
 }
 
@@ -892,11 +894,11 @@ function textoDespuesMuestra(producto, precio) {
 
 function textoConfianza(producto) {
   if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto)) {
-    return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *pruébalo primero*.\n\n` +
+    return `Te entiendo, hay mucho engaño en internet 🙏 Negocios de todo el país ya armaron su plan con nosotros, pero no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
   }
   if (producto === 'guias') {
-    return `Te entiendo, hay mucho engaño en internet 🙏 Por eso no te pido que confíes: *mira primero el material*.\n\n` +
+    return `Te entiendo, hay mucho engaño en internet 🙏 Personas de toda Colombia ya aprenden con nuestras guías, pero no te pido que confíes: *mira primero el material*.\n\n` +
       `Te mando gratis unas páginas de la guía para que las revises antes de pagar. Si te convence, la compras; si no, no pierdes nada.`;
   }
   if (producto === 'muebles') {
@@ -1245,9 +1247,15 @@ function esPedidoMuestra(texto) {
 }
 
 // Duda de si es real / miedo a estafa
+// 16-dic: prueba mitad y mitad de "muestra sin esperar". Grupo fijo por número: último dígito par = prueba.
+function grupoPrueba(phone) {
+  const d = Number(String(phone || '').replace(/\D/g, '').slice(-1));
+  return Number.isFinite(d) && d % 2 === 0 ? 'prueba' : 'control';
+}
+
 function esDesconfianza(texto) {
   const n = normalizar(texto);
-  return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber)\b/.test(n);
+  return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber|(algun|unos?) ejemplos?|ejemplos? de (lo|los|trabajos)|(algunos|los) (que|q) (has|han) hecho)\b/.test(n);
 }
 
 // Ya no quiere / pide que no le escriban
@@ -1373,7 +1381,7 @@ function esSoporteDescarga(texto) {
 module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  grupoPrueba, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

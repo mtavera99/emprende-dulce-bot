@@ -1042,6 +1042,23 @@ Sofía:`;
       store.agregarMensaje(phone, { from: 'bot', text: `${ti}\n[Botones: ${bi.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
       return store.saveLead(phone, { status: 'INTERESADO', step: 'BOTONES_ENVIADOS', producto: 'guias', pitchPendiente: false, intl: true, pais: pa && pa.codigo });
     }
+    // 16-dic, prueba mitad y mitad: al grupo "prueba" le llega la muestra en PDF de una, sin pedirla
+    if (!paginas.length && ventas.grupoPrueba(phone) === 'prueba' && !lead.muestraEnviada && cat.existe(g.slug, 'muestra.pdf')) {
+      store.saveLead(phone, { abMuestra: 'prueba' });
+      const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${g.slug}/muestra.pdf`, nombre: `Muestra - ${g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Muestra gratis: portada y primeras fichas' });
+      if (ok) {
+        store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), muestraAuto: true });
+        const un = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
+        const ant = Number(g.precioAntes) || 49900;
+        const tx = `¡Hola! 🙌 Arriba te dejé *gratis* una muestra de la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''} 👆 ábrela y mira cómo viene.\n\n` +
+          (un ? `📚 *La guía completa trae:*\n${un}\n\n` : '') +
+          `💰 ${ant > precio ? `~${ventas.cop(ant)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n¿La quieres completa? ${g.icono || '📘'}`;
+        const bt = [{ id: 'comprar', title: '✅ Sí, la quiero' }];
+        await waService.sendButtons(phone, tx, bt);
+        store.agregarMensaje(phone, { from: 'bot', text: `${tx}\n[Botones: ${bt.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+        return store.saveLead(phone, { status: 'INTERESADO', step: 'MUESTRA_ENVIADA', producto: 'guias', pitchPendiente: false, rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
+      }
+    } else if (!paginas.length && !lead.abMuestra) store.saveLead(phone, { abMuestra: 'control' });
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
     const antes = Number(g.precioAntes) || 49900; // precio tachado de la tarjeta
     const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
@@ -1105,6 +1122,14 @@ Sofía:`;
     await waService.sendButtons(phone, texto, botones);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
     store.saveLead(phone, { step: 'PLANES_ENVIADOS' });
+    // 16-dic, prueba mitad y mitad: quien pide precios sin haber visto la muestra recibe la oferta con una sola pregunta
+    const i = kits.info(producto, lead);
+    if (i.soloNombre && !lead.muestraEnviada && !lead.muestraDatos) {
+      if (ventas.grupoPrueba(phone) !== 'prueba') return store.saveLead(phone, { abPrecios: 'control' });
+      await this.decir(phone, `Antes de decidir, te armo *gratis* tu ${i.regalo} con el nombre de tu negocio ${i.emoji}\n\n¿Cómo se llama tu negocio?`);
+      store.saveLead(phone, { abPrecios: 'prueba', step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraSinNit: false, muestraOfrecidaAt: Date.now(),
+        rescate: { tipo: 'pide_datos', at: Date.now(), enviado: false } });
+    }
   }
 
   // Kits: genera la muestra con los datos que escribió en el chat y se la envía en PDF por WhatsApp
@@ -1169,7 +1194,7 @@ Sofía:`;
       planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null });
     // Link de pago con tarjeta/PSE (Wompi, Bold, Mercado Pago...) si está configurado en Render
     const linkPago = ventas.linkPago(lead.producto, lead.plan);
-    if (linkPago) textoPago += `\n\n💳 ¿Prefieres pagar con *tarjeta o PSE*? Paga aquí: ${linkPago}\nY me envías la captura del pago aprobado.`;
+    if (linkPago) textoPago += `\n\n💳 ¿Prefieres pagar con *tarjeta o PSE*? Paga aquí: ${linkPago}\nEscribe el valor *${ventas.cop(monto)}* (en el pago aparece como *Carbonata*, nuestra pasarela) y me envías la captura del pago aprobado.`;
     await this.decir(phone, textoPago);
     // QR de Nequi / Bre-B: se manda una sola vez por cliente, justo después de las cuentas
     const qr = ventas.qrPagoUrl();

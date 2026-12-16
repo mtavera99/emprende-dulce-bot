@@ -142,7 +142,15 @@ class ConversationFlow {
     // 15-dic: el bot preguntó qué anuncio vio (llegó sin dato del anuncio): su respuesta elige el producto como si fuera nuevo
     if (lead && lead.esperaProducto && !lead.productoFijado && lead.status !== 'PAGADO') {
       const d = productCatalog.identificarProducto(phone, text, message, { ...lead, producto: null });
-      if (d.metodo === 'DEFAULT') { store.saveLead(phone, { metodoDeteccion: 'DEFAULT' }); return lead.producto; }
+      if (d.metodo === 'DEFAULT') {
+        // 16-dic: "Arepas", "Wok", "cerdos": nombre corto de una guía (sus keywords son más específicas)
+        const g = require('./guias/catalogo').porNombre(text);
+        if (g) {
+          store.saveLead(phone, { esperaProducto: false, pitchPendiente: true, step: 'INICIO', producto: 'guias', guia: g.slug, sector: null, metodoDeteccion: 'TEXT_NOMBRE_GUIA' });
+          return 'guias';
+        }
+        store.saveLead(phone, { metodoDeteccion: 'DEFAULT' }); return lead.producto;
+      }
       store.saveLead(phone, { esperaProducto: false, pitchPendiente: true, step: 'INICIO', producto: null, guia: null, sector: null });
       lead = store.getLead(phone);
     }

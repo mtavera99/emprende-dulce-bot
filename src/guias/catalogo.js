@@ -50,6 +50,37 @@ function porTexto(texto) {
   return t ? lista().find((g) => g.re && g.re.test(t)) || null : null;
 }
 
+// 16-dic: respuesta corta a "¿qué anuncio viste?" ("Arepas", "Wok", "cerdos", "pizza"). Las keywords de cada guía son muy
+// específicas ("arepas de peto"), así que aquí se compara con las palabras del título y el slug. Solo se usa cuando el bot
+// preguntó por el anuncio; si dos guías empatan, no se adivina.
+const NO_CUENTA = new Set(('guia guias practica practico para como negocio negocios vender venta ventas rentable casa desde cero cria crianza carne '
+  + 'engorde produccion comercial comerciales recetas receta costos costo costeo manejo colombia colombiana colombiano equipos equipo reparacion taller '
+  + 'aula calidad control procesos pequena escala poco espacio huevos menu porciones informacion quiero anuncio sobre tema comida curso libro pdf '
+  + 'plan planes kit quisiera saber mas info hola buenas buenos dias tardes noches gracias favor porfa este esta eso esa vi el la los las del de y en con por un una').split(' '));
+const ALIAS = { wok: 'comida-wok', pizza: 'pizzeria-negocio', pizzas: 'pizzeria-negocio', marrano: 'cerdos-engorde', marranos: 'cerdos-engorde', porcicultura: 'cerdos-engorde',
+  cerdo: 'cerdos-engorde', chino: 'comida-wok', china: 'comida-wok', oriental: 'comida-wok', aire: 'aire-inverter', aires: 'aire-inverter',
+  abejas: 'apicultura', miel: 'apicultura', tilapia: 'piscicultura', cachama: 'piscicultura', peces: 'piscicultura', gallinas: 'gallinas-ponedoras',
+  pollos: 'pollos-engorde', toretes: 'ganado-engorde', ganado: 'ganado-engorde', novillos: 'ganado-engorde', humus: 'lombricultura', lombrices: 'lombricultura',
+  ajies: 'salsas-envasadas', aji: 'salsas-envasadas', salsas: 'salsas-envasadas', jugos: 'jugos-naturales', tinto: 'cafeteria-barrio', cafe: 'cafeteria-barrio',
+  empanadas: 'comida-callejera', salchipapas: 'comida-callejera', hamburguesa: 'hamburguesas-negocio', almuerzos: 'corrientazo', tamal: 'tamales-lechona',
+  amplificadores: 'reparacion-sonido', sonido: 'reparacion-sonido', scooter: 'electricos', scooters: 'electricos', apu: 'presupuestos-obra' };
+const normal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter(Boolean);
+const raiz = (w) => w.replace(/(es|s)$/, '');
+function porNombre(texto) {
+  const palabras = normal(texto).filter((w) => w.length >= 3 && !NO_CUENTA.has(w));
+  if (!palabras.length || palabras.length > 8) return null;
+  const guias = lista();
+  for (const w of palabras) if (ALIAS[w]) { const g = guias.find((x) => x.slug === ALIAS[w]); if (g) return g; }
+  let mejor = null, max = 0, empate = false;
+  for (const g of guias) {
+    const suyas = new Set([...normal(g.titulo), ...g.slug.split('-')].filter((w) => w.length >= 4 && !NO_CUENTA.has(w)).map(raiz));
+    let n = 0;
+    for (const w of palabras.map(raiz)) if (w.length >= 3 && [...suyas].some((s) => s === w || (w.length >= 5 && s.length >= 5 && (s.startsWith(w) || w.startsWith(s))))) n++;
+    if (n > max) { max = n; mejor = g; empate = false; } else if (n && n === max) empate = true;
+  }
+  return max && !empate ? mejor : null;
+}
+
 function ruta(slug, archivo) {
   if (!ARCHIVOS.includes(archivo) || !/^[a-z0-9-]+$/.test(slug)) return null;
   return path.join(DIR, slug, archivo);
@@ -71,4 +102,4 @@ function guardarArchivo(slug, archivo, buffer) {
 function precio(g) { return Number(g && g.precio) || Number(process.env.PRECIO_GUIAS) || 31900; }
 function precioDescuento(g) { return Number(g && g.precioDescuento) || Number(process.env.PRECIO_DESCUENTO_GUIAS) || 24900; }
 
-module.exports = { DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, ruta, existe, guardarArchivo, precio, precioDescuento, limpiarCache };
+module.exports = { DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, limpiarCache };

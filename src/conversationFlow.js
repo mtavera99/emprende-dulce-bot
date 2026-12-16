@@ -802,6 +802,27 @@ class ConversationFlow {
     });
   }
 
+  // 16-dic: la IA solo conocía el producto del chat y llegó a decir "no tenemos guía de scooters" (sí la hay).
+  // Le damos la lista corta de lo demás que vendemos para que nunca niegue un producto que existe.
+  _otrosProductos(producto, lead = {}) {
+    try {
+      const guias = require('./guias/catalogo').lista()
+        .filter((g) => !(producto === 'guias' && g.slug === lead.guia))
+        .map((g) => `${g.titulo} (${ventas.cop(g.precio || 31900)})`);
+      const kits = [['sanidad', 'Plan de Saneamiento Básico para restaurantes y negocios de comida ($49.900 / $79.900)'],
+        ['bomberos', 'Kit Visita de Bomberos / Plan de Emergencias ($49.900 / $79.900)'],
+        ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900)']]
+        .filter(([id]) => id !== producto).map(([, t]) => t);
+      if (!guias.length && !kits.length) return '';
+      return `OTROS PRODUCTOS QUE TAMBIÉN VENDEMOS (solo para responder si el cliente pregunta por ellos; no los ofrezcas por tu cuenta):
+- Kits: ${kits.join('; ')}.
+- Guías visuales en PDF (60 páginas): ${guias.join('; ')}.
+- Si el cliente pregunta por uno de estos (o por un tema parecido), NUNCA digas que no lo tenemos: dile que sí lo tenemos y su precio. Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat.
+- Si pregunta por un tema que no está en esta lista ni en tu producto, dilo con honestidad.
+`;
+    } catch (e) { return ''; }
+  }
+
   async _responderConGemini(phone, userText, settings, producto = 'helados', opciones = {}) {
     const respaldo = opciones.comprador
       ? `Gracias por escribirnos 🙌 Un asesor te responde en un momento. Tu enlace personal sigue activo: ${opciones.enlace}`
@@ -847,6 +868,7 @@ ${lead.muestraEnviada
       const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
 ${intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
 
+${intl ? '' : this._otrosProductos(producto, lead)}
 REGLAS:
 - Responde en máximo 3 líneas, como un WhatsApp real, sin saludar de nuevo si ya hay conversación.
 - Solo afirma lo que está en el CONTENIDO EXACTO. Si preguntan por algo que no está (una prenda, fotos reales, videos), dilo con honestidad y menciona lo más parecido que sí trae.
@@ -956,6 +978,13 @@ Sofía:`;
         if (!lead.muestraEnviada && store.getLead(phone)?.step !== 'ESPERA_DATOS_MUESTRA' && ventas.iaOfreceMuestra(aiText)) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
       }
       await this.decir(phone, aiText);
+      // 16-dic: si la IA prometió que una persona arma un combo, el chat queda en pausa y a la vista en el panel
+      if (!opciones.comprador && /\bcombo\b/i.test(aiText) && /(persona|equipo)/i.test(aiText)) {
+        store.saveLead(phone, { pideCombo: Date.now() });
+        store.setPaused(phone, true);
+        store.marcarAtendido(phone, false);
+        console.log(`[FLOW] ${phone} pide combo: chat en pausa para atención manual.`);
+      }
     } catch (err) {
       console.error('[FLOW GEMINI ERROR]:', err.message);
       store.marcarAtendido(phone, false);

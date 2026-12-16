@@ -307,6 +307,8 @@ function render(aviso = '', opciones = {}) {
   const chatsHoy = chatsLista.filter(x => esHoy(x.cuando));
   const chatsMasViejos = chatsLista.filter(x => !esHoy(x.cuando));
   const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;
+  // 16-dic: clientes que pidieron un combo (la IA los dejó en pausa para atención manual), últimas 48 h
+  const piden = chatsLista.filter(x => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && x.c.pausado && !x.c.atendido; });
 
   const VENTAS_VISIBLES = 40;
   const ventaCard = (p) => {
@@ -628,9 +630,10 @@ function render(aviso = '', opciones = {}) {
 
     <!-- ===================== RESUMEN DEL NEGOCIO ===================== -->
     <section id="sec-resumen" class="tab-sec">
-      ${pendientes.length || sinAtender ? `
+      ${pendientes.length || sinAtender || piden.length ? `
       <div class="alertas">
         ${pendientes.length ? `<a href="#pendientes" class="alerta warn" data-ir="pendientes"><span>💸 ${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'} por verificar</span><span>Revisar →</span></a>` : ''}
+        ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo (bot en pausa)</span><span>Atender →</span></a>` : ''}
         ${sinAtender ? `<a href="#chats" class="alerta info" data-ir="chats"><span>💬 ${sinAtender} ${sinAtender === 1 ? 'chat' : 'chats'} con mensaje sin respuesta</span><span>Ver →</span></a>` : ''}
       </div>` : ''}
       ${resumen ? `

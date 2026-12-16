@@ -46,6 +46,14 @@ function renderChat(phone, aviso = '') {
   const esPausado = conv.pausado;
   const pedido = store.obtenerPedidoPorTelefono(phone);
   const settings = store.getSettings();
+  // 16-dic: el atajo "Enviar cuentas" lleva el precio y el texto del producto de este chat (antes decía $10.000 de Moldes)
+  let textoCuentas = '';
+  try {
+    const ventas = require('./ventas');
+    const ld = store.getLead(phone) || {};
+    textoCuentas = ventas.textoPago(ld.producto || 'guias', settings, ventas.precioDe(ld), { guia: ld.guia, plan: ld.plan });
+  } catch (e) { textoCuentas = ''; }
+  if (!textoCuentas) textoCuentas = 'Estas son las cuentas para tu transferencia:\n\n' + require('./ventas').cuentas(settings);
 
   const lead = store.getLead(phone) || {};
   const info = productCatalog.infoProducto(lead.producto);
@@ -245,7 +253,7 @@ function renderChat(phone, aviso = '') {
 
   <!-- Atajos de respuesta rápida -->
   <div class="snippets-bar">
-    <button type="button" class="chip" onclick="pegarTexto('📲 Aquí tienes los datos para tu transferencia de $10.000 COP:\\n\\n💚 Nequi: ${esc(settings.nequiNumero)}\\n💛 Daviplata: ${esc(settings.daviplataNumero)}\\n👤 Titular: ${esc(settings.nequiTitular)}')">💳 Enviar cuentas</button>
+    <button type="button" class="chip" data-texto="${esc(textoCuentas)}" onclick="pegarTexto(this.dataset.texto)">💳 Enviar cuentas</button>
     <button type="button" class="chip" onclick="pegarTexto('¡Hola! 📄 Ya recibí tu comprobante, estamos verificando el ingreso en la cuenta. En 1 minuto te entrego tus accesos 🙌')">⏳ Verificando comprobante</button>
     <button type="button" class="chip" onclick="pegarTexto('¡Confirmadísimo tu pago! 🎉 Aquí tienes el enlace oficial para descargar tus 3 Libros y los 3 Bonos de Regalo:\\n\\n🔗 ${esc(settings.driveLink)}\\n\\n¡Muchos éxitos en tu emprendimiento dulce! 🍰')">🚀 Enviar link Drive</button>
   </div>

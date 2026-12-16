@@ -1253,6 +1253,12 @@ function grupoPrueba(phone) {
   return Number.isFinite(d) && d % 2 === 0 ? 'prueba' : 'control';
 }
 
+// Quiere pagar con tarjeta, PSE u otro medio que no sea Nequi/Daviplata
+function esPedidoTarjeta(texto) {
+  const n = normalizar(texto);
+  return /\b(tarjeta|credito|debito|pse|link de pago|enlace de pago|no tengo (nequi|daviplata|neki)|otro medio de pago|otra forma de pago|bancolombia)\b/.test(n);
+}
+
 function esDesconfianza(texto) {
   const n = normalizar(texto);
   return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber|(algun|unos?) ejemplos?|ejemplos? de (lo|los|trabajos)|(algunos|los) (que|q) (has|han) hecho)\b/.test(n);
@@ -1381,7 +1387,7 @@ function esSoporteDescarga(texto) {
 module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  grupoPrueba, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

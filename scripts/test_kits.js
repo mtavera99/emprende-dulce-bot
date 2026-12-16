@@ -187,7 +187,9 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   const P = '573100000008';
   await txt(P, 'Hola cuánto vale el plan de saneamiento');
   o = await txt(P, '1');
-  check(/tarjeta o PSE/.test(todo(o)) && /checkout\.example\.com\/sanidad/.test(todo(o)), 'con LINK_PAGO_SANIDAD: agrega el pago con tarjeta/PSE');
+  check(/tarjeta de crédito, débito o PSE/.test(todo(o)) && !/checkout\.example\.com/.test(todo(o)), 'con link de pago: avisa que hay tarjeta/PSE sin mandar el link');
+  o = await txt(P, 'puedo pagar con tarjeta?');
+  check(/checkout\.example\.com\/sanidad/.test(todo(o)) && /Carbonata/.test(todo(o)), 'pide tarjeta: manda el link de pago con el valor');
   delete process.env.LINK_PAGO_SANIDAD;
 
   // 10. CAPI: external_id siempre y WABA con ctwa_clid

@@ -433,6 +433,16 @@ class ConversationFlow {
       return await this.decir(phone, `Ya te la reenvié 🙏 Es ${ventas.descripcionMuestra(producto).replace(/^\d+ PDF: /, 'el PDF con ')}, más arriba en este chat. Un asesor revisa tu caso y te escribe en un momento.`);
     }
 
+    // C3b. Pide pagar con tarjeta / PSE: se le manda el link de Bold con el valor exacto
+    if (pitchYaEnviado && ventas.esPedidoTarjeta(text) && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead)) {
+      const link = ventas.linkPago(producto, lead.plan);
+      if (link) {
+        const monto = ventas.precioDe(lead);
+        store.saveLead(phone, { status: 'ESPERA_PAGO', linkTarjetaAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
+        return await this.decir(phone, `¡Claro! 💳 Paga con tarjeta o PSE aquí: ${link}\n\nEscribe el valor *${ventas.cop(monto)}* (en el pago aparece como *Carbonata*, nuestra pasarela) y cuando quede aprobado me envías la captura por este chat 🙌`);
+      }
+    }
+
     // C4. Promete pagar después ("pago mañana al mediodía", "estoy sin señal"): se le guarda el precio y se pausan los seguimientos
     if (pitchYaEnviado && ventas.esPagoPospuesto(text)) {
       const ahora = Date.now();
@@ -1194,7 +1204,8 @@ Sofía:`;
       planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null });
     // Link de pago con tarjeta/PSE (Wompi, Bold, Mercado Pago...) si está configurado en Render
     const linkPago = ventas.linkPago(lead.producto, lead.plan);
-    if (linkPago) textoPago += `\n\n💳 ¿Prefieres pagar con *tarjeta o PSE*? Paga aquí: ${linkPago}\nEscribe el valor *${ventas.cop(monto)}* (en el pago aparece como *Carbonata*, nuestra pasarela) y me envías la captura del pago aprobado.`;
+    // 16-dic (dueño): solo se avisa que hay tarjeta/PSE; el link se manda si el cliente lo pide
+    if (linkPago) textoPago += `\n\n💳 También recibimos *tarjeta de crédito, débito o PSE*: si lo prefieres, escríbeme *tarjeta* y te paso el link.`;
     await this.decir(phone, textoPago);
     // QR de Nequi / Bre-B: se manda una sola vez por cliente, justo después de las cuentas
     const qr = ventas.qrPagoUrl();

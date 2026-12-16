@@ -199,8 +199,18 @@ class ConversationFlow {
     if (ref && ref.ctwa_clid) updates.ctwaClid = ref.ctwa_clid;
     // Sanidad por sector (panadería, comidas rápidas, carnes): por el anuncio o por lo que cuenta el cliente
     if (detection.producto === 'sanidad') {
-      const sector = kits.sectorDe(updates.adId, `${(ref && ref.headline) || ''} ${(ref && ref.body) || ''} ${text || ''}`);
-      if (sector && !(lead && lead.sector && !updates.adId)) updates.sector = sector;
+      // 16-dic: los anuncios generales de Sanidad nombran "panaderías" en una lista; su texto no dice el negocio del cliente.
+      // Con un anuncio general conocido, el sector sale solo de lo que escribe el cliente.
+      const adSan = String(updates.adId || (lead && lead.adId) || '');
+      const generalSan = !!adSan && (productCatalog.PRODUCTOS.sanidad.metaIds || []).map(String).includes(adSan)
+        && !Object.values(kits.ANUNCIOS_SECTOR).some((ids) => ids.includes(adSan));
+      const textoAnuncio = generalSan ? '' : `${(ref && ref.headline) || ''} ${(ref && ref.body) || ''}`;
+      const delCliente = kits.sectorDe(null, text || '');
+      const sector = kits.sectorDe(updates.adId, `${textoAnuncio} ${text || ''}`);
+      if (delCliente) { updates.sector = delCliente; updates.sectorCliente = true; }
+      else if (sector && !(lead && lead.sector && !updates.adId)) updates.sector = sector;
+      // Leads de anuncios generales a los que antes se les puso "panadería" por el texto del anuncio
+      else if (generalSan && lead && lead.sector && !lead.sectorCliente && !sector) updates.sector = null;
     }
 
     store.saveLead(phone, updates);

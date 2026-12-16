@@ -280,8 +280,17 @@ class ConversationFlow {
 
     // 15-dic: sin dato del anuncio y con un texto genérico ("¡Hola! Quiero más información") el bot no sabe qué producto
     // vio el cliente. Antes caía en el producto por defecto (moldes, sin pauta): ahora pregunta 2 veces y luego lo deja en pausa.
-    if (lead.metodoDeteccion === 'DEFAULT' && !lead.productoFijado && lead.status !== 'PAGADO' && !this.esComprador(phone)
-      && (lead.esperaProducto || botMessages.length === 0) && !(internacional.activo() && internacional.pais(phone))) {
+    // 16-dic: también si vuelve días después con el mismo texto genérico y sin anuncio (antes del 15-dic esos chats quedaron en Moldes)
+    const msgsCliente = (conv?.messages || []).filter(m => m.from === 'cliente');
+    const previo = msgsCliente.length >= 2 ? msgsCliente[msgsCliente.length - 2] : null;
+    const vuelveGenerico = !lead.esperaProducto && botMessages.length > 0 && !(message && message.referral)
+      && /^(hola\W*)?(buen[oa]s\W*\w*\W*)?(quiero|quisiera|deseo|me gustaria|necesito)\s+(mas\s+)?informacion\W*$/.test(ventas.normalizar(text))
+      && previo && (Date.now() - (previo.timestamp || 0)) > 12 * 3600e3;
+    // (después del primer mensaje el método pasa a LEAD_HISTORY: se reconoce por Moldes sin ningún anuncio registrado)
+    const moldesSinAnuncio = lead.producto === 'moldes' && !lead.adId && !lead.referral;
+    if ((lead.metodoDeteccion === 'DEFAULT' || (vuelveGenerico && moldesSinAnuncio)) && !lead.productoFijado && lead.status !== 'PAGADO' && !this.esComprador(phone)
+      && (lead.esperaProducto || botMessages.length === 0 || vuelveGenerico) && !(internacional.activo() && internacional.pais(phone))) {
+      if (vuelveGenerico) { lead.preguntasProducto = 0; store.saveLead(phone, { preguntasProducto: 0, productoSinAclarar: false }); }
       const veces = lead.preguntasProducto || 0;
       if (veces < 2) {
         store.saveLead(phone, { esperaProducto: true, preguntasProducto: veces + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });

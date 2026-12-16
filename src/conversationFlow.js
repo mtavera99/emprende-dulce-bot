@@ -297,6 +297,12 @@ class ConversationFlow {
 
     // A. Quien ya compró recibe soporte, nunca datos de pago ni ofertas (salvo que responda al Upsell)
     if (this.esComprador(phone)) {
+      // 16-dic: respuesta escrita a la oferta de la 2.ª guía (24 h)
+      if (lead.oferta2 && !lead.oferta2.respuesta && Date.now() - (lead.oferta2.at || 0) < 24 * 3600 * 1000) {
+        const no2 = /^(2|no|nop|no gracias|ahora no|no por ahora|no me interesa|no gracias por ahora)$/.test(ventas.normalizar(text));
+        if (no2) return await this.rechazarOfertaGuia(phone);
+        if (ventas.esAfirmacion(text) || /^(si+ la (quiero|agrego)|la agrego|agregala|agregar)$/.test(ventas.normalizar(text))) return await this.aceptarOfertaGuia(phone);
+      }
       if (lead.esperaRespuestaUpsell) {
         // Solo respuestas completas: "no me abre el archivo" o "sí, pero no descarga" son soporte, no una respuesta a la oferta
         const nu = ventas.normalizar(text);
@@ -632,7 +638,16 @@ class ConversationFlow {
       else if (/saneamiento|sanidad|planilla|restaurante|negocio/i.test(text) && comprados.has('sanidad')) producto = 'sanidad';
       else if (!comprados.has(producto) || producto === 'helados') producto = comprados.has('muebles') ? 'muebles' : comprados.has('moldes') ? 'moldes' : producto;
     }
-    const acceso = accesos.crear(phone, producto, 'completo');
+    // 16-dic: en guías se reenvía una guía que sí compró (el chat puede estar en otra, p. ej. la 2.ª guía ofrecida sin pagar)
+    let extraGuia = {};
+    if (producto === 'guias') {
+      const lg = (store.getLead(phone) || {}).guia;
+      if (!accesos.completoDe(phone, 'guias', lg)) {
+        const mias = accesos.deTelefono(phone).filter((a) => a.producto === 'guias' && a.tipo === 'completo' && a.activo).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+        if (mias[0]) extraGuia = { guia: mias[0].guia };
+      }
+    }
+    const acceso = accesos.crear(phone, producto, 'completo', extraGuia);
     let enlace = `${ventas.host()}/acceso/${acceso.token}`;
     const NOMBRE_PACK = { helados: '🍰 Tu pack Emprende Dulce (recetas)', moldes: '🧵 Tu Mega Pack de Moldes', muebles: '🪚 Tu Mega Pack de Muebles en Melamina', sanidad: '📋 Tu Plan de Saneamiento', bioseguridad: '💈 Tu Manual de Bioseguridad y PGIRH', turismo: '🏡 Tu Kit RNT + Sostenibilidad NTS-TS 002', drogueria: '💊 Tu Manual Res. 1403 · Droguería', odontologia: '🦷 Tu Manual Res. 3100 · Odontología', fotomultas: '🚗 Tu Kit Fotomultas y Comparendos', arriendos: '🏠 Tu Kit Arrendador Ley 820', asambleas: '🏢 Tu Kit Asamblea PH · Ley 675', bomberos: '🧯 Tu Kit Visita de Bomberos' };
     for (const otro of ['bomberos', 'asambleas', 'fotomultas', 'arriendos', 'odontologia', 'drogueria', 'turismo', 'bioseguridad', 'sanidad', 'moldes', 'muebles', 'helados']) {
@@ -1718,6 +1733,13 @@ Sofía:`;
     // Guías: además del enlace, el PDF directo en el chat
     if (opciones.documentoGuia) await this.enviarDocumento(phone, { ...opciones.documentoGuia, caption: '📘 Tu guía completa' });
 
+    // 16-dic: guías → a los minutos se ofrece una 2.ª guía del mismo nicho con descuento (src/guias/nichos.js)
+    if (producto === 'guias' && !opciones.sinOferta2) {
+      const entregadoAt = Date.now();
+      const guiaComprada = acceso.guia || (store.getLead(phone) || {}).guia;
+      setTimeout(() => { this.enviarOfertaGuia(phone, { entregadoAt, guiaComprada }).catch((e) => console.error('[GUIA2] Error:', e.message)); }, UPSELL_MS());
+    }
+
     if (producto === 'moldes' && !opciones.sinUpsell) {
       const entregadoAt = Date.now();
       store.saveLead(phone, { entregadoAt });
@@ -1732,6 +1754,52 @@ Sofía:`;
     }
 
     return acceso;
+  }
+
+  // ------------------------------------------------------------------ guías: 2.ª guía con descuento
+  async enviarOfertaGuia(phone, { entregadoAt = 0, guiaComprada = null } = {}) {
+    const nichos = require('./guias/nichos');
+    const lead = store.getLead(phone) || {};
+    let motivo = null;
+    if (lead.oferta2 && Date.now() - (lead.oferta2.at || 0) < 7 * 24 * 3600 * 1000) motivo = 'ya se le ofreció esta semana';
+    else if (lead.intl || internacional.esInternacional(phone, 'guias', lead)) motivo = 'cliente internacional';
+    else if (lead.optOut || store.isPaused(phone)) motivo = 'no quiere mensajes o chat pausado';
+    else if (lead.guia !== guiaComprada) motivo = 'el chat ya cambió de guía';
+    else {
+      const msgs = (store.obtenerConversacion(phone).messages || []).filter((m) => m.from !== 'bot' && (m.timestamp || m.at || 0) >= entregadoAt);
+      if (msgs.some((m) => ventas.esSoporteDescarga(m.text || ''))) motivo = 'reportó un problema con la descarga';
+    }
+    const g2 = !motivo && nichos.segundaGuia(guiaComprada, (s) => !!accesos.completoDe(phone, 'guias', s));
+    if (!motivo && !g2) motivo = 'sin guía del mismo nicho';
+    if (motivo) { console.log(`[GUIA2] No se ofrece a +${phone}: ${motivo}`); return false; }
+    const cat = require('./guias/catalogo');
+    const precio = nichos.PRECIO_SEGUNDA();
+    store.saveLead(phone, { oferta2: { slug: g2.slug, de: guiaComprada, at: Date.now(), precio, respuesta: null } });
+    await this.enviarImagen(phone, `${ventas.host()}/guias/${g2.slug}/portada.jpg`, `${g2.icono || '📘'} ${g2.titulo}`);
+    const texto = `🎁 *Oferta solo para compradores*\n\nComo ya tienes tu guía, te dejo también *${g2.titulo}* en *${ventas.cop(precio)}* (precio normal ${ventas.cop(cat.precio(g2))}), pago único. Te llega al instante en PDF por este chat.\n\n¿La agregas?`;
+    await waService.sendButtons(phone, texto, [{ id: 'btn_guia2_si', title: `✅ Sí, por ${ventas.cop(precio)}` }, { id: 'btn_guia2_no', title: 'No, gracias' }]);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ✅ Sí, por ${ventas.cop(precio)} | No, gracias]`, type: 'interactive' });
+    return true;
+  }
+
+  // Aceptó la 2.ª guía: el chat pasa a esa guía con el precio de la oferta y recibe las cuentas
+  async aceptarOfertaGuia(phone) {
+    const lead = store.getLead(phone) || {};
+    const of = lead.oferta2;
+    if (!of || !of.slug) return null;
+    store.saveLead(phone, {
+      oferta2: { ...of, respuesta: 'si', respondioAt: Date.now() }, guiaAnterior: lead.guia, guia: of.slug, producto: 'guias',
+      status: 'INTERESADO', step: 'OFERTA2', pitchPendiente: false, plan: null, rescate: null, muestraEnviada: true,
+      precioOfrecido: of.precio, precioProducto: 'guias',
+    });
+    await this.sendPaymentDetails(phone, this.getSettings(), of.precio);
+    return true;
+  }
+
+  async rechazarOfertaGuia(phone) {
+    const lead = store.getLead(phone) || {};
+    if (lead.oferta2) store.saveLead(phone, { oferta2: { ...lead.oferta2, respuesta: 'no', respondioAt: Date.now() } });
+    return await this.decir(phone, '¡Listo! 🙌 Que disfrutes tu guía. Cualquier duda con el contenido o la descarga, me escribes por aquí.');
   }
 
   // Motivo por el que no se ofrece el upsell, o null si se puede ofrecer
@@ -1890,6 +1958,12 @@ Sofía:`;
       store.saveLead(phone, { esperaRespuestaUpsell: false, esperaUpsell: false });
       return await this.decir(phone, '¡Entendido! 🙌 Disfruta mucho tu Mega Pack de Moldes 🧵 Si necesitas cualquier consulta con la impresión o el armado, aquí estamos a la orden.');
     }
+
+    if (btnId === 'btn_guia2_si') {
+      if (lead.oferta2 && lead.oferta2.slug && lead.oferta2.respuesta !== 'no') return await this.aceptarOfertaGuia(phone);
+      return await this.atenderComprador(phone, 'enlace');
+    }
+    if (btnId === 'btn_guia2_no') return await this.rechazarOfertaGuia(phone);
 
     if (this.esComprador(phone)) return await this.atenderComprador(phone, 'enlace');
 

@@ -222,6 +222,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Engorde de toretes (`ganado-engorde`) | 120250924237280743 | 120250924237380743 |
   | Cuyes (`cuyes`) | 120250924281920743 | 120250924282190743 |
   Los IDs de anuncios están en el `info.json` de cada guía en Render. Conviene revisar a ojo normas y cifras (las fichas marcan los costos como ejemplo).
+- **16-dic (aprobado por el dueño):** guías viejas bajadas sin apagar ninguna: Wok $15.000 → $10.000; Arepas, Aire, Porcicultura, Presupuestos y Bloques $10.000 → $7.500 (Porcicultura y Presupuestos siguen hasta ~$22.000 porque alguien pidió datos de pago). Con ese cupo se **encendieron 4 de la tanda t3**: Tamales y Lechona, Corrientazo, Engorde de Toretes y Apicultura ($7.500 c/u). Quedan en pausa en espera: Jugos, Salsas, Cafetería, Lombricultura, Hidroponía y Cuyes. Total de la cuenta: **$178.000/día** (tope ~$180.000), 15 guías activas. Sanidad y Bomberos sin cambios.
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
 - Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 

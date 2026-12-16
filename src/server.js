@@ -703,6 +703,14 @@ app.get('/api/delivery-status', authPanel, (req, res) => {
 
 // Diagnóstico de atribución (14-dic): ¿los leads de anuncios traen el código de clic (ctwa_clid)?
 // Solo cuenta y lista los nombres de los campos del referral; nunca teléfonos ni valores.
+// 16-dic: reenvío de compras pasadas al dataset de chats de Meta (?desde=ms&hasta=ms&seco=1)
+app.post('/api/capi/reenviar-compras', authPanel, async (req, res) => {
+  const desde = Number(req.query.desde || req.body.desde) || 0;
+  const hasta = Number(req.query.hasta || req.body.hasta) || Date.now();
+  const seco = String(req.query.seco || req.body.seco || '') === '1';
+  res.json(await require('./metaCapi').reenviarComprasChats({ store, desde, hasta, seco }));
+});
+
 app.get('/api/diagnostico-ctwa', authPanel, (req, res) => {
   const desde = Number(req.query.desde) || 0;
   const leads = store.getAllLeads().filter((l) => (l.createdAt || l.updatedAt || 0) >= desde);

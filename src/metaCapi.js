@@ -203,4 +203,37 @@ async function sendInitiateCheckout({ phone, value, lead, producto, currency = '
   }
 }
 
-module.exports = { sendPurchase, sendInitiateCheckout, getConfig, sha256, datosUsuario, ultimosEnvios, DATASET_CHATS };
+// 16-dic: reenvía al dataset de chats las compras verificadas de los últimos días (Meta acepta hasta 7 días atrás).
+// Usa el mismo event_id que el envío original, así Meta no las cuenta doble. seco=true solo cuenta.
+async function reenviarComprasChats({ store, desde, hasta = Date.now(), seco = false }) {
+  const cfg = getConfig();
+  const token = (process.env.META_CAPI_TOKEN_CHATS || cfg.token || '').trim();
+  const limite = Date.now() - 6.9 * 24 * 3600 * 1000;
+  const eventos = [], omitidos = { sinClic: 0, viejos: 0, usd: 0 };
+  for (const o of store.todosLosPedidos()) {
+    if (!(o.status === 'VERIFICADO' || o.status === 'ENTREGADO')) continue;
+    const t = Number(o.verifiedAt || o.createdAt || 0);
+    if (t < desde || t > hasta) continue;
+    if (t < limite) { omitidos.viejos++; continue; }
+    if (o.moneda === 'USD') { omitidos.usd++; continue; }
+    const lead = store.getLead(o.phone) || {};
+    const ctwaClid = lead.ctwaClid || (lead.referral && lead.referral.ctwa_clid) || (o.origen && o.origen.ctwaClid);
+    const value = Number(o.amount) || 0;
+    if (!ctwaClid || value <= 0) { omitidos.sinClic++; continue; }
+    const cleanPhone = String(o.phone || '').replace(/\D/g, '');
+    const prodId = o.producto || lead.producto || 'moldes';
+    const user_data = { ...datosUsuario(cleanPhone, ctwaClid), page_id: PAGINA_CHATS };
+    delete user_data.whatsapp_business_account_id;
+    eventos.push({ event_name: 'Purchase', event_time: Math.floor(t / 1000), event_id: `purchase_${o.id}`, action_source: 'business_messaging', messaging_channel: 'whatsapp', user_data, custom_data: { currency: 'COP', value, content_name: prodId, content_ids: [prodId], content_type: 'product' } });
+  }
+  const resumen = { aEnviar: eventos.length, valor: eventos.reduce((s, e) => s + e.custom_data.value, 0), omitidos };
+  if (seco || !eventos.length) return { ...resumen, seco };
+  if (!token) return { ...resumen, error: 'sin token' };
+  const res = await fetch(`https://graph.facebook.com/${API_VERSION}/${DATASET_CHATS}/events?access_token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: eventos }) });
+  const body = await res.json().catch(() => ({}));
+  const e = body.error || {};
+  registrar({ dataset: 'chats', evento: 'Purchase (reenvío)', ok: res.ok, recibidos: body.events_received || 0, error: res.ok ? null : (e.error_user_msg || e.message || `HTTP ${res.status}`).slice(0, 200) });
+  return { ...resumen, ok: res.ok, recibidos: body.events_received || 0, error: res.ok ? null : (e.error_user_msg || e.message || `HTTP ${res.status}`) };
+}
+
+module.exports = { reenviarComprasChats, sendPurchase, sendInitiateCheckout, getConfig, sha256, datosUsuario, ultimosEnvios, DATASET_CHATS };

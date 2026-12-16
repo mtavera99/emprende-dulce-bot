@@ -332,7 +332,8 @@ class ConversationFlow {
       const nk = ventas.normalizar(text);
       // Respondió al primer mensaje (gancho) escribiendo en vez de tocar el botón
       if (lead.step === 'GANCHO_ENVIADO') {
-        if (/^(1|uno|si+|si la quiero|la quiero|si quiero|quiero|dale|de una|claro|ok|okay|listo|bueno|si por favor|si porfa|me interesa)$/.test(nk)) return await this.enviarMuestra(phone, producto);
+        // 16-dic: "si por favor gracias", "Sí claro" también aceptan la muestra (antes caían en J y recibían las cuentas)
+        if (/^(1|uno|si+|si la quiero|la quiero|si quiero|quiero|dale|de una|claro|ok|okay|listo|bueno|si por favor|si porfa|me interesa)$/.test(nk) || (!lead.muestraEnviada && ventas.esAfirmacion(text))) return await this.enviarMuestra(phone, producto);
         if (/^(2|dos|precio|precios|ver precios|planes|ver planes|cuanto vale|cuanto cuesta|valor)$/.test(nk)) return await this.enviarPlanesKit(phone, producto);
       }
       // Estamos esperando nombre y NIT (o cédula/placa/dirección) para generar la muestra
@@ -574,6 +575,12 @@ class ConversationFlow {
     if (ventas.esAfirmacion(text)) {
       const step = lead.step || '';
       if (step === 'MUESTRA_OFRECIDA' && !lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
+      // 16-dic: si lo último que le ofrecimos fue la muestra gratis (seguimiento "¿Te envío gratis unas páginas…?"), el "sí" es para la muestra, no para pagar
+      if (!lead.muestraEnviada && step !== 'DATOS_PAGO_ENVIADOS') {
+        const ultM = this.ultimoDelBot(phone);
+        const tx = (ultM && ultM.text) || '';
+        if (/Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return await this.enviarMuestra(phone, producto);
+      }
       if (step === 'DATOS_PAGO_ENVIADOS') {
         const ult = this.ultimoDelBot(phone);
         // Responde "sí" al mensaje de disculpa de la caída, que prometía la información (y la muestra en los kits)

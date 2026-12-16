@@ -142,6 +142,27 @@ Cada script se puede correr suelto (ver la cabecera de cada archivo).
 - No se escala una guía subiéndole plata (el grupo de compradores se agota en 2-4 días): se escala sumando guías
   hermanas del mismo nicho. Diagnóstico en `docs/DIAGNOSTICO_CAIDA_CAMPANAS.md`.
 
+## Cálculo de cuántas guías probar (16-dic, modelo AprendIA)
+Variables (con nuestros datos al 16-dic; se actualizan cada semana con el panel):
+- `T` = guías nuevas que se prenden por día (AprendIA en Colombia: ~5/día).
+- `c` = costo medio de una prueba hasta apagarla o declararla ganadora: **~$18.000**.
+- `p` = fracción que queda ganadora (vende y aguanta 3+ semanas): **~14 %** (AprendIA ~1 de 7; nosotros 3 de 19).
+- `g` = lo que deja una ganadora por día: a $8.500/día de pauta y CPA ~$12.000 vende ~0,7/día ($22.000) → **~$13.500/día**.
+- `L` = días que dura una ganadora sin tocarla (desconocido para nosotros; las de AprendIA llevan 60+ días).
+
+Fórmulas:
+- Ganadoras vivas en régimen: `W = T × p × L`.
+- Ganancia diaria: `T × (p × L × g − c)`.
+- **Punto de equilibrio:** `L > c / (p × g)` = 18.000 / (0,14 × 13.500) ≈ **10 días**. Si una ganadora típica dura más de 10 días sin tocarla, probar siempre deja plata; el número de pruebas `T` no cambia el equilibrio, solo la velocidad y el tamaño (y la plata que hay que poner al comienzo).
+- Plata que hay que poner al arrancar: el saldo baja los primeros ~10 días y vuelve a cero hacia el día ~19. Con `T = 5`, el punto más bajo es ~**$430.000**.
+- Pauta diaria: pruebas ≈ `T × $7.500 × ~2,5 días` (con T = 5, ~$94.000) + ganadoras `W × $8.500`.
+
+Reglas para seguir en positivo:
+1. **`T` fijo** (5/día) mientras el tope lo permita; se sube cuando las ganadoras pagan las pruebas (ganancia de 7 días > gasto de pruebas de 7 días).
+2. Medir cada semana `p` y `L`. Si `p × L` baja de ~1,4 (p. ej. 14 % y 10 días), **bajar `T`**, no subirlo: el problema está en el tema, el anuncio o el cierre.
+3. **Ganadora = quieta:** se deja a $7.500-8.500/día sin tocar anuncios ni presupuesto (así duran las de AprendIA). Para crecer se agregan guías, no plata a una guía.
+4. Cada guía sale con 3 piezas: reel 9x16, reel 1x1 y **un estático** estilo "guía impresa sobre la mesa" (hecho en Gemini web).
+
 ## Reglas
 - El contenido de las guías, los lotes, informes y logs viven en `guias-privadas/` (fuera de Git: el repo es público).
 - Al subir, la guía queda activa en el bot (`activa: true`) y se vende por sus palabras clave aunque la campaña esté en pausa.

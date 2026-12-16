@@ -140,6 +140,23 @@ async function cargarPauta(esperaMs = 3500) {
 // ---------------------------------------------------------------------------
 // Bloques del resumen
 // ---------------------------------------------------------------------------
+// 16-dic: un chat "espera respuesta" solo si lo último del cliente es un mensaje de verdad, reciente (48 h),
+// y no una reacción, sticker, "ok gracias" o un "no me interesa" (eso el bot lo deja sin contestar a propósito).
+function esperaRespuesta(c) {
+  if (!c || c.pausado || c.atendido) return false;
+  if ((c.ultimoDelCliente || 0) <= (c.ultimoDelBot || 0)) return false;
+  if (Date.now() - (c.ultimoDelCliente || 0) > 48 * 3600e3) return false;
+  const ult = [...(c.messages || [])].reverse().find((m) => m.from === 'cliente');
+  const t = String((ult && ult.text) || '').trim();
+  if (!t) return false;
+  if (/^📎 \[Archivo tipo (reaction|sticker|unsupported)/i.test(t)) return false;
+  const n = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) return false; // solo emojis
+  if (/^(ok|oki|okay|okey|vale|listo|gracias|muchas gracias|ok gracias|listo gracias|bueno|bien|perfecto|dale|de nada|amen|bendiciones|si|no|no gracias)( .{0,20})?$/.test(n) && n.length <= 30) return false;
+  if (/\bno (me )?interesa|\bno estoy interesad|\bno gracias\b/.test(n)) return false;
+  return true;
+}
+
 function kpi(lbl, num, sub = '', tono = '') {
   return `<div class="kpi ${tono}"><div class="kpi-lbl">${lbl}</div><div class="kpi-num">${num}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
 }
@@ -289,7 +306,7 @@ function render(aviso = '', opciones = {}) {
   const esHoy = (ms) => new Date(ms).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) === hoyBogota;
   const chatsHoy = chatsLista.filter(x => esHoy(x.cuando));
   const chatsMasViejos = chatsLista.filter(x => !esHoy(x.cuando));
-  const sinAtender = chatsLista.filter(x => !x.c.pausado && !x.c.atendido && (x.c.ultimoDelCliente || 0) > (x.c.ultimoDelBot || 0)).length;
+  const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;
 
   const VENTAS_VISIBLES = 40;
   const ventaCard = (p) => {
@@ -373,6 +390,7 @@ function render(aviso = '', opciones = {}) {
     .hdr { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .brand { font-weight: 800; font-size: 1.05rem; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand .logo { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; display: grid; place-items: center; font-size: 1rem; flex-shrink: 0; }
+    .brand { flex: 1 1 auto; } .brand > * { min-width: 0; }
     .brand small { display: block; font-weight: 500; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hdr-acc { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
     .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); display: grid; place-items: center; font-size: 1.1rem; text-decoration: none; cursor: pointer; color: var(--text); }
@@ -421,7 +439,7 @@ function render(aviso = '', opciones = {}) {
     label.lbl { display: block; font-size: .75rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .03em; }
 
     /* Selector de período */
-    .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; gap: 4px; position: sticky; top: calc(66px + env(safe-area-inset-top, 0px)); z-index: 20; }
+    .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; gap: 4px; position: sticky; top: calc(66px + env(safe-area-inset-top, 0px)); z-index: 20; }
     .seg button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; }
     .seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
     .per { display: none; margin-top: 12px; }
@@ -438,7 +456,7 @@ function render(aviso = '', opciones = {}) {
     .hero-side b { font-size: 1.15rem; }
     .hero .t-ok { color: #a7f3d0; } .hero .t-bad { color: #fecaca; }
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
     .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
     .kpi-lbl { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
     .kpi-num { font-size: 1.45rem; font-weight: 850; letter-spacing: -.02em; margin-top: 2px; overflow-wrap: anywhere; }
@@ -456,11 +474,14 @@ function render(aviso = '', opciones = {}) {
     .bar { height: 10px; background: var(--card2); border-radius: 999px; overflow: hidden; }
     .bar div { height: 100%; border-radius: 999px; }
 
-    .list-grid { display: grid; gap: 10px; }
+    .list-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+    .list-grid > *, .kpi-grid > *, .card { min-width: 0; }
+    html, body { max-width: 100%; overflow-x: clip; }
     .fila { padding: 12px 14px; border-left: 4px solid var(--c, var(--border)); }
     .fila.cero { border-left-color: var(--red); }
     .fila-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
-    .g-tit { font-weight: 750; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .g-tit { font-weight: 750; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .fila-top .monto { flex: 0 0 auto; }
     .monto { font-size: 1.05rem; font-weight: 850; white-space: nowrap; }
     .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .8rem; color: var(--muted); }
     .stats b { color: var(--text); }
@@ -511,7 +532,7 @@ function render(aviso = '', opciones = {}) {
     .nuevo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 4px; }
 
     /* Ventas */
-    .resumen-prod { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .resumen-prod { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .rp { padding: 12px; border-top: 4px solid var(--c); }
     .rp .monto { display: block; margin-top: 6px; }
     .venta { padding: 12px; }
@@ -537,7 +558,8 @@ function render(aviso = '', opciones = {}) {
     .form-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
 
     /* Ajustes */
-    .diag { display: grid; gap: 8px; }
+    .diag { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+    .diag div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
     .diag div { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: .84rem; }
     .diag .mal { border-color: var(--red); background: var(--red-bg); }
     .menu-mas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
@@ -552,22 +574,22 @@ function render(aviso = '', opciones = {}) {
     .modal-close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 16px; font-size: 2rem; color: #fff; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; }
 
     @media (min-width: 560px) {
-      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
-      .resumen-prod { grid-template-columns: repeat(3, 1fr); }
-      .form-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .resumen-prod { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (min-width: 900px) {
       body { padding-bottom: 32px; }
       .bottom-nav { display: none; }
       nav.tabs { display: flex; }
       .container { padding: 18px 16px 40px; }
-      .kpi-grid { grid-template-columns: repeat(6, 1fr); }
-      .list-grid { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pago { grid-template-columns: 180px 1fr 220px; align-items: start; }
       .thumb { height: 180px; }
       .pago-acc { grid-template-columns: 1fr; }
       .resumen-prod { grid-template-columns: repeat(4, 1fr); }
-      .card-list.ventas { grid-template-columns: repeat(2, 1fr); }
+      .card-list.ventas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .menu-mas { grid-template-columns: repeat(4, 1fr); }
       .seg { max-width: 420px; top: 74px; }
       .buscador { top: 74px; }
@@ -974,7 +996,7 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
   const texto = ultimo ? ultimo.text || (ultimo.type === 'image' ? '📷 [Comprobante/Imagen]' : 'Archivo') : 'Sin mensajes';
   const quien = ultimo && ultimo.from !== 'cliente' ? (ultimo.from === 'operador' ? 'Tú: ' : 'Bot: ') : '';
   const nombre = c.perfil?.nombre || c.perfil?.username || `+${tel}`;
-  const sinResponder = !c.pausado && !c.atendido && (c.ultimoDelCliente || 0) > (c.ultimoDelBot || 0);
+  const sinResponder = esperaRespuesta(c);
   const guia = lead.producto === 'guias' && lead.guia ? tituloGuia(lead.guia) : '';
 
   return `

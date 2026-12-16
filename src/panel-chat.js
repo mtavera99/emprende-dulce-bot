@@ -92,6 +92,7 @@ function renderChat(phone, aviso = '') {
     .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); display: grid; place-items: center; font-size: 1.15rem; text-decoration: none; cursor: pointer; color: var(--text); flex-shrink: 0; font-family: inherit; }
     .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.1rem; background: var(--card2); border: 2px solid var(--c); flex-shrink: 0; }
     .who { flex: 1; min-width: 0; }
+    html, body { max-width: 100%; overflow-x: clip; }
     .who b { display: block; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .who span { font-size: .78rem; color: var(--muted); }
     .estado-bot { height: 44px; border-radius: 12px; padding: 0 12px; font-weight: 800; font-size: .8rem; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }

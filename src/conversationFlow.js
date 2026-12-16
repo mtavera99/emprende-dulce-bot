@@ -41,6 +41,15 @@ function claudeCliente() {
   return _claude;
 }
 
+// Título de guía en pocas palabras (las filas de una lista de WhatsApp admiten 24 caracteres)
+function tituloCorto(t, max) {
+  let x = String(t).replace(/^Gu[ií]a( Visual)?:?\s*/i, '').split(':')[0]
+    .replace(/^(Producción|Fabricación|Cría|Reparación|Curso|Manual)( (Rentable|Artesanal|Comercial))? (de|del) /i, '')
+    .replace(/ (para|en|de) (Vender|Negocio|Colombia|Casa)\b.*$/i, '').trim();
+  if (x.length > max) x = x.slice(0, max + 1).replace(/\s+\S*$/, '').replace(/[\s,]+(al|y|de|del|en|para|con|la|el|los|las)?[\s,]*$/i, '').replace(/,$/, '');
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
+
 class ConversationFlow {
   constructor() {
     this.defaultPrice = 10000;
@@ -114,8 +123,8 @@ class ConversationFlow {
 
     // 4. Botones / Respuestas interactivas
     if (msgType === 'interactive') {
-      const btnId = message.interactive?.button_reply?.id || '';
-      const btnTitle = message.interactive?.button_reply?.title || '';
+      const btnId = message.interactive?.button_reply?.id || message.interactive?.list_reply?.id || '';
+      const btnTitle = message.interactive?.button_reply?.title || message.interactive?.list_reply?.title || '';
       store.agregarMensaje(phone, { from: 'cliente', text: `🔘 ${btnTitle}`, type: 'button' });
       return await this.handleButtonReply(phone, btnId, btnTitle);
     }
@@ -135,6 +144,66 @@ class ConversationFlow {
       store.marcarAtendido(phone, false);
       return await this.decir(phone, 'Recibí tu archivo 🙌 Si es el comprobante, envíamelo mejor como *captura de pantalla (foto)* para validarlo al instante. Si no puedes, un asesor lo revisa en unos minutos.');
     }
+  }
+
+  // 16-dic: productos con anuncios gastando hoy (los que más gastan primero), para la lista de "¿qué anuncio viste?"
+  async opcionesProducto() {
+    const cat = require('./guias/catalogo');
+    const puntaje = new Map();
+    try {
+      const pm = require('./pautaMeta');
+      if (pm.conectada()) {
+        const hoy = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+        const d = await Promise.race([pm.obtener(hoy, hoy), new Promise((r) => setTimeout(() => r(null), 4000))]);
+        for (const f of (d && d.filas) || []) {
+          if (!(f.spend > 0)) continue;
+          const g = cat.porAnuncio(f.ad_id) || cat.porAnuncio(f.adset_id) || cat.porAnuncio(f.campaign_id);
+          let k = g ? `guia_${g.slug}` : null;
+          if (!k) for (const id of ['sanidad', 'bomberos', 'asambleas']) {
+            const ids = (productCatalog.PRODUCTOS[id]?.metaIds || []).map(String);
+            if ([f.ad_id, f.adset_id, f.campaign_id].some((x) => ids.includes(String(x)))) { k = `prod_${id}`; break; }
+          }
+          if (k) puntaje.set(k, (puntaje.get(k) || 0) + f.spend);
+        }
+      }
+    } catch (e) { console.warn('[FLOW] opcionesProducto:', e.message); }
+    const titulo = { prod_sanidad: ['🧼 Plan de saneamiento', 'Planillas de sanidad para tu negocio'], prod_bomberos: ['🧯 Visita de Bomberos', 'Plan de emergencias y documentos'], prod_asambleas: ['🏢 Asamblea de copropiedad', 'Kit para propiedad horizontal'] };
+    let claves = [...puntaje.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    if (!claves.length) claves = ['prod_sanidad', 'prod_bomberos', ...cat.lista().slice(-7).reverse().map((g) => `guia_${g.slug}`)];
+    const filas = [];
+    for (const k of claves) {
+      if (titulo[k]) filas.push({ id: `elige_${k}`, title: titulo[k][0], description: titulo[k][1] });
+      else { const g = cat.get(k.slice(5)); if (g) filas.push({ id: `elige_${k}`, title: `${g.emoji || '📘'} ${tituloCorto(g.titulo || g.slug, 21)}`, description: `Guía PDF: ${g.titulo || g.slug}` }); }
+      if (filas.length >= 9) break;
+    }
+    filas.push({ id: 'elige_otro', title: '✍️ Otro tema', description: 'Escríbeme qué estás buscando' });
+    return filas;
+  }
+
+  async preguntarProductoLista(phone) {
+    const texto = '¡Hola! 👋 Gracias por escribirnos. Toca *Ver opciones* y elige lo que viste en el anuncio, así te mando la información correcta 🙌';
+    const filas = await this.opcionesProducto();
+    await waService.sendList(phone, texto, 'Ver opciones', filas);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Lista: ${filas.map((f) => f.title).join(' | ')}]`, type: 'interactive' });
+  }
+
+  // Respuesta a la lista de "¿qué anuncio viste?"
+  async elegirDeLista(phone, btnId) {
+    const lead = store.getLead(phone) || {};
+    const k = btnId.slice(6);
+    if (k === 'otro') {
+      store.saveLead(phone, { esperaProducto: true });
+      return await this.decir(phone, '¡Listo! Escríbeme en pocas palabras qué estás buscando o de qué era el anuncio 🙌');
+    }
+    let producto = null, extra = {};
+    if (k.startsWith('guia_')) {
+      const g = require('./guias/catalogo').get(k.slice(5));
+      if (g) { producto = 'guias'; extra = { guia: g.slug }; }
+    } else if (k.startsWith('prod_') && productCatalog.PRODUCTOS[k.slice(5)]) producto = k.slice(5);
+    if (!producto) return await this.preguntarProductoLista(phone);
+    this.cambiarProducto(phone, lead, producto, { ...extra, esperaProducto: false, productoSinAclarar: false });
+    store.saveLead(phone, { metodoDeteccion: 'LISTA_ANUNCIO', pitchPendiente: false });
+    return await this.sendMainPitch(phone, this.getSettings(), null, producto);
   }
 
   detectarProducto(phone, text, message = null) {
@@ -294,9 +363,8 @@ class ConversationFlow {
       const veces = lead.preguntasProducto || 0;
       if (veces < 2) {
         store.saveLead(phone, { esperaProducto: true, preguntasProducto: veces + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
-        return await this.decir(phone, veces === 0
-          ? '¡Hola! 👋 Gracias por escribirnos. Para mandarte la información correcta, cuéntame *qué anuncio viste* o qué estás buscando. Por ejemplo: *plan de saneamiento*, *visita de bomberos* o el tema de la guía (comida wok, arepas, aire acondicionado, cerdos…) 🙌'
-          : 'Para no mandarte algo que no es 🙏, escríbeme en pocas palabras *de qué era el anuncio* (por ejemplo: saneamiento, bomberos, wok, arepas, aire acondicionado, cerdos, bloques…).');
+        if (veces === 0) return await this.preguntarProductoLista(phone);
+        return await this.decir(phone, 'Para no mandarte algo que no es 🙏, escríbeme en pocas palabras *de qué era el anuncio* (por ejemplo: saneamiento, bomberos, wok, arepas, aire acondicionado, cerdos, bloques…).');
       }
       // Tercera vez sin aclarar: no se adivina el producto; el chat queda en pausa para que lo atienda una persona desde el panel
       store.saveLead(phone, { esperaProducto: false, productoSinAclarar: true });
@@ -1989,6 +2057,7 @@ Sofía:`;
     const lead = store.getLead(phone) || {};
 
     // Botones del flujo Upsell
+    if (btnId.startsWith('elige_')) return await this.elegirDeLista(phone, btnId);
     if (btnId === 'btn_upsell_si') {
       return await this.enviarDatosPagoUpsell(phone);
     }

@@ -210,6 +210,28 @@ class WhatsAppService {
     }
   }
 
+  // 16-dic: lista de opciones de un toque (máx. 10 filas). Si Meta la rechaza, va como texto numerado.
+  async sendList(to, bodyText, buttonText, rows = []) {
+    const filas = rows.slice(0, 10);
+    const comoTexto = `${bodyText}\n\n${filas.map((r, i) => `*${i + 1}* ${r.title}`).join('\n')}\n_Responde con el número o escríbeme el tema._`;
+    if (!this.getConfigured()) {
+      console.warn(`[WA DEV] Simulación lista a ${to}: ${filas.map(r => r.title).join(', ')}`);
+      return { messages: [{ id: `wamid.sim_${Date.now()}` }] };
+    }
+    try {
+      const payload = {
+        messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'interactive',
+        interactive: {
+          type: 'list', body: { text: bodyText },
+          action: { button: String(buttonText).slice(0, 20), sections: [{ title: 'Opciones', rows: filas.map(r => ({ id: r.id, title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) }] }
+        }
+      };
+      const res = await fetch(this.getApiUrl(), { method: 'POST', headers: { 'Authorization': `Bearer ${this.getAccessToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { console.warn('[WA] Lista rechazada:', (await res.text()).slice(0, 200)); return await this.sendTextMessage(to, comoTexto); }
+      return await res.json();
+    } catch (e) { return await this.sendTextMessage(to, comoTexto); }
+  }
+
   async markAsRead(messageId) {
     if (!this.getConfigured() || !messageId) return;
     try {

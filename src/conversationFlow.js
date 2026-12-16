@@ -138,7 +138,14 @@ class ConversationFlow {
   }
 
   detectarProducto(phone, text, message = null) {
-    const lead = store.getLead(phone);
+    let lead = store.getLead(phone);
+    // 15-dic: el bot preguntó qué anuncio vio (llegó sin dato del anuncio): su respuesta elige el producto como si fuera nuevo
+    if (lead && lead.esperaProducto && !lead.productoFijado && lead.status !== 'PAGADO') {
+      const d = productCatalog.identificarProducto(phone, text, message, { ...lead, producto: null });
+      if (d.metodo === 'DEFAULT') { store.saveLead(phone, { metodoDeteccion: 'DEFAULT' }); return lead.producto; }
+      store.saveLead(phone, { esperaProducto: false, pitchPendiente: true, step: 'INICIO', producto: null, guia: null, sector: null });
+      lead = store.getLead(phone);
+    }
     const detection = productCatalog.identificarProducto(phone, text, message, lead);
     // Afuera de Colombia solo se vende Moldes: un número extranjero sin producto claro entra por Moldes
     if (detection.metodo === 'DEFAULT' && internacional.activo() && internacional.pais(phone)) detection.producto = 'moldes';
@@ -241,6 +248,23 @@ class ConversationFlow {
     const conv = store.obtenerConversacion(phone);
     const botMessages = (conv?.messages || []).filter(m => m.from === 'bot');
     const pitchYaEnviado = !lead.pitchPendiente && ((lead.step && lead.step !== 'INICIO') || botMessages.length > 0);
+
+    // 15-dic: sin dato del anuncio y con un texto genérico ("¡Hola! Quiero más información") el bot no sabe qué producto
+    // vio el cliente. Antes caía en el producto por defecto (moldes, sin pauta): ahora pregunta 2 veces y luego lo deja en pausa.
+    if (lead.metodoDeteccion === 'DEFAULT' && !lead.productoFijado && lead.status !== 'PAGADO' && !this.esComprador(phone)
+      && (lead.esperaProducto || botMessages.length === 0) && !(internacional.activo() && internacional.pais(phone))) {
+      const veces = lead.preguntasProducto || 0;
+      if (veces < 2) {
+        store.saveLead(phone, { esperaProducto: true, preguntasProducto: veces + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
+        return await this.decir(phone, veces === 0
+          ? '¡Hola! 👋 Gracias por escribirnos. Para mandarte la información correcta, cuéntame *qué anuncio viste* o qué estás buscando. Por ejemplo: *plan de saneamiento*, *visita de bomberos* o el tema de la guía (comida wok, arepas, aire acondicionado, cerdos…) 🙌'
+          : 'Para no mandarte algo que no es 🙏, escríbeme en pocas palabras *de qué era el anuncio* (por ejemplo: saneamiento, bomberos, wok, arepas, aire acondicionado, cerdos, bloques…).');
+      }
+      // Tercera vez sin aclarar: no se adivina el producto; el chat queda en pausa para que lo atienda una persona desde el panel
+      store.saveLead(phone, { esperaProducto: false, productoSinAclarar: true });
+      store.setPaused(phone, true);
+      return await this.decir(phone, '¡Gracias! 🙌 En un momento una persona del equipo te escribe por aquí para ayudarte.');
+    }
 
     // A. Quien ya compró recibe soporte, nunca datos de pago ni ofertas (salvo que responda al Upsell)
     if (this.esComprador(phone)) {

@@ -152,6 +152,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - El despliegue de `cf31d0d` se colgó 18 min en "Cloning" en Render: se canceló y se relanzó con Manual Deploy → Deploy latest commit (tardó 2 min). Si un deploy pasa de ~5 min, revisar el panel de Render.
 - **15-dic noche (aprobado por el dueño): Bloques y Prefabricados ENCENDIDA** (campaña 120250902442440743, conjunto 120250902442600743 a $10.000/día, 2 anuncios activos) en el cupo que dejó Wok al pasar a escalar. En prueba: Aire, Arepas, Cerdos, Presupuestos y Bloques; Wok escalando; Audio en espera.
 - 15-dic noche: la clave de Gemini del `.env` responde de nuevo (200 con `gemini-3.1-pro-preview`; ya no da 402). Ojo: `GEMINI_MODEL` del `.env` local apunta a `gemini-3.1-flash`, que da 404; los scripts que usen esa variable fallan (el bot en Render no está afectado).
+- **15-dic noche (aprobado por el dueño): chats sin dato del anuncio ya no caen en Moldes.** Si Meta no manda el `referral` y el texto es genérico ("¡Hola! Quiero más información"), el bot pregunta qué anuncio vio (máx. 2 veces; `esperaProducto`, sin seguimientos mientras tanto) y con la respuesta elige el producto. Si no aclara, el chat queda en pausa para atención manual (`productoSinAclarar`). Desde el 8-dic ~50 chats así recibieron Moldes por defecto.
 - Si `reel.js --cuadrado` falla con Chrome "status 2", matar los Chrome headless colgados (`pkill -f headless=new`) y reintentar.
 - En Ads Manager quedan 6 borradores viejos en "Revisar y publicar": no publicarlos.
 

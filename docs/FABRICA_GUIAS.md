@@ -111,6 +111,12 @@ Cada script se puede correr suelto (ver la cabecera de cada archivo).
   (si la tiene, se recorta) y se pone con `node scripts/guias/banco.js poner <slug> portada <archivo>` (queda también en
   el banco del nicho). Después se repite el comando de la fábrica y sigue.
 - Si se llega al límite diario de Gemini web, se para y se sigue al otro día. No volver a la API.
+- **Revisar a ojo lo que asignó el banco** antes de construir (hoja de contacto): el nicho "taller" mezcla aires,
+  motos, calderas y frenos, y "oficina" son casi todas escenas de conjuntos residenciales (de Propiedad Horizontal).
+  Para temas sin imágenes parecidas en el banco (DJ, motores fuera de borda, informática) se quitan las del banco y
+  se hacen en Gemini web la portada y las 7 aperturas (`u1`…`u7`) con el prompt de `escenas.json`.
+- **Descargar de Gemini:** Chrome bloquea las descargas automáticas después de unas 8 seguidas. Entonces se usa
+  "Copiar" en el menú de la imagen y se guarda el portapapeles con `osascript` (`the clipboard as «class PNGf»`).
 
 ### Reel
 `reel_auto.js` arma el guion igual que los reels al aire: libro 3D con el gancho → "60 páginas ilustradas" →
@@ -123,6 +129,13 @@ Cada script se puede correr suelto (ver la cabecera de cada archivo).
   página Novika + Instagram, presupuesto del lote ($7.500/día por defecto) en el conjunto.
 - 2 anuncios: reel vertical y reel 1x1, miniatura = portada del PDF, texto armado con el gancho, el problema y las
   5 viñetas del temario, precio y "MUESTRA GRATIS".
+- 3.er anuncio **estático** si existe `salida/<slug>/estatico_1x1.jpg` (y `estatico_9x16.jpg` para Stories/Reels,
+  con personalización por ubicación). Para una campaña que ya existe: `node scripts/guias/campana.js <slug> --estatico`
+  y luego `subir.js <slug> --solo-info` (antes comparar que el `metaIds` local tenga todos los de Render).
+- El estático se hace en gemini.google.com (cuenta del dueño, nunca API): se adjuntan la portada y 2 fichas
+  (`pagina_01/13/29.png`) y se pide una foto realista de la guía impresa sobre una mesa con el tema real, titular corto
+  arriba, sello rojo "49 fichas a color" y "Novika" abajo a la derecha; luego "la misma escena en 9:16" con franjas
+  libres arriba (13 %) y abajo (20 %). Revisar el texto de la imagen (Gemini a veces pone 50 en vez de 49).
 - `campana.js` bloquea cualquier `status: ACTIVE` antes de llamar a Meta.
 - Nombre: `[CO] Guía <corto> - WA`. Encender: Ads Manager (campaña, conjunto y anuncios están en pausa).
 

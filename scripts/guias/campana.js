@@ -2,7 +2,8 @@
 // Encenderla lo decide el dueño en Ads Manager: este script nunca manda status ACTIVE.
 //   node scripts/guias/campana.js <slug> [--presupuesto 7500] [--paises CO] [--edad 22-65]
 // Esquema (igual que Pollos / Motos Eléctricas): Interacción → WhatsApp, conversaciones, Advantage+ 22-65, página Novika,
-// 2 anuncios: reel vertical (9x16) y reel cuadrado (1x1). Token: META_ADS_TOKEN del .env (app Bot Novika).
+// 2 anuncios: reel vertical (9x16) y reel cuadrado (1x1), y un 3.º estático si existe salida/<slug>/estatico_1x1.jpg
+//   (para una campaña que ya existe: node scripts/guias/campana.js <slug> --estatico). Token: META_ADS_TOKEN del .env (app Bot Novika).
 // Cada paso queda en salida/<slug>/campana.json: si algo falla, al repetir sigue donde iba.
 // Al final escribe los IDs de los anuncios en metaIds de guias-privadas/<slug>.json (luego: subir.js <slug> --solo-info).
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
@@ -150,7 +151,9 @@ async function crearCampana(slug, { presupuesto = 7500, paises = ['CO'], edad = 
       log(`    anuncio ${fmt} creado EN PAUSA (${j.id})`);
     }
   }
-  // 6. IDs en la guía (el bot reconoce la guía por el ID del anuncio)
+  // 6. Estático (si ya está hecho en Gemini web): tercer anuncio del mismo conjunto
+  await anuncioEstatico(slug, { guia, an, est, anotar, paginas, pre, log });
+  // 7. IDs en la guía (el bot reconoce la guía por el ID del anuncio)
   const ids = Object.values(est.anuncios).map(String);
   guia.metaIds = [...new Set([...(guia.metaIds || []).map(String), ...ids])];
   guia.campana = { campana: est.campana, conjunto: est.conjunto, anuncios: est.anuncios, presupuesto, estado: 'PAUSADA' };
@@ -158,12 +161,86 @@ async function crearCampana(slug, { presupuesto = 7500, paises = ['CO'], edad = 
   return est;
 }
 
-module.exports = { crearCampana, textoAnuncio };
+// Anuncio estático: foto de la guía impresa sobre la mesa (hecha en Gemini web, nunca por API).
+// Archivos: salida/<slug>/estatico_1x1.jpg (obligatorio) y estatico_9x16.jpg (opcional, para Stories/Reels).
+// Con los dos se usa personalización por ubicación (asset_feed_spec); con uno solo, link_data normal.
+const ESTATICOS = { '1x1': 'estatico_1x1.jpg', '9x16': 'estatico_9x16.jpg' };
+async function anuncioEstatico(slug, { guia, an, est, anotar, paginas, pre, log }) {
+  const sal = path.join(RAIZ, 'salida', slug);
+  const fx = Object.fromEntries(Object.entries(ESTATICOS).map(([k, f]) => [k, path.join(sal, f)]).filter(([, f]) => fs.existsSync(f)));
+  if (!fx['1x1'] || (est.anuncios && est.anuncios.estatico)) return;
+  est.imgEstatico = est.imgEstatico || {};
+  for (const [fmt, f] of Object.entries(fx)) {
+    if (est.imgEstatico[fmt]) continue;
+    const j = await graph('POST', `${CUENTA}/adimages`, { filename: new Blob([fs.readFileSync(f)], { type: 'image/jpeg' }), _nombre: `estatico_${slug}_${fmt}.jpg` });
+    est.imgEstatico[fmt] = Object.values(j.images)[0].hash; anotar('imgEstatico', est.imgEstatico);
+    log(`    estático ${fmt} subido`);
+  }
+  const mensaje = textoAnuncio(guia, an, paginas);
+  const titulo = `${guia.icono || '📘'} Guía Visual: ${guia.corto}`;
+  const desc = `${paginas} páginas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'a color' : 'ilustradas'} · Muestra gratis por WhatsApp`;
+  const wa = 'https://api.whatsapp.com/send';
+  const sinMejoras = { creative_features_spec: Object.fromEntries(OPT_OUT.map((k) => [k, { enroll_status: 'OPT_OUT' }])) };
+  est.creativos = est.creativos || {}; est.anuncios = est.anuncios || {};
+  if (!est.creativos.estatico) {
+    let cuerpo;
+    if (est.imgEstatico['9x16']) {
+      cuerpo = {
+        object_story_spec: { page_id: PAGINA, instagram_user_id: IG },
+        asset_feed_spec: {
+          images: [{ hash: est.imgEstatico['1x1'], adlabels: [{ name: 'cuadrado' }] }, { hash: est.imgEstatico['9x16'], adlabels: [{ name: 'vertical' }] }],
+          bodies: [{ text: mensaje }], titles: [{ text: titulo }], descriptions: [{ text: desc }],
+          link_urls: [{ website_url: wa }], call_to_action_types: ['WHATSAPP_MESSAGE'], ad_formats: ['SINGLE_IMAGE'],
+          asset_customization_rules: [
+            { customization_spec: { publisher_platforms: ['facebook', 'instagram', 'messenger'], facebook_positions: ['story', 'facebook_reels'], instagram_positions: ['story', 'reels'], messenger_positions: ['story'] }, image_label: { name: 'vertical' }, priority: 1 },
+            { customization_spec: { publisher_platforms: ['facebook', 'instagram', 'audience_network', 'messenger'] }, image_label: { name: 'cuadrado' }, priority: 2 },
+          ],
+        },
+      };
+    } else {
+      cuerpo = { object_story_spec: { page_id: PAGINA, instagram_user_id: IG, link_data: {
+        image_hash: est.imgEstatico['1x1'], link: wa, message: mensaje, name: titulo, description: desc,
+        call_to_action: { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP', link: wa } } } } };
+    }
+    const j = await graph('POST', `${CUENTA}/adcreatives`, { name: `Estático ${guia.corto} (fábrica)`, ...cuerpo, degrees_of_freedom_spec: sinMejoras });
+    est.creativos.estatico = j.id; anotar('creativos', est.creativos);
+  }
+  const j = await graph('POST', `${CUENTA}/ads`, { name: `${pre} Estático ${guia.corto}`, adset_id: est.conjunto, creative: { creative_id: est.creativos.estatico }, status: 'PAUSED' });
+  est.anuncios.estatico = j.id; anotar('anuncios', est.anuncios);
+  log(`    anuncio estático creado EN PAUSA (${j.id})`);
+}
+
+// Solo el estático, para una guía cuya campaña ya existe (salida/<slug>/campana.json)
+async function soloEstatico(slug, { log = console.log } = {}) {
+  const fGuia = path.join(RAIZ, `${slug}.json`);
+  const guia = JSON.parse(fs.readFileSync(fGuia, 'utf8'));
+  const sal = path.join(RAIZ, 'salida', slug);
+  const an = JSON.parse(fs.readFileSync(path.join(sal, 'anuncio.json'), 'utf8'));
+  const fEst = path.join(sal, 'campana.json');
+  if (!fs.existsSync(fEst)) throw new Error(`${slug}: no hay campana.json (crear primero la campaña)`);
+  const est = JSON.parse(fs.readFileSync(fEst, 'utf8'));
+  if (!est.conjunto) throw new Error(`${slug}: campana.json sin conjunto`);
+  const anotar = (k, v) => { est[k] = v; fs.writeFileSync(fEst, JSON.stringify(est, null, 1)); };
+  const paginas = guia.unidades.reduce((n, u) => n + u.fichas.length, 0) + guia.unidades.length + 4;
+  const pre = `[${(est.paises || ['CO']).join('/')}]`;
+  await anuncioEstatico(slug, { guia, an, est, anotar, paginas, pre, log });
+  const ids = Object.values(est.anuncios || {}).map(String);
+  guia.metaIds = [...new Set([...(guia.metaIds || []).map(String), ...ids])];
+  if (guia.campana) guia.campana.anuncios = est.anuncios;
+  fs.writeFileSync(fGuia, JSON.stringify(guia, null, 1));
+  return est;
+}
+
+module.exports = { crearCampana, textoAnuncio, soloEstatico };
 
 if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
   const slug = process.argv[2];
-  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 7500] [--paises CO]'); process.exit(1); }
+  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 7500] [--paises CO] | <slug> --estatico'); process.exit(1); }
+  if (process.argv.includes('--estatico')) {
+    soloEstatico(slug).then((e) => console.log('Listo (EN PAUSA):', JSON.stringify(e.anuncios))).catch((e) => { console.error('Error:', e.message); process.exit(1); });
+    return;
+  }
   crearCampana(slug, { presupuesto: Number(arg('presupuesto', 7500)), paises: arg('paises', 'CO').split(','), edad: arg('edad', '22-65').split('-').map(Number) })
     .then((e) => console.log('Listo (todo EN PAUSA):', JSON.stringify(e)))
     .catch((e) => { console.error('Error:', e.message); process.exit(1); });

@@ -239,6 +239,17 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - Pendiente: revisar a ojo el contenido de las 3 (normas y cifras escritas por IA). Los textos de anuncio de esta tanda mezclan "usted" y "tú" (ya corregido en el prompt para las siguientes).
 - Código de la fábrica: commit `cd6f603`, ya en GitHub (salió en el push de la sesión de Bomberos del 14-dic). No toca el bot en producción: son scripts locales.
 
+- **Tanda `t4-16dic` (16-dic noche, temas de AprendIA con 60+ días al aire, encargo del dueño): 5/5 completas, subidas a Render, campañas EN PAUSA a $7.500/día.** Primera tanda con **3 anuncios por guía**: reel 9x16, reel 1x1 y un **estático** "guía impresa sobre la mesa" (1x1 + 9x16 por ubicación) hecho en Gemini web. Imágenes interiores: banco donde servía (Electrónica, Contabilidad) y el resto hechas en Gemini web (portadas + aperturas de DJ, Motores e Informática; el banco "taller"/"oficina" no tenía nada de esos temas).
+  | Guía (slug) | Campaña | Conjunto | Estático |
+  | :-- | :-- | :-- | :-- |
+  | Informática básica (`informatica-basica`) | 120250936291950743 | 120250936292030743 | 120250936292610743 |
+  | Contabilidad pyme (`contabilidad-pyme`) | 120250936299430743 | 120250936299550743 | 120250936301570743 |
+  | Electrónica práctica (`electronica-practica`) | 120250936300880743 | 120250936300990743 | 120250936304440743 |
+  | DJ desde cero (`dj-desde-cero`) | 120250936380210743 | 120250936380290743 | 120250936381130743 |
+  | Motores fuera de borda (`motores-fuera-borda`) | 120250936386520743 | 120250936386740743 | 120250936387600743 |
+  Encenderlas lo aprueba el dueño (tope ~$180.000/día; hoy hay ~$2.000 libres). Revisar a ojo normas y cifras.
+- **16-dic noche: estáticos EN PAUSA en guías que venden** (tercer anuncio del mismo conjunto, falta que el dueño los apruebe para encenderlos): Wok 120250935624210743, Arepas 120250936058670743, Aire Inverter 120250936154360743, Apicultura 120250936195240743. IDs ya en el `info.json` de Render. `campana.js <slug> --estatico` los crea para cualquier campaña existente.
+
 ## Tope de descargas (6-dic)
 - Render cobró ancho de banda extra en diciembre (~11 GB de 5 GB incluidos), casi todo en un pico del 5-dic por la tarde (descargas de moldes).
 - Cada enlace `/acceso/<token>` puede bajar como máximo **1 GB al día** y **3 veces el mismo archivo** (`DESCARGA_TOPE_DIA_MB`, `DESCARGA_TOPE_ARCHIVO_DIA`). Al pasarse ve una página amable (429): compradores de moldes y helados reciben su carpeta de Google Drive; muebles (sin Drive cargado), kits y guías ven "vuelve mañana". El enlace no se desactiva.

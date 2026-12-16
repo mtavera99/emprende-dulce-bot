@@ -234,13 +234,24 @@ class ConversationFlow {
     }
   }
 
-  async enviarDocumento(phone, doc) {
+  // 16-dic: si Meta rechaza el PDF se reintenta a los 3 s y, si vuelve a fallar, se manda el enlace en un texto
+  async enviarDocumento(phone, doc, opciones = {}) {
+    for (let intento = 1; intento <= 2; intento++) {
+      try {
+        await waService.sendDocument(phone, doc.url, doc.nombre, doc.caption);
+        store.agregarMensaje(phone, { from: 'bot', text: `📄 [Documento] ${doc.nombre}`, type: 'document', mediaUrl: doc.url });
+        return true;
+      } catch (e) {
+        console.error(`[FLOW] No se pudo enviar el documento ${doc.nombre} a +${phone} (intento ${intento}):`, e.message);
+        if (intento === 1) await new Promise((r) => setTimeout(r, opciones.esperaMs ?? 3000));
+      }
+    }
+    if (opciones.sinEnlace || !doc.url) return false;
     try {
-      await waService.sendDocument(phone, doc.url, doc.nombre, doc.caption);
-      store.agregarMensaje(phone, { from: 'bot', text: `📄 [Documento] ${doc.nombre}`, type: 'document', mediaUrl: doc.url });
-      return true;
+      await this.decir(phone, `${doc.caption ? `${doc.caption}\n` : ''}📄 *${doc.nombre}*\nÁbrelo aquí: ${doc.url}`);
+      return 'enlace';
     } catch (e) {
-      console.error(`[FLOW] No se pudo enviar el documento ${doc.nombre} a +${phone}:`, e.message);
+      console.error(`[FLOW] Tampoco salió el enlace de ${doc.nombre} a +${phone}:`, e.message);
       return false;
     }
   }
@@ -1053,8 +1064,9 @@ Sofía:`;
     const g = lead.guia && cat.get(lead.guia);
     if (!g || !cat.existe(g.slug, 'muestra.pdf')) return await this.enviarPitchGuia(phone);
     const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${g.slug}/muestra.pdf`, nombre: `Muestra - ${g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Muestra gratis' });
+    // Solo queda como enviada si de verdad salió (PDF o enlace); si no, el cliente puede volver a pedirla
+    if (!ok) return await this.decir(phone, 'No pude enviarte la muestra en este momento 🙏 Escríbeme *Muestra* en un minuto y te la mando.');
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
-    if (!ok) return await this.decir(phone, 'No pude enviarte el PDF de muestra en este momento 🙏 Dame unos minutos y te lo reenvío.');
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
   }

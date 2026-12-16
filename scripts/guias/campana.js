@@ -1,6 +1,6 @@
 // Crea por Marketing API la campaña de WhatsApp de una guía, TODA EN PAUSA (campaña, conjunto y anuncios).
 // Encenderla lo decide el dueño en Ads Manager: este script nunca manda status ACTIVE.
-//   node scripts/guias/campana.js <slug> [--presupuesto 10000] [--paises CO] [--edad 22-65]
+//   node scripts/guias/campana.js <slug> [--presupuesto 7500] [--paises CO] [--edad 22-65]
 // Esquema (igual que Pollos / Motos Eléctricas): Interacción → WhatsApp, conversaciones, Advantage+ 22-65, página Novika,
 // 2 anuncios: reel vertical (9x16) y reel cuadrado (1x1). Token: META_ADS_TOKEN del .env (app Bot Novika).
 // Cada paso queda en salida/<slug>/campana.json: si algo falla, al repetir sigue donde iba.
@@ -56,7 +56,7 @@ function textoAnuncio(guia, an, paginas) {
   const precio = guia.usd ? `US$${guia.usd}` : pesos(guia.precio || 31900);
   return `${guia.icono || '📘'} ${an.gancho}
 
-${an.problema} Te presentamos la ${/^gu[ií]a/i.test(guia.titulo) ? '' : 'guía '}${guia.titulo}: ${paginas} páginas ilustradas, paso a paso.
+${an.problema} Te presentamos la ${/^gu[ií]a/i.test(guia.titulo) ? '' : 'guía '}${guia.titulo}: ${paginas} páginas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'a color' : 'ilustradas'}, paso a paso.
 
 📘 Incluye:
 ${(an.incluye || []).map((x) => `✔️ ${x}`).join('\n')}
@@ -80,7 +80,7 @@ async function esperarVideo(id, log) {
   throw new Error(`el video ${id} no quedó listo en 10 min`);
 }
 
-async function crearCampana(slug, { presupuesto = 10000, paises = ['CO'], edad = [22, 65], log = console.log } = {}) {
+async function crearCampana(slug, { presupuesto = 7500, paises = ['CO'], edad = [22, 65], log = console.log } = {}) {
   const fGuia = path.join(RAIZ, `${slug}.json`);
   const guia = JSON.parse(fs.readFileSync(fGuia, 'utf8'));
   const sal = path.join(RAIZ, 'salida', slug);
@@ -138,7 +138,7 @@ async function crearCampana(slug, { presupuesto = 10000, paises = ['CO'], edad =
         name: `Reel ${guia.corto} ${fmt} (fábrica)`,
         object_story_spec: { page_id: PAGINA, instagram_user_id: IG, video_data: {
           video_id: est.videos[fmt], image_hash: est.imagen, title: `${guia.icono || '📘'} Guía Visual: ${guia.corto}`, message: mensaje,
-          link_description: `${paginas} páginas ilustradas · Muestra gratis por WhatsApp`,
+          link_description: `${paginas} páginas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'a color' : 'ilustradas'} · Muestra gratis por WhatsApp`,
           call_to_action: { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP', link: 'https://api.whatsapp.com/send' } } } },
         degrees_of_freedom_spec: { creative_features_spec: Object.fromEntries(OPT_OUT.map((k) => [k, { enroll_status: 'OPT_OUT' }])) },
       });
@@ -163,8 +163,8 @@ module.exports = { crearCampana, textoAnuncio };
 if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
   const slug = process.argv[2];
-  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 10000] [--paises CO]'); process.exit(1); }
-  crearCampana(slug, { presupuesto: Number(arg('presupuesto', 10000)), paises: arg('paises', 'CO').split(','), edad: arg('edad', '22-65').split('-').map(Number) })
+  if (!slug) { console.error('Uso: node scripts/guias/campana.js <slug> [--presupuesto 7500] [--paises CO]'); process.exit(1); }
+  crearCampana(slug, { presupuesto: Number(arg('presupuesto', 7500)), paises: arg('paises', 'CO').split(','), edad: arg('edad', '22-65').split('-').map(Number) })
     .then((e) => console.log('Listo (todo EN PAUSA):', JSON.stringify(e)))
     .catch((e) => { console.error('Error:', e.message); process.exit(1); });
 }

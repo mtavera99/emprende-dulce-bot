@@ -22,6 +22,12 @@ function armarReel(slug) {
   const guia = leer(path.join(RAIZ, `${slug}.json`));
   const an = leer(path.join(RAIZ, 'salida', slug, 'anuncio.json'));
   const pg = paginas(guia);
+  // Con imágenes del banco (método del 15-dic) no todas las fichas tienen ilustración: se dice "a color"
+  const adj = (guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'a color' : 'ilustradas');
+  // Ilustraciones de la escena de cifras: las que existan, prefiriendo aperturas de unidad
+  const dirImg = path.join(RAIZ, 'img', slug);
+  const hay = (k) => ['png', 'jpg', 'jpeg', 'webp'].some((e) => fs.existsSync(path.join(dirImg, `ficha_${k}.${e}`)));
+  const ilus = ['u2', 'u3', 'u4', 'u5', 'u6', 'u1', 'u7'].filter(hay).slice(0, 3);
   const nU = guia.unidades.length;
   // 5 unidades del medio (de la 2 a la 6) para la escena de "hojear"
   const idx = nU >= 6 ? [1, 2, 3, 4, 5] : guia.unidades.map((_, i) => i).slice(0, 5);
@@ -31,7 +37,7 @@ function armarReel(slug) {
   const totalTxt = NUM[pg.total] || String(pg.total);
   const frases = [
     an.gancho,
-    `Mira esta guía: ${totalTxt} páginas ilustradas, paso a paso.`,
+    `Mira esta guía: ${totalTxt} páginas ${adj}, paso a paso.`,
     fraseTemas,
     'Cada ficha te dice qué hacer, y qué error evitar.',
     'Escríbenos por WhatsApp, y te enviamos una muestra gratis.',
@@ -44,7 +50,7 @@ function armarReel(slug) {
   const uDet = Math.min(4, nU - 1); // ficha 4 de la unidad 5 para el detalle
   const escenas = [
     { tipo: 'libro', chip: 'GUÍA VISUAL EN PDF', texto: an.gancho, portada: 1, pliegos: [[pg.apertura[0], pg.primeraFicha[0]], [pg.apertura[1], pg.primeraFicha[1]]], abreEn: 1 },
-    { tipo: 'stats', _pos: [1, 3], grande: String(pg.total), texto: 'páginas ilustradas', sub: `${guia.unidades.reduce((n, u) => n + u.fichas.length, 0)} fichas · ${nU} unidades`, ilustraciones: ['u2', 'u3', 'u4'], top: 1000 },
+    { tipo: 'stats', _pos: [1, 3], grande: String(pg.total), texto: `páginas ${adj}`, sub: `${guia.unidades.reduce((n, u) => n + u.fichas.length, 0)} fichas · ${nU} unidades`, ilustraciones: ilus, top: 1000 },
     ...idx.map((i, k) => ({ tipo: 'pagina', _pos: [2, posTemas[k]], pagina: pg.primeraFicha[i], chip: etiquetas[k].toUpperCase() })),
     { tipo: 'detalle', _pos: [3, 0], pagina: pg.primeraFicha[uDet] + 3, texto: 'Cada ficha te dice qué hacer', zoom: 1060, x: -30, y: -580, alto: 790, top: 470,
       etiquetas: [{ t: '✓ Paso a paso', c: '#128477' }, { t: '💡 Dato clave', c: '#13355c' }, { t: '⚠ Error común', c: '#c4473a' }] },

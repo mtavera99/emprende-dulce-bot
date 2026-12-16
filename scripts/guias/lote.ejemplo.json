@@ -3,7 +3,7 @@
   "pais": "Colombia",
   "precio": 31900,
   "precioDescuento": 24900,
-  "presupuesto": 10000,
+  "presupuesto": 7500,
   "paises": ["CO"],
   "campanas": false,
   "hilos": 2,

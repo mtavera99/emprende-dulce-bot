@@ -296,7 +296,7 @@ function portadaX(guia, total, nFichas) {
   <h1 class="cond">${esc(guia.titulo)}</h1>
   ${guia.subtitulo ? `<p class="sub">${esc(guia.subtitulo)}</p>` : ''}
   <div class="ilu">${img ? `<img src="${esc(img)}">` : ''}</div>
-  <div class="chips"><span class="chip">${total} páginas</span><span class="chip">${nFichas} fichas ilustradas</span><span class="chip">${guia.unidades.length} unidades</span></div>
+  <div class="chips"><span class="chip">${total} páginas</span><span class="chip">${nFichas} fichas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'paso a paso' : 'ilustradas'}</span><span class="chip">${guia.unidades.length} unidades</span></div>
   ${guia.publico ? `<p class="para">Para ${esc(guia.publico)}</p>` : ''}
   </div><div class="piex"><div class="barra"><span>${esc(guia.marca || '')}</span><b>Guía completa en PDF</b></div></div></section>`;
 }

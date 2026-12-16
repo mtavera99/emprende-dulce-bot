@@ -5,7 +5,8 @@ Por cada tema sale: contenido (60 páginas, 49 fichas) escrito por IA, ilustraci
 `info.json` con palabras clave, reel vertical y 1x1 con voz, la guía subida a Render y, si se pide, la campaña
 de WhatsApp creada **EN PAUSA**.
 
-Método (decisión del dueño, 14-dic): tandas de 10-20 guías, prueba por etapas a $10.000/día (ver "Regla de prueba"),
+Método (decisión del dueño, 15-dic): ~10 guías nuevas por día, agrupadas por nicho (guías hermanas), prueba por etapas
+a $7.500/día (ver "Regla de prueba"),
 revisión diaria para apagar y escalar. **Encender las campañas lo decide el dueño**: la fábrica nunca enciende nada.
 
 ## Uso
@@ -25,7 +26,6 @@ Opciones:
 | `--rehacer <paso>[,paso]` | Rehace esos pasos aunque estén hechos (con `--solo` para una guía). |
 | `--sin-subir` | No sube a Render ni crea campañas. |
 | `--hilos N` | Guías en paralelo (2 por defecto). |
-| `--hilos-img N` | Ilustraciones en paralelo por guía (4). |
 
 **Reanudar:** si algo falla, se repite el mismo comando y sigue donde iba. El estado vive en
 `guias-privadas/fabrica/<lote>/estado.json`; el contenido parcial (temario y unidades) en `guias-privadas/partes/<slug>/`;
@@ -43,7 +43,11 @@ Ejemplo en `scripts/guias/lote.ejemplo.json`. Los lotes reales van en `guias-pri
 {
   "lote": "t1-ene",            // nombre de la tanda (carpeta del informe)
   "pais": "Colombia", "precio": 31900, "precioDescuento": 24900,
-  "presupuesto": 5000,          // $/día de cada conjunto (COP)
+  "presupuesto": 7500,          // $/día de cada conjunto (COP)
+  "nicho": "comida",            // banco de imágenes: comida, agro, construccion, taller, oficina, salud (también por tema)
+  "modelo": "gemini-3.8-flash", // modelo de texto (opcional; por defecto gemini-3.1-pro-preview)
+  "voz": "local",               // opcional: voz del Mac (Paulina) en vez de Gemini TTS
+  "texto": "claude",            // el contenido lo escriben agentes de Claude (ver abajo); sin esto, Gemini por API
   "paises": ["CO"],             // segmentación de la campaña
   "campanas": false, "hilos": 2,
   "temas": [
@@ -54,14 +58,14 @@ Ejemplo en `scripts/guias/lote.ejemplo.json`. Los lotes reales van en `guias-pri
 ```
 
 En cada tema solo `titulo` es obligatorio; el resto toma el valor del lote. `slug` sale del título si no se da.
-`usd` activa el cobro en dólares por Whop (guías para fuera de Colombia).
+`usd` activa el cobro en dólares por Whop (guías para fuera de Colombia). `nicho` es obligatorio (lote o tema).
 
 ## Pasos
 
 | Paso | Script | Resultado |
 | :-- | :-- | :-- |
 | contenido | `contenido.js` | `guias-privadas/<slug>.json`, `img/<slug>/escenas.json`, `salida/<slug>/anuncio.json` |
-| ilustrar | `ilustrar.js` | `img/<slug>/ficha_{portada,u1..u7,1..49}.png` (Gemini imagen) |
+| ilustrar | `banco.js` | ~15 imágenes del banco del nicho; la portada se hace a mano en Gemini web (ver abajo) |
 | construir | `construir.js` | PDF, muestra (3 fichas) y PNG de las páginas que usa el reel |
 | reel | `reel_auto.js`, `voz.js`, `reel.js` | `salida/<slug>/reel/reel_<slug>.mp4` y `_1x1.mp4` |
 | subir | `subir.js` | info.json, guia.pdf, muestra.pdf y portada.jpg en Render (verificado con `GET /api/guias`) |
@@ -70,7 +74,17 @@ En cada tema solo `titulo` es obligatorio; el resto toma el valor del lote. `slu
 
 Cada script se puede correr suelto (ver la cabecera de cada archivo).
 
-### Contenido por IA y control de calidad
+### Contenido escrito por Claude (`"texto": "claude"`, método del 15-dic)
+- El dueño prefiere que el texto lo escriba Claude (mejor redacción, sin pagar API aparte: sale del plan de Claude).
+- Por cada guía, la sesión de Claude Code lanza un agente con el encargo de `scripts/guias/claude_brief.js`:
+  `claude_brief.js <slug> --tema "..." --publico "..."` imprime el encargo del temario (mismo prompt y formato que
+  usaba Gemini); con `--unidad N`, el de cada unidad; con `--revisar --nicho x`, arma la guía y pasa `calidad.js`.
+  El agente escribe `guias-privadas/partes/<slug>/temario.json` y `u1.json` … `u7.json` hasta que la revisión dé 0 errores.
+- Con `"texto": "claude"` la fábrica no llama a ninguna API de texto: si falta una parte o no pasa el control, el paso
+  `contenido` falla y dice cuál.
+- Medido el 15-dic: ~8-10 min por guía con 5 agentes a la vez, todas con 0 errores al primer intento de revisión.
+
+### Contenido por IA (Gemini) y control de calidad
 - Modelo: `gemini-3.1-pro-preview` (cambiar con `GEMINI_GUIAS_MODEL`) contra la API de Google con `GEMINI_API_KEY`
   (el proxy de `GEMINI_BASE_URL` no sirve para esto).
 - Primero el temario (7 unidades × 7 fichas, palabras clave, texto del anuncio, escenas de portada y unidades); después
@@ -82,15 +96,31 @@ Cada script se puede correr suelto (ver la cabecera de cada archivo).
   la segunda. Si al final quedan errores, el paso falla y no se sube nada.
 - Revisar suelto: `node scripts/guias/calidad.js <slug>`.
 
+### Imágenes: banco por nicho, sin API (regla del dueño, 14-15 dic)
+- Nada de imágenes por la API de Gemini: costaron ~COP 243.000 del 1 al 14-dic y dejaron sin saldo la clave.
+- Llevan imagen: portada, apertura de las 7 unidades y la primera ficha de cada unidad (las páginas del reel y del libro
+  animado). Las demás fichas van con el diagrama hecho por código.
+- `banco.js indexar` arma `guias-privadas/banco/indice.json` con las ilustraciones de las guías ya hechas (~1.100) y las
+  que se agreguen, por nicho. `banco.js asignar <slug>` elige para cada escena la imagen del nicho que más se parece por
+  texto, sin repetir en la guía y prefiriendo las menos usadas. Una imagen que muestra un animal, producto o máquina
+  concreto (gallinas, peces, motos, arroz…) solo se usa en guías que hablan de eso; las genéricas (oficina, bodega,
+  cuentas) sirven a todas. Lo que no encuentra queda sin imagen.
+- **Portada:** siempre nueva, a mano en gemini.google.com (cuenta del dueño). El paso `ilustrar` se detiene en esa guía
+  hasta que esté:
+  `node scripts/guias/banco.js faltan <slug>` da el prompt; se genera, se descarga, se revisa que no tenga marca de agua
+  (si la tiene, se recorta) y se pone con `node scripts/guias/banco.js poner <slug> portada <archivo>` (queda también en
+  el banco del nicho). Después se repite el comando de la fábrica y sigue.
+- Si se llega al límite diario de Gemini web, se para y se sigue al otro día. No volver a la API.
+
 ### Reel
 `reel_auto.js` arma el guion igual que los reels al aire: libro 3D con el gancho → "60 páginas ilustradas" →
-5 unidades (de la 2 a la 6) → detalle de una ficha → precio y "Escríbenos por WhatsApp". Voz Gemini TTS (sin
-ElevenLabs), música de los reels anteriores (`FABRICA_MUSICA` para otra), subtítulos palabra a palabra.
+5 unidades (de la 2 a la 6) → detalle de una ficha → precio y "Escríbenos por WhatsApp". Con imágenes del banco dice
+"60 páginas a color" en vez de "ilustradas". Voz Gemini TTS (sin ElevenLabs; `"voz": "local"` para la del Mac), música de los reels anteriores (`FABRICA_MUSICA` para otra), subtítulos palabra a palabra.
 
 ### Campaña (siempre EN PAUSA)
 - Token `META_ADS_TOKEN` del `.env` (app Bot Novika; vence el 8-feb-2027).
 - Cuenta Emprende Dulce Ads, objetivo Interacción → WhatsApp (conversaciones), conjunto Advantage+ 22-65 en `paises`,
-  página Novika + Instagram, presupuesto del lote ($10.000/día por defecto) en el conjunto.
+  página Novika + Instagram, presupuesto del lote ($7.500/día por defecto) en el conjunto.
 - 2 anuncios: reel vertical y reel 1x1, miniatura = portada del PDF, texto armado con el gancho, el problema y las
   5 viñetas del temario, precio y "MUESTRA GRATIS".
 - `campana.js` bloquea cualquier `status: ACTIVE` antes de llamar a Meta.
@@ -103,12 +133,14 @@ ElevenLabs), música de los reels anteriores (`FABRICA_MUSICA` para otra), subt�
   PDF 1,5-4 min, reels ~11-14 min (vertical + 1x1, lo más lento), subir ~10 s, campaña ~40 s. Unas 3 guías en ~40 min;
   una tanda de 15 guías, ~3-4 h. IA ~US$3,3 por guía (~US$1 texto, ~US$2,3 ilustraciones).
 
-## Regla de prueba (aprobada por el dueño el 14-dic noche; reemplaza $5.000/día con corte en ~$15.000)
-- Presupuesto: **$10.000/día por guía**, máximo **~5 guías en prueba a la vez** (~$50.000/día). Cuando una se apaga, entra la siguiente en espera.
-- **Etapa 1 (~$8.000 gastados):** si el costo por conversación pasa de ~$1.200, el anuncio no engancha → apagar o cambiar el reel.
-- **Etapa 2 (~$15.000):** si ningún chat pidió precio o datos de pago (InitiateCheckout = 0) → apagar.
-- **Etapa 3 (~$30.000):** 0 ventas → apagar; 1 venta → seguir hasta ~$45.000; 2 o más → escalar a $15.000–20.000/día y hacerle 2–3 reels más.
-- Por qué: las guías cierran ~2,4 % de los chats (las buenas ~4 %, Piscicultura 4/97). A ~$650/conv, $15.000 son ~23 chats y una guía buena tiene ~40 % de probabilidad de no vender ninguna; con $30.000 baja a ~15 %. Cortar a 1,5–2x el costo por venta objetivo (~$20.000 para una guía de $31.900).
+## Regla de prueba (plan cerrado por el dueño el 15-dic; reemplaza la de $10.000/día del 14-dic)
+- Presupuesto: **$7.500/día por guía**. La fábrica hace ~10 guías nuevas por día; las campañas se crean EN PAUSA y se encienden con aprobación.
+- **~$7.500 gastados:** si el costo por chat pasa de $1.200 → apagar.
+- **~$15.000:** 0 ventas y nadie pidió datos de pago → apagar. Si alguien pidió datos de pago → seguir hasta ~$22.000.
+  Con 1 venta → cosecha a $7.500/día. Con 2 o más → cosecha a $10.000/día y hacerle 2-3 reels nuevos.
+- Cuando el cierre baja de ~3 % → mantenimiento a $5.000/día en vez de apagarla.
+- No se escala una guía subiéndole plata (el grupo de compradores se agota en 2-4 días): se escala sumando guías
+  hermanas del mismo nicho. Diagnóstico en `docs/DIAGNOSTICO_CAIDA_CAMPANAS.md`.
 
 ## Reglas
 - El contenido de las guías, los lotes, informes y logs viven en `guias-privadas/` (fuera de Git: el repo es público).

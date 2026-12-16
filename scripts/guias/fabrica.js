@@ -12,6 +12,7 @@ const { spawn } = require('child_process');
 const { revisarGuia } = require('./calidad');
 const { armarReel, fijarTiempos } = require('./reel_auto');
 const { PRECIOS } = require('./ia');
+const banco = require('./banco');
 
 const RAIZ = path.join(__dirname, '../../guias-privadas');
 const PASOS = ['contenido', 'ilustrar', 'construir', 'reel', 'subir', 'campana', 'info'];
@@ -52,7 +53,7 @@ if (HASTA && !PASOS.includes(HASTA)) { console.error(`--hasta debe ser uno de: $
 
 // Temas: completa con los valores por defecto del lote
 const temas = (lote.temas || []).map((t) => {
-  const base = { pais: lote.pais || 'Colombia', precio: lote.precio || 31900, precioDescuento: lote.precioDescuento || 24900, presupuesto: lote.presupuesto || 10000, paises: lote.paises || ['CO'] };
+  const base = { pais: lote.pais || 'Colombia', precio: lote.precio || 31900, precioDescuento: lote.precioDescuento || 24900, presupuesto: lote.presupuesto || 7500, nicho: lote.nicho, paises: lote.paises || ['CO'] };
   const x = { ...base, ...t };
   x.tema = x.tema || x.titulo;
   x.slug = x.slug || slugify(x.tema);
@@ -66,6 +67,12 @@ if (dup.length) { console.error(`Slugs repetidos en el lote: ${dup.join(', ')}`)
 const ENV = { ...process.env };
 delete ENV.ELEVENLABS_API_KEY;
 delete ENV.VOZ_LOCAL;
+// "voz": "local" en el lote → voz del Mac (Paulina), sin API
+// "modelo" en el lote → modelo de texto (ej. gemini-3.8-flash, más barato)
+if (lote.modelo) ENV.GEMINI_GUIAS_MODEL = lote.modelo;
+// "texto": "claude" → el contenido lo escriben agentes de Claude (claude_brief.js); la fábrica solo arma y revisa
+if (lote.texto === 'claude') ENV.GUIAS_TEXTO = 'claude';
+if (lote.voz === 'local') ENV.VOZ_LOCAL = lote.vozLocal || 'Paulina';
 
 function correr(slug, args, { env = ENV } = {}) {
   const log = fs.createWriteStream(path.join(dirLote, 'logs', `${slug}.log`), { flags: 'a' });
@@ -102,26 +109,26 @@ const PASO = {
       const antes = leer(sal(t.slug, 'costo_contenido.json'), { usd: 0 }).usd;
       try {
         await correr(t.slug, [S('contenido.js'), t.slug, '--tema', t.tema, '--publico', t.publico || '', '--pais', t.pais, '--precio', String(t.precio),
-          '--descuento', String(t.precioDescuento), '--lote', nombreLote, ...(t.usd ? ['--usd', String(t.usd)] : [])]);
+          '--descuento', String(t.precioDescuento), '--lote', nombreLote, ...(t.nicho ? ['--nicho', t.nicho] : []), ...(t.usd ? ['--usd', String(t.usd)] : [])]);
       } finally { reg.costo = +((leer(sal(t.slug, 'costo_contenido.json'), { usd: 0 }).usd - antes) || 0).toFixed(4); }
       const r = revisarGuia(leer(path.join(RAIZ, `${t.slug}.json`)));
       reg.detalle = `${r.fichas} fichas, ${r.avisos.length} avisos de calidad`;
       reg.avisos = r.avisos.slice(0, 20);
     },
   },
+  // Imágenes: con "nicho" (método del 15-dic) salen del banco de guías anteriores y la portada se hace a mano en
+  // gemini.google.com (nada por API: regla del 14-dic). Sin nicho, el método viejo por API queda bloqueado.
   ilustrar: {
-    listo: (t) => { const k = llavesEscenas(t.slug); return k.length > 0 && k.every((n) => conImagen(t.slug, n)); },
+    listo: (t) => banco.completa(t.slug),
     async correr(t, reg) {
-      const k = llavesEscenas(t.slug);
-      const faltaban = k.filter((n) => !conImagen(t.slug, n)).length;
-      let err = null;
-      try { await correr(t.slug, [S('ilustrar.js'), t.slug, '--hilos', String(arg('hilos-img', 4))]); } catch (e) { err = e; }
-      const faltan = k.filter((n) => !conImagen(t.slug, n));
-      reg.costo = +((faltaban - faltan.length) * PRECIOS.imagen).toFixed(4);
-      reg.detalle = `${faltaban - faltan.length} ilustraciones nuevas, ${faltan.length} sin hacer`;
-      // La portada y las aperturas son obligatorias; se toleran hasta 2 fichas sin ilustración (la página sale igual)
-      if (faltan.some((n) => !/^\d+$/.test(n)) || faltan.length > 2) throw err || new Error(`faltan ilustraciones: ${faltan.join(', ')}`);
-      if (faltan.length) reg.avisos = [`fichas sin ilustración: ${faltan.join(', ')}`];
+      if (!t.nicho) throw new Error(`falta "nicho" en el tema (${banco.NICHOS.join(', ')}): las imágenes ya no se generan por API`);
+      const { reg: r, faltan } = banco.asignar(t.slug, { nicho: t.nicho, log: (m) => console.log(`[${t.slug}] ${m}`) });
+      const n = Object.values(r).filter((x) => x.origen === 'banco').length;
+      const sin = Object.keys(faltan).filter((k) => k !== 'portada');
+      reg.costo = 0;
+      reg.detalle = `${n} imágenes del banco (${t.nicho})${sin.length ? `, ${sin.length} sin imagen` : ''}`;
+      if (sin.length) reg.avisos = [`sin imagen (van con el diagrama): ${sin.join(', ')}`];
+      if (faltan.portada) throw new Error(`falta la portada: hacerla en gemini.google.com con el prompt de "node scripts/guias/banco.js faltan ${t.slug}" y ponerla con "banco.js poner ${t.slug} portada <archivo>"`);
     },
   },
   construir: {

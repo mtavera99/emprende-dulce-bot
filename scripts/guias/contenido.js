@@ -13,6 +13,7 @@ const { revisarUnidad, revisarGuia, parecido, MAX } = require('./calidad');
 
 const RAIZ = path.join(__dirname, '../../guias-privadas');
 const U = 7, F = 7;
+const CLAUDE = process.env.GUIAS_TEXTO === 'claude';
 const leer = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 const guardar = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(x, null, 1)); };
 
@@ -99,6 +100,7 @@ async function temario(t, dir) {
   const f = path.join(dir, 'temario.json');
   let tem = leer(f);
   if (tem && !revisarTemario(tem).length) return tem;
+  if (CLAUDE) throw new Error(tem ? `temario.json no pasa el control: ${revisarTemario(tem).join('; ')}` : 'falta temario.json');
   let problemas = '';
   for (let intento = 1; intento <= 3; intento++) {
     tem = await pedirJSON(promptTemario(t) + (problemas ? `\n\nOJO, corrija estos problemas del intento anterior:\n${problemas}` : ''));
@@ -114,6 +116,8 @@ async function unidad(t, tem, i, dir, extra = '') {
   const f = path.join(dir, `u${i + 1}.json`);
   const previa = !extra && leer(f);
   if (previa && !revisarUnidad(armarUnidad(tem, i, previa)).some((x) => x.grave)) return previa;
+  if (CLAUDE && !extra) throw new Error(previa ? `u${i + 1}.json no pasa el control: ${revisarUnidad(armarUnidad(tem, i, previa)).filter((x) => x.grave).map((x) => x.msg).join('; ')}` : `falta u${i + 1}.json`);
+  if (CLAUDE) throw new Error(`u${i + 1}.json repite otras unidades: ${extra}`);
   let problemas = extra, mejor = null, menos = Infinity;
   for (let intento = 1; intento <= 3; intento++) {
     const r = await pedirJSON(promptUnidad(t, tem, i, problemas));
@@ -158,7 +162,7 @@ async function generarContenido(t, { hilos = 3, log = console.log } = {}) {
     icono: tem.icono || '📘', marca: 'Guías Visuales Novika', corto: tem.corto, keywords: tem.keywords,
     precio: Number(t.precio), precioDescuento: Number(t.precioDescuento),
     ...(t.usd ? { usd: Number(t.usd), usdDescuento: Number(t.usdDescuento || (t.usd - 2).toFixed(2)) } : {}),
-    aviso: tem.aviso, cierre: tem.cierre, fabrica: { tema: t.tema, lote: t.lote || null, fecha: new Date().toISOString() },
+    aviso: tem.aviso, cierre: tem.cierre, fabrica: { tema: t.tema, lote: t.lote || null, nicho: t.nicho || null, imagenes: t.nicho ? 'banco' : 'api', fecha: new Date().toISOString() },
     unidades: tem.unidades.map((_, i) => armarUnidad(tem, i, fichasU[i])),
   });
   let guia = armar();
@@ -184,7 +188,7 @@ async function generarContenido(t, { hilos = 3, log = console.log } = {}) {
   return { guia, calidad: r };
 }
 
-module.exports = { generarContenido, revisarTemario };
+module.exports = { generarContenido, revisarTemario, promptTemario, promptUnidad };
 
 if (require.main === module) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
@@ -199,7 +203,7 @@ if (require.main === module) {
   };
   process.on('exit', anotarCosto);
   const usd = arg('usd', null);
-  generarContenido({ slug, tema: arg('tema'), publico: arg('publico', ''), pais: arg('pais', 'Colombia'), precio: arg('precio', 31900), precioDescuento: arg('descuento', 24900), lote: arg('lote', null), ...(usd ? { usd: Number(usd) } : {}) })
+  generarContenido({ slug, tema: arg('tema'), publico: arg('publico', ''), pais: arg('pais', 'Colombia'), precio: arg('precio', 31900), precioDescuento: arg('descuento', 24900), lote: arg('lote', null), nicho: arg('nicho', null), ...(usd ? { usd: Number(usd) } : {}) })
     .then(({ calidad }) => {
       console.log(`Listo. ${calidad.errores.length} errores, ${calidad.avisos.length} avisos de calidad. IA: ${uso.llamadas} llamadas, ~US$${costoTexto().toFixed(2)}`);
       calidad.errores.forEach((e) => console.log('  ✗', e));

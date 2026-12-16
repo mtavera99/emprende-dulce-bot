@@ -7,9 +7,11 @@ const BASE = process.env.GEMINI_GUIAS_BASE || 'https://generativelanguage.google
 const MODELO = process.env.GEMINI_GUIAS_MODEL || 'gemini-3.1-pro-preview';
 
 // Precios aproximados en USD (para el informe de costo; ajustar si cambian)
+// Flash: precio estimado (no confirmado con la lista de Google); PRECIO_IA_ENTRADA/SALIDA lo corrigen
+const FLASH = /flash/.test(MODELO);
 const PRECIOS = {
-  entrada: Number(process.env.PRECIO_IA_ENTRADA || 2) / 1e6, // por token de entrada
-  salida: Number(process.env.PRECIO_IA_SALIDA || 12) / 1e6, // por token de salida (incluye "pensamiento")
+  entrada: Number(process.env.PRECIO_IA_ENTRADA || (FLASH ? 0.5 : 2)) / 1e6, // por token de entrada
+  salida: Number(process.env.PRECIO_IA_SALIDA || (FLASH ? 3 : 12)) / 1e6, // por token de salida (incluye "pensamiento")
   imagen: Number(process.env.PRECIO_IA_IMAGEN || 0.04), // por ilustración
   vozFrase: Number(process.env.PRECIO_IA_VOZ || 0.002), // por frase de TTS
 };
@@ -18,6 +20,8 @@ const uso = { llamadas: 0, entrada: 0, salida: 0 };
 const costoTexto = (u = uso) => u.entrada * PRECIOS.entrada + u.salida * PRECIOS.salida;
 
 async function pedirJSON(prompt, { intentos = 4, temperatura = 0.6, maxTokens = 32000, modelo = MODELO } = {}) {
+  // Modo Claude (GUIAS_TEXTO=claude): el texto lo escriben agentes de Claude en guias-privadas/partes/<slug>/; aquí no se llama a ninguna API
+  if (process.env.GUIAS_TEXTO === 'claude') throw new Error('modo Claude: esta parte no está escrita o no pasa el control (ver guias-privadas/partes/<slug>/ y claude_brief.js)');
   if (!KEY) throw new Error('Falta GEMINI_API_KEY en .env');
   let ultimo;
   for (let i = 1; i <= intentos; i++) {

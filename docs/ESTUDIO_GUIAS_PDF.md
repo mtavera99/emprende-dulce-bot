@@ -125,3 +125,10 @@ Biblioteca de anuncios, búsqueda "aprendia", Colombia, activos: ~410 resultados
 - **Ritmo:** de los 291, 79 son de octubre, 67 de noviembre y 145 de diciembre: la mitad de lo activo es prueba nueva de este mes.
 - La cifra de ~5.500 de antes era de la búsqueda "aprendia" en todos los países.
 - Para nosotros: 3 anuncios por guía desde el lanzamiento (no un reel en dos tamaños), y dejar quietas las que venden en vez de subirles presupuesto.
+
+### Estimado de pruebas y ganadoras de AprendIA en Colombia (16-dic)
+Solo se ven los anuncios activos (Meta no muestra los apagados fuera de Europa), así que se estima por la antigüedad de cada guía activa (fecha de su primer anuncio): de 119 guías, 35 llevan 0-7 días, 37 llevan 8-20, 17 llevan 21-44 y 30 llevan 45 días o más.
+- **Pruebas:** ~35 guías vivas de la última semana → lanzan **al menos ~5 guías nuevas por día** solo en Colombia (más las que ya apagaron).
+- **Ganadoras:** ~47 guías llevan más de 3 semanas (30 desde octubre). Si lanzaban ~5/día, sobrevive ~1 de cada 7 (~14 %). Nosotros: 3 de 19 con ventas sostenidas (Wok, Arepas, Aire), ~16 %.
+- **Plata (supuestos, Meta no publica gasto ni ventas):** con ~47 ganadoras vendiendo 1-2 al día a $31.900 → $1,5-3 millones diarios de ventas; gasto ~$1,2-1,5 millones (ganadoras ~$15.000 y ~70 pruebas ~$10.000). Les quedaría entre ~0 y ~$1,5 millones al día en Colombia; el escenario de 1 venta diaria por ganadora apenas empata, así que sus ganadoras deben vender más de 1 al día. Colombia es ~7 % de sus ~5.500 anuncios.
+- **Nuestra versión:** prueba media ~$18.000 y 1 ganadora de cada ~7 → ~$120.000 por ganadora encontrada. Una ganadora a ~$8.500/día con CPA ~$12.000 vende ~0,7/día ($22.000) y deja ~$13.500/día. Si dura 60 días deja ~$800.000; si dura 14, ~$190.000. La clave es que dure: anuncios quietos y presupuesto bajo.

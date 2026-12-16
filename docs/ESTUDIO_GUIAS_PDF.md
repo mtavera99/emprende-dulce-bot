@@ -117,3 +117,11 @@ Biblioteca de anuncios, búsqueda "aprendia", país Colombia, anuncios activos: 
 - **Formato nuevo:** "¿todavía lo calculas a mano? plantilla en Excel" (avalúos IGAC, ceba de ganado, raciones, IATF bovina, inspección de bomberos, estados financieros, retención en la fuente), desde el 30-oct.
 
 **Ojo:** ellos también tienen activas desde octubre motos eléctricas y Propiedad Horizontal, que a nosotros no nos vendieron (Motos Eléctricas: $29.294 y 0 ventas; PH: 4 conversaciones). El tema solo no asegura la venta: pesan también el precio, el anuncio y el cierre por WhatsApp.
+
+## Colombia, 16-dic-2026: cuántos anuncios por guía y cómo los lanzan
+Biblioteca de anuncios, búsqueda "aprendia", Colombia, activos: ~410 resultados (~220 de video, ~6 de imagen; el resto no cae en esos dos filtros, probablemente carruseles o varios formatos: sin verificar). Se cargaron 402; 291 son de la red (20 páginas), ~119 guías distintas.
+- **Anuncios por guía:** 26 guías con 1 anuncio, 35 con 2, 48 con 3, 7 con 4 (unas pocas con 7-8). Lo normal: **2 a 3 anuncios por guía**.
+- **Los lanzan juntos y no los tocan:** las copias de una misma guía salen el mismo día o con 1-3 días de diferencia, en la misma página y con el mismo texto (Motos Eléctricas: 4 anuncios del 14-15 oct; Wok: 3 del 17-20 oct; Arepas: 22-oct + otra el 26-nov). Siguen activos 2 meses después.
+- **Ritmo:** de los 291, 79 son de octubre, 67 de noviembre y 145 de diciembre: la mitad de lo activo es prueba nueva de este mes.
+- La cifra de ~5.500 de antes era de la búsqueda "aprendia" en todos los países.
+- Para nosotros: 3 anuncios por guía desde el lanzamiento (no un reel en dos tamaños), y dejar quietas las que venden en vez de subirles presupuesto.

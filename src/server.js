@@ -575,9 +575,20 @@ app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   const lead = store.getLead(phone);
   if (!lead || !productCatalog.PRODUCTOS[nuevo]) return res.status(400).json({ error: 'Chat o producto no válido' });
   const anterior = lead.producto;
-  if (anterior !== nuevo) conversationFlow.cambiarProducto(phone, lead, nuevo);
+  // 16-dic: para guías se puede indicar cuál (?guia=<slug>)
+  const guia = nuevo === 'guias' ? String(req.body?.guia || req.query.guia || '').trim() : '';
+  if (guia && !require('./guias/catalogo').get(guia)) return res.status(400).json({ error: 'Guía no válida' });
+  if (anterior !== nuevo || guia) conversationFlow.cambiarProducto(phone, lead, nuevo, guia ? { guia, esperaProducto: false, productoSinAclarar: false } : {});
   store.saveLead(phone, { productoFijado: true });
-  res.json({ ok: true, anterior, producto: nuevo });
+  // ?enviar=1: reanuda el bot y le manda ya la presentación normal del producto (para chats que quedaron sin atender)
+  if (String(req.body?.enviar || req.query.enviar || '') === '1') {
+    store.setPaused(phone, false);
+    conversationFlow.sendMainPitch(phone, conversationFlow.getSettings(), null, nuevo)
+      .then(() => res.json({ ok: true, anterior, producto: nuevo, guia: guia || null, enviado: true }))
+      .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+    return;
+  }
+  res.json({ ok: true, anterior, producto: nuevo, guia: guia || null });
 });
 
 // Pausar o reanudar el bot para un chat

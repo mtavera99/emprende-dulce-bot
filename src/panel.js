@@ -152,6 +152,10 @@ function estadoPauta(R) {
   return `<div class="nota"><span class="dot ok"></span><span>Pauta de Meta leída ${hace(p.at)}${p.sinAsignar ? ` · ${fmtCOP(p.sinAsignar)} en campañas sin producto asignado` : ''}.</span></div>`;
 }
 
+// 16-dic: "libre" = recaudo − pauta (lo que queda después de la publicidad)
+function libreDe(b) { return (b.recaudo || 0) - (b.pauta || 0); }
+function fmtLibre(n) { return `${n < 0 ? '−' : '+'}${fmtCOP(Math.abs(n))}`; }
+
 function statsFila(b, conPauta) {
   const s = [
     `<span><b>${b.ventas}</b> ${b.ventas === 1 ? 'venta' : 'ventas'}</span>`,
@@ -162,6 +166,7 @@ function statsFila(b, conPauta) {
   ];
   if (conPauta) {
     s.push(`<span>pauta <b>${fmtCOP(b.pauta)}</b></span>`);
+    if (b.pauta || b.recaudo) s.push(`<span>libre <b class="${libreDe(b) >= 0 ? 't-ok' : 't-bad'}">${fmtLibre(libreDe(b))}</b></span>`);
     s.push(`<span>ROAS <b class="${b.roas == null ? '' : b.roas >= 1 ? 't-ok' : 't-bad'}">${fmtRoas(b.roas)}</b></span>`);
     if (b.costoChat) s.push(`<span>$/chat <b>${fmtCOP(b.costoChat)}</b></span>`);
     if (b.costoVenta) s.push(`<span>$/venta <b>${fmtCOP(b.costoVenta)}</b></span>`);
@@ -190,6 +195,7 @@ function bloqueResumen(R, metricas, pendientes) {
       <div class="hero-side">
         ${conPauta ? `
           <div><span>Pauta</span><b>${fmtCOP(T.pauta)}</b></div>
+          <div><span>Libre</span><b class="${libreDe(T) >= 0 ? 't-ok' : 't-bad'}">${fmtLibre(libreDe(T))}</b></div>
           <div><span>ROAS</span><b class="${T.roas == null ? '' : T.roas >= 1 ? 't-ok' : 't-bad'}">${fmtRoas(T.roas)}</b></div>
         ` : `<div><span>Datos de pago</span><b>${fmtPct(T.pctDatos)}</b></div>`}
       </div>
@@ -200,6 +206,7 @@ function bloqueResumen(R, metricas, pendientes) {
       ${kpi('Pidieron datos de pago', fmtPct(T.pctDatos), `${T.datosPago} de ${T.chats} chats`)}
       ${kpi('Muestras entregadas', T.muestras, T.chats ? `${fmtPct(T.pctMuestra)} de los chats` : '')}
       ${kpi('Chats nuevos', T.chats, conPauta && T.costoChat ? `${fmtCOP(T.costoChat)} c/u` : '')}
+      ${conPauta ? kpi('Libre (ventas − pauta)', fmtLibre(libreDe(T)), `${fmtCOP(T.recaudo)} vendidos − ${fmtCOP(T.pauta)} de pauta`, libreDe(T) >= 0 ? 'ok' : 'bad') : ''}
       ${conPauta ? kpi('Costo por venta', T.costoVenta ? fmtCOP(T.costoVenta) : '—', T.ventas ? `${T.ventas} ventas` : 'sin ventas', '') : ''}
       ${conPauta ? kpi('Pauta gastada', fmtCOP(T.pauta), `ROAS ${fmtRoas(T.roas)}`, T.roas != null && T.roas < 1 ? 'bad' : '') : ''}
     </div>

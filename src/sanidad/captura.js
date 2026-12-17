@@ -30,10 +30,19 @@ function fechaDe(texto) {
   return m ? n : null;
 }
 
+// 17-dic: un mensaje de conversación no es un nombre de negocio ("Te envío el pago para 4 meses" salió en los documentos)
+function pareceFrase(t) {
+  const n = norm(t);
+  if (/[?¿]/.test(t) || n.split(/\s+/).length > 8) return true;
+  if (/^(te|le|les|ya|voy|vamos|para|como|que|cual|donde|cuando|porque|por que|si|no|ok|okay|listo|gracias|hola|buenas|buenos|perfecto|dale|claro|bueno|espera|un momento|aqui|ahi|es|son|mi negocio se llama)\b/.test(n)) return true;
+  return /\b(envio|envie|mando|mande|pago|pague|pagar|transferi\w*|transferencia|comprobante|nequi|daviplata|meses|planillas?|documentos?|datos|enlace|link)\b/.test(n);
+}
+
 // Cada pregunta: texto, y cómo leer la respuesta (devuelve el valor o { error })
 const PREGUNTAS = [
   { campo: 'nombre', texto: '1️⃣ ¿Cómo se llama el negocio? (así saldrá en todos los documentos)',
-    leer: (t) => (limpio(t, 80).length >= 2 ? limpio(t, 80) : { error: 'Escríbeme el nombre del negocio, por favor.' }) },
+    leer: (t0) => { const t = String(t0 || '').replace(/^\s*(mi negocio se llama|el negocio se llama|se llama|el nombre es|nombre del negocio:?|nombre:)\s*/i, ''); return (limpio(t, 80).length >= 2 && !pareceFrase(t) ? limpio(t, 80)
+      : { error: 'Escríbeme solo el *nombre del negocio*, tal como quieres que salga en los documentos (por ejemplo: Panadería La Espiga).' }); } },
   { campo: 'nit', texto: '2️⃣ ¿Cuál es el NIT del negocio? Si no tiene, escribe la cédula del propietario.',
     leer: (t) => (/^[0-9][0-9.\- ]{4,18}[0-9]$/.test(limpio(t, 20)) ? limpio(t, 20) : { error: 'Escríbelo solo con números (puede llevar puntos y el dígito de verificación con guion), por ejemplo 900123456-7.' }) },
   { campo: 'direccion', texto: '3️⃣ ¿Cuál es la dirección del local?',

@@ -17,7 +17,18 @@ async function enviarImagen(phone, url) {
   }
 }
 
-async function ejecutarSeguimientos() {
+// 17-dic: a las 7 a. m. se acumulan los de la noche y una ronda tarda más de 5 min; la siguiente arrancaba encima
+// y le mandaba el mismo seguimiento otra vez a ~77 clientes. Una sola ronda a la vez por tipo.
+const corriendo = new Set();
+function unaALaVez(nombre, fn) {
+  return async (...args) => {
+    if (corriendo.has(nombre)) { console.log(`[SEGUIMIENTO] ${nombre} sigue corriendo; se salta esta vuelta`); return; }
+    corriendo.add(nombre);
+    try { return await fn(...args); } finally { corriendo.delete(nombre); }
+  };
+}
+
+async function _ejecutarSeguimientos() {
   if (!ACTIVO) return;
   if (ventas.enHorarioSilencio()) return; // de 9 p. m. a 7 a. m. no se escribe
 
@@ -30,6 +41,8 @@ async function ejecutarSeguimientos() {
     try {
       // Doble verificación justo antes de enviar
       const actual = store.getLead(phone) || {};
+      // Ya se envió este paso (otra ronda o un reinicio): no se repite
+      if ((Number(actual.seguimientosEnviados) || 0) >= paso) continue;
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.esperaProducto || store.compradorDe(phone, actual.producto) || (!aporte.esAporte(actual, phone) && accesos.completoDe(phone, actual.producto)) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
@@ -196,7 +209,7 @@ function textoPrueba(paso, lead, settings) {
     `Si todavía lo quieres, la oferta de *$${precio} COP* sigue en pie hasta mañana; solo envíame la foto del comprobante por aquí y te llega tu enlace personal con todo.`;
 }
 
-async function ejecutarSeguimientoPruebas() {
+async function _ejecutarSeguimientoPruebas() {
   if (!ACTIVO) return;
   const settings = store.getSettings();
   const ahora = Date.now();
@@ -227,7 +240,7 @@ async function ejecutarSeguimientoPruebas() {
 // vuelto a escribir. Una sola vez cada 24 h por cliente; nunca a compradores, a quien
 // tiene un comprobante en revisión, pidió no recibir mensajes o está en horario de silencio.
 // ----------------------------------------------------------------------------
-async function ejecutarRescate15(ahora = Date.now()) {
+async function _ejecutarRescate15(ahora = Date.now()) {
   if (!ACTIVO || ventas.enHorarioSilencio(ahora)) return;
   const convs = store.todasLasConversaciones();
   for (const lead of store.getAllLeads()) {
@@ -271,7 +284,7 @@ async function ejecutarRescate15(ahora = Date.now()) {
 // Recordatorio de pago acordado: el cliente dijo "pago mañana al mediodía" y no ha vuelto a escribir.
 // Un solo mensaje a la hora acordada, dentro de las 24 h de WhatsApp y fuera del horario de silencio.
 // ----------------------------------------------------------------------------
-async function ejecutarRecordatorioPago(ahora = Date.now()) {
+async function _ejecutarRecordatorioPago(ahora = Date.now()) {
   if (!ACTIVO || ventas.enHorarioSilencio(ahora)) return;
   const convs = store.todasLasConversaciones();
   for (const lead of store.getAllLeads()) {
@@ -308,6 +321,11 @@ function iniciarScheduler(intervaloMs = 5 * 60 * 1000) {
     ejecutarRecordatorioPago().catch(err => console.error('[RECORDATORIO PAGO CRON ERROR]:', err));
   }, 60 * 1000);
 }
+
+const ejecutarSeguimientos = unaALaVez('seguimientos', _ejecutarSeguimientos);
+const ejecutarSeguimientoPruebas = unaALaVez('pruebas', _ejecutarSeguimientoPruebas);
+const ejecutarRescate15 = unaALaVez('rescate15', _ejecutarRescate15);
+const ejecutarRecordatorioPago = unaALaVez('recordatorioPago', _ejecutarRecordatorioPago);
 
 module.exports = {
   ejecutarSeguimientos,

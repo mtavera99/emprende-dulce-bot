@@ -164,6 +164,8 @@ class ConversationFlow {
   // ── Modo aporte voluntario (src/aporte.js) ──
   async entregarAporte(phone) {
     const settings = this.getSettings();
+    const lg = store.getLead(phone) || {};
+    if (lg.producto === 'guias') return await this.entregarAporteGuia(phone, lg, settings);
     const link = settings.driveLinkMoldes || process.env.GOOGLE_DRIVE_LINK_MOLDES || '';
     const img = ventas.imagenes('moldes');
     await this.decir(phone, aporte.textoBienvenida());
@@ -173,6 +175,23 @@ class ConversationFlow {
     await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings)));
     store.saveLead(phone, { aporteEntregadoAt: Date.now(), aporteCuentasAt: Date.now(), status: 'ESPERA_PAGO', step: 'APORTE_ENTREGADO', pitchPendiente: false, muestraEnviada: true, precioOfrecido: 0 });
     console.log(`[APORTE] Pack de moldes entregado por Drive a +${phone}`);
+  }
+
+  // 17-dic: guía con aporte voluntario: enlace personal + PDF de una, y después el pedido de aporte
+  async entregarAporteGuia(phone, lead, settings) {
+    const cat = require('./guias/catalogo');
+    const g = cat.get(lead.guia);
+    if (!g) { store.saveLead(phone, { aporte: false }); return await this.enviarPitchGuia(phone); }
+    const acceso = accesos.crear(phone, 'guias', 'completo', { guia: g.slug, aporte: true });
+    const enlace = `${ventas.host()}/acceso/${acceso.token}`;
+    await this.decir(phone, aporte.textoBienvenidaGuia(g));
+    if (cat.existe(g.slug, 'portada.jpg')) await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/portada.jpg`, `${g.icono || '📘'} ${g.titulo}`);
+    await this.decir(phone, aporte.textoEntregaGuia(g, enlace));
+    await this.enviarDocumento(phone, { url: `${enlace.replace('/acceso/', '/d/')}/guia`, nombre: `${g.titulo.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, '').slice(0, 90)}.pdf`, caption: '📘 Tu guía completa' });
+    const lf = store.getLead(phone) || lead;
+    await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), lf));
+    store.saveLead(phone, { aporteEntregadoAt: Date.now(), aporteCuentasAt: Date.now(), accesoToken: acceso.token, status: 'ESPERA_PAGO', step: 'APORTE_ENTREGADO', pitchPendiente: false, muestraEnviada: true, precioOfrecido: 0 });
+    console.log(`[APORTE] Guía ${g.slug} entregada a +${phone}`);
   }
 
   async aceptarMasterAporte(phone) {
@@ -186,22 +205,27 @@ class ConversationFlow {
     const lead = store.getLead(phone) || {};
     if (!lead.aporteEntregadoAt) return await this.entregarAporte(phone);
     const n = ventas.normalizar(text);
+    const esG = lead.producto === 'guias';
     // Respuesta escrita a la oferta del Master (o la pide más tarde)
-    if (lead.aporteAt && lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
+    if (!esG && lead.aporteAt && lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
       return await this.aceptarMasterAporte(phone);
     }
     if (ventas.esPedidoTarjeta(text)) {
-      const lk = ventas.linkPago('moldes');
-      return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings())));
+      const lk = ventas.linkPago(lead.producto);
+      return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings()), lead));
     }
     if (ventas.esPedidoPago(text) || /\b(cuentas?|nequi|daviplata|llave|aport[eoa]r?|donar|donacion)\b/.test(n)) {
       store.saveLead(phone, { aporteCuentasAt: Date.now() });
-      return await this.decir(phone, aporte.textoPedido(ventas.cuentas(this.getSettings())));
+      return await this.decir(phone, aporte.textoPedido(ventas.cuentas(this.getSettings()), lead));
     }
-    if (/\b(no (me )?(abre|carga|descarga|funciona|sirve)|enlace|link|drive)\b/.test(n) && !/[?¿].*precio/.test(n)) {
-      return await this.decir(phone, aporte.textoEntrega(this.getSettings().driveLinkMoldes || ''));
+    if (/\b(no (me )?(abre|carga|descarga|funciona|sirve)|enlace|link|drive|pdf)\b/.test(n) && !/[?¿].*precio/.test(n)) {
+      if (esG) {
+        const g = require('./guias/catalogo').get(lead.guia);
+        const ac = accesos.completoDe(phone, 'guias', lead.guia);
+        if (g && ac) return await this.decir(phone, aporte.textoEntregaGuia(g, `${ventas.host()}/acceso/${ac.token}`).replace(/\n\nTe la mando también[^\n]*/, '\n\nÁbrelo en Chrome o Safari 🙌'));
+      } else return await this.decir(phone, aporte.textoEntrega(this.getSettings().driveLinkMoldes || ''));
     }
-    return await this._responderConGemini(phone, text, this.getSettings(), 'moldes', { aporte: true });
+    return await this._responderConGemini(phone, text, this.getSettings(), lead.producto || 'moldes', { aporte: true });
   }
 
   // 16-dic: productos con anuncios gastando hoy (los que más gastan primero), para la lista de "¿qué anuncio viste?"
@@ -272,6 +296,14 @@ class ConversationFlow {
       this.cambiarProducto(phone, lead || {}, 'moldes', { referral: refAp, adId: String(refAp.source_id), ctwaClid: refAp.ctwa_clid || (lead && lead.ctwaClid), metodoDeteccion: 'META_APORTE', aporte: true, esperaProducto: false });
       store.saveLead(phone, { productoFijado: true });
       return 'moldes';
+    }
+    // 17-dic: anuncio de una guía relanzada con aporte voluntario (src/aporte.js GUIAS)
+    const gAp = refAp && aporte.guiaDeAnuncio(refAp.source_id);
+    if (gAp && !(lead && lead.aporte && lead.producto === 'guias' && lead.aporteGuia === gAp) && !accesos.completoDe(phone, 'guias', gAp)) {
+      if (lead) store.saveLead(phone, { guia: gAp });
+      this.cambiarProducto(phone, store.getLead(phone) || {}, 'guias', { referral: refAp, adId: String(refAp.source_id), ctwaClid: refAp.ctwa_clid || (lead && lead.ctwaClid), metodoDeteccion: 'META_APORTE', aporte: true, aporteGuia: gAp, guia: gAp, esperaProducto: false, aporteEntregadoAt: null, aporteCuentasAt: null, aporteAt: null });
+      store.saveLead(phone, { productoFijado: true });
+      return 'guias';
     }
     // 15-dic: el bot preguntó qué anuncio vio (llegó sin dato del anuncio): su respuesta elige el producto como si fuera nuevo
     if (lead && lead.esperaProducto && !lead.productoFijado && lead.status !== 'PAGADO') {
@@ -438,7 +470,7 @@ class ConversationFlow {
     }
 
     // A0. Moldes con aporte voluntario (solo la campaña de prueba): entrega primero, aporte después (también tras aportar)
-    if (producto === 'moldes' && aporte.esAporte(store.getLead(phone), phone)) return await this.atenderAporte(phone, text);
+    if ((producto === 'moldes' || producto === 'guias') && aporte.esAporte(store.getLead(phone), phone)) return await this.atenderAporte(phone, text);
 
     // A. Quien ya compró recibe soporte, nunca datos de pago ni ofertas (salvo que responda al Upsell)
     if (this.esComprador(phone)) {
@@ -993,7 +1025,7 @@ class ConversationFlow {
       const historial = (conv?.messages || []).slice(-8).map(m => `${m.from === 'cliente' ? 'Cliente' : 'Asesora'}: ${String(m.text || '').slice(0, 400)}`).join('\n');
       const precio = ventas.precioDe(lead);
       const intl = !!lead.intl && internacional.esInternacional(phone, producto);
-      const reglasVenta = opciones.aporte ? aporte.reglasIA(!!lead.aporteCuentasAt).replace('[ENVIAR_CUENTAS]', MARCA_PAGO) : opciones.comprador
+      const reglasVenta = opciones.aporte ? aporte.reglasIA(!!lead.aporteCuentasAt, lead).replace('[ENVIAR_CUENTAS]', MARCA_PAGO) : opciones.comprador
         ? `- ESTE CLIENTE YA COMPRÓ. Nunca le pidas pago ni le des datos de cuenta. Ayúdalo con la descarga, la impresión o dudas del contenido. Su enlace personal es: ${opciones.enlace}`
         : `- Precio que se le ofreció a este cliente: ${ventas.cop(precio)} pago único.
 - NO escribas números de cuenta. Si el cliente quiere comprar o pagar, dice "lo quiero", "quiero mi plan/manual/pack", pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. NUNCA respondas "¡De una! Te lo dejo en..." sin enviar ${MARCA_PAGO}. No le preguntes otra vez si se los envías.
@@ -1002,7 +1034,7 @@ ${lead.muestraEnviada
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) ? 'una planilla de muestra con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
       const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
-${opciones.aporte ? ventas.conocimiento(producto, lead).replace(/se entrega por este chat con un enlace personal\. Precio \$[\d.]+ pago único\.?/, 'ya se le entregó completo por Google Drive. No tiene precio: es aporte voluntario.') : intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
+${opciones.aporte ? (producto === 'guias' ? ventas.conocimiento(producto, lead).replace(/^PRECIO: .*$/m, 'PRECIO: no tiene; ya se le entregó completa (aporte voluntario).').replace(/^MUESTRA GRATIS: .*$/m, '') : ventas.conocimiento(producto, lead).replace(/se entrega por este chat con un enlace personal\. Precio \$[\d.]+ pago único\.?/, 'ya se le entregó completo por Google Drive. No tiene precio: es aporte voluntario.')) : intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
 
 ${intl || opciones.aporte ? '' : this._otrosProductos(producto, lead)}
 REGLAS:
@@ -1066,7 +1098,7 @@ Sofía:`;
       // La IA detectó que quiere pagar: se envían las cuentas reales (antes de limpiar, que borra los corchetes)
       if (opciones.aporte && aiText.includes(MARCA_PAGO)) {
         store.saveLead(phone, { aporteCuentasAt: Date.now() });
-        return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings)));
+        return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), lead));
       }
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
         console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
@@ -1736,15 +1768,16 @@ Sofía:`;
       store.saveLead(phone, { esperaUpgrade: null, montoUpgrade: null, plan: 'master', masterDriveAt: Date.now(), aporteTotal: (Number(lead.aporteTotal) || 0) + (ped ? Number(ped.amount) || 0 : 0) });
       return await this.decir(phone, aporte.textoEntregaMaster(driveMaster, ped && ped.amount));
     }
-    if (aporte.esAporte(lead, phone) && lead.aporteEntregadoAt && !lead.esperaUpgrade && !opciones.desdeAporte && (!opciones.producto || opciones.producto === 'moldes')) {
+    if (aporte.esAporte(lead, phone) && lead.aporteEntregadoAt && !lead.esperaUpgrade && !opciones.desdeAporte && (!opciones.producto || opciones.producto === lead.producto)) {
       const vs = store.pedidosDeTelefono(phone).filter((p) => p.status === 'VERIFICADO' || p.status === 'ENTREGADO');
       const ped = (opciones.pedidoId && store.obtenerPedido(opciones.pedidoId)) || vs[vs.length - 1];
       const monto = ped ? Number(ped.amount) || 0 : 0;
       const total = (Number(lead.aporteTotal) || 0) + monto;
-      if (ped) store.actualizarPedido(ped.id, { producto: 'moldes', aporte: true, notas: `${ped.notas ? ped.notas + ' · ' : ''}Aporte voluntario` });
-      if (ped && !ped.capiSent) { store.actualizarPedido(ped.id, { capiSent: true }); metaCapi.sendPurchase({ phone, pedido: ped, lead, producto: 'moldes' }).catch(() => {}); }
+      if (ped) store.actualizarPedido(ped.id, { producto: lead.producto, ...(lead.producto === 'guias' ? { guia: lead.guia } : {}), aporte: true, notas: `${ped.notas ? ped.notas + ' · ' : ''}Aporte voluntario${lead.producto === 'guias' ? ` (guía ${lead.guia})` : ''}` });
+      if (ped && !ped.capiSent) { store.actualizarPedido(ped.id, { capiSent: true }); metaCapi.sendPurchase({ phone, pedido: ped, lead, producto: lead.producto }).catch(() => {}); }
       store.saveLead(phone, { status: 'PAGADO', step: 'APORTE_RECIBIDO', aporteMonto: monto, aporteTotal: total, aporteAt: Date.now() });
-      await this.decir(phone, aporte.textoGracias(monto));
+      await this.decir(phone, aporte.textoGracias(monto, lead));
+      if (lead.producto !== 'moldes') return;
       const yaMaster = ((accesos.completoDe(phone, 'moldes') || {}).plan) === 'master';
       // A quien ya aportó se le ofrece el Master (colecciones premium) por otro aporte libre, una sola vez
       if (!yaMaster && !lead.ofertaMasterAt && planes.activo('master')) {

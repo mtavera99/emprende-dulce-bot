@@ -30,17 +30,17 @@ async function ejecutarSeguimientos() {
     try {
       // Doble verificación justo antes de enviar
       const actual = store.getLead(phone) || {};
-      if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.esperaProducto || store.compradorDe(phone, actual.producto) || accesos.completoDe(phone, actual.producto) || store.isPaused(phone)) continue;
+      if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.esperaProducto || store.compradorDe(phone, actual.producto) || (!aporte.esAporte(actual, phone) && accesos.completoDe(phone, actual.producto)) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
       // Moldes con aporte voluntario: ya tiene el pack; solo 2 recordatorios (2 h y 18 h), sin precio ni plantilla
       if (aporte.esAporte(actual, phone)) {
         store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
         if (paso === 2 || paso === 4) {
-          const ta = aporte.textoRecordatorio(paso, ventas.cuentas(store.getSettings()));
+          const ta = aporte.textoRecordatorio(paso, ventas.cuentas(store.getSettings()), actual);
           await waService.sendTextMessage(phone, ta);
           store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${ta}`, type: 'text' });
-          console.log(`[SEGUIMIENTO] Paso ${paso} (moldes aporte) enviado a +${phone}`);
+          console.log(`[SEGUIMIENTO] Paso ${paso} (${actual.producto} aporte) enviado a +${phone}`);
         }
         store.registrarSeguimientoEnviado(phone, paso);
         continue;

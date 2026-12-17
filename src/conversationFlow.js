@@ -1712,6 +1712,16 @@ Sofía:`;
 
   async enviarEntregaProducto(phone, settings, opciones = {}) {
     const lead = store.getLead(phone);
+    // Aporte por el Master: si hay carpeta de Drive del Master, se entrega por ahí (nada sale de Render)
+    const driveMaster = settings.driveLinkMoldesMaster || process.env.GOOGLE_DRIVE_LINK_MOLDES_MASTER || '';
+    if (aporte.esAporte(lead, phone) && lead.esperaUpgrade === 'master' && driveMaster) {
+      const vs = store.pedidosDeTelefono(phone).filter((p) => p.status === 'VERIFICADO' || p.status === 'ENTREGADO');
+      const ped = (opciones.pedidoId && store.obtenerPedido(opciones.pedidoId)) || vs[vs.length - 1];
+      if (ped) store.actualizarPedido(ped.id, { producto: 'moldes', plan: 'master', upgrade: true, aporte: true, notas: 'Aporte voluntario (Plan Taller Master, por Drive)' });
+      if (ped && !ped.capiSent) { store.actualizarPedido(ped.id, { capiSent: true }); metaCapi.sendPurchase({ phone, pedido: ped, lead, producto: 'moldes' }).catch(() => {}); }
+      store.saveLead(phone, { esperaUpgrade: null, montoUpgrade: null, plan: 'master', masterDriveAt: Date.now(), aporteTotal: (Number(lead.aporteTotal) || 0) + (ped ? Number(ped.amount) || 0 : 0) });
+      return await this.decir(phone, aporte.textoEntregaMaster(driveMaster, ped && ped.amount));
+    }
     if (aporte.esAporte(lead, phone) && lead.aporteEntregadoAt && !lead.esperaUpgrade && !opciones.desdeAporte && (!opciones.producto || opciones.producto === 'moldes')) {
       const vs = store.pedidosDeTelefono(phone).filter((p) => p.status === 'VERIFICADO' || p.status === 'ENTREGADO');
       const ped = (opciones.pedidoId && store.obtenerPedido(opciones.pedidoId)) || vs[vs.length - 1];

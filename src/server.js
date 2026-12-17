@@ -654,7 +654,7 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona } = req.body;
   store.updateSettings({
     nequiNumero: nequiNumero || undefined,
     nequiTitular: nequiTitular || undefined,
@@ -665,6 +665,7 @@ app.post('/api/settings', authPanel, (req, res) => {
     productoPorDefecto: productCatalog.PRODUCTOS[productoPorDefecto] ? productoPorDefecto : undefined,
     driveLink: driveLink || undefined,
     driveLinkMoldes: driveLinkMoldes || undefined,
+    driveLinkMoldesMaster: driveLinkMoldesMaster || undefined,
     driveLinkMuebles: driveLinkMuebles || undefined,
     botWhatsApp: botWhatsApp || undefined,
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'

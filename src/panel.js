@@ -890,6 +890,7 @@ function render(aviso = '', opciones = {}) {
           <div class="form-grid" style="margin-top:8px">
             <div><label class="lbl">Drive · postres y helados</label><input type="text" name="driveLink" value="${esc(settings.driveLink)}"></div>
             <div><label class="lbl">Drive · moldes de costura</label><input type="text" name="driveLinkMoldes" value="${esc(settings.driveLinkMoldes || '')}" placeholder="https://drive.google.com/drive/folders/..."></div>
+          <div><label class="lbl">Drive · moldes Plan Taller Master (aporte)</label><input type="text" name="driveLinkMoldesMaster" value="${esc(settings.driveLinkMoldesMaster || '')}" placeholder="https://drive.google.com/drive/folders/..."></div>
             <div><label class="lbl">Drive · muebles en melamina</label><input type="text" name="driveLinkMuebles" value="${esc(settings.driveLinkMuebles || '')}" placeholder="https://drive.google.com/drive/folders/..."></div>
           </div>
         </details>

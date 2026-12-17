@@ -81,6 +81,10 @@ function textoCuentasMaster(cuentas) {
   return `¡De una! 👑 El *Plan Taller Master* va con otro *aporte voluntario*, del valor que quieras.\n\n${cuentas}\n\n_Toca el número para copiarlo._\n\nEnvíame la captura y te llega tu enlace con todo el Master 🧵`;
 }
 
+function textoEntregaMaster(link, monto) {
+  return `¡Gracias de nuevo${monto ? ` por tu aporte de *${cop(monto)}*` : ''}! 💛\n\n👑 *Tu Plan Taller Master*\n${link}\n\n${resumenMaster()}.\n\nSe imprimen igual que los otros, en Carta o A4. Cualquier duda me escribes 🧵`;
+}
+
 function textoGracias(monto) {
   return `¡Muchas gracias por tu aporte${monto ? ` de *${cop(monto)}*` : ''}! 💛 Nos ayuda muchísimo.\n\n` +
     'Tu pack de moldes es tuyo para siempre. Si necesitas ayuda para imprimir o buscar un modelo, escríbeme cuando quieras 🧵';
@@ -96,4 +100,4 @@ function reglasIA(cuentasDadas) {
 - Si pregunta por más moldes, tallas grandes, licra o corsetería: existe el Plan Taller Master (${resumenMaster() || 'colecciones premium'}). Se ofrece a quien ya hizo su aporte, por otro aporte voluntario del valor que quiera. Si lo quiere, que escriba «master».`;
 }
 
-module.exports = { MIN_APORTE, resumenMaster, textoOfertaMaster, textoCuentasMaster, ids, esAnuncio, esAporte, textoBienvenida, textoEntrega, textoPedido, textoRecordatorio, textoGracias, reglasIA, SUGERIDOS };
+module.exports = { textoEntregaMaster, MIN_APORTE, resumenMaster, textoOfertaMaster, textoCuentasMaster, ids, esAnuncio, esAporte, textoBienvenida, textoEntrega, textoPedido, textoRecordatorio, textoGracias, reglasIA, SUGERIDOS };

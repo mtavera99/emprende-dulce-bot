@@ -328,7 +328,10 @@ class ConversationFlow {
       // No cambia por texto si: responde al upsell, niega, está escribiendo los datos de su negocio para la muestra (ESPERA_DATOS_MUESTRA), o el operador fijó el producto
       const negando = ventas.esRechazo(text) || /\bno\b.{0,20}\b(quiero|interesa|necesito|busco)\b/.test(ventas.normalizar(text));
       const dandoDatosMuestra = kits.esKit(lead.producto) && lead.step === 'ESPERA_DATOS_MUESTRA';
-      const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado;
+      // 17-dic: con una guía asignada, el texto nunca la cambia a otro producto: un cliente de Bloques habló de "moldes" para bloques
+      // y recibió el pack de Moldes de costura. Si pide dos cosas, la IA ofrece el combo.
+      const enGuia = lead.producto === 'guias' && !!lead.guia;
+      const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado || enGuia;
       let pide = bloqueaTexto ? null : productCatalog.productoPedido(text);
       // En Sanidad, hablar de "postres" o "helados" es hablar del negocio de alimentos, salvo que pida explícitamente recetas/recetario
       if (pide === 'helados' && lead.producto === 'sanidad' && !/\b(recetas?|recetario|emprende dulce)\b/.test(ventas.normalizar(text))) {

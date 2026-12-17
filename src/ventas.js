@@ -1116,6 +1116,12 @@ function textoSeguimientoGuias(paso, precio, lead) {
   const g = lead.guia && require('./guias/catalogo').get(lead.guia);
   const titulo = g ? g.titulo : 'la guía';
   const e = (g && g.icono) || '📘';
+  // 17-dic: ya recibió las cuentas: no volver a ofrecer "te paso los datos"; se le recuerda pagar y mandar el comprobante
+  if (lead.status === 'ESPERA_PAGO' && paso <= 3) {
+    if (paso === 1) return `${e} ¿Pudiste hacer la transferencia para *${titulo}*? Si te quedó alguna duda antes de pagar, pregúntame por aquí 🙌\n\nCuando pagues, envíame la captura del comprobante y te llega al instante.`;
+    if (paso === 2) return `¿Te quedó alguna duda de *${titulo}*? 🤔 ${(lead.muestraEnviada || lead.paginasMuestra) ? 'Puedes revisar otra vez la muestra que te envié arriba.' : 'Si quieres verla antes de pagar, escribe *MUESTRA* y te envío unas páginas gratis 🎁'}\n\nTambién recibimos tarjeta o PSE: escribe *tarjeta* y te paso el link.`;
+    return `Si la pagas hoy, te la dejo en *${cop(precio)}* (antes ${cop(require('./guias/catalogo').precio(g))}) ${e}\n\nLas cuentas están arriba en el chat: transfiere *${cop(precio)}* y envíame la captura del comprobante.`;
+  }
   if (paso === 1) return `${e} ${(lead.muestraEnviada || lead.paginasMuestra) ? `¿Pudiste ver la muestra de *${titulo}*?` : `¿Quieres ver antes unas páginas de *${titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`}\n\nSon ${g && g.fichas ? `${g.fichas} fichas` : 'fichas'} ilustradas, una por tema, con paso a paso, errores comunes y datos clave. Si la quieres, dime "sí" y te paso los datos.`;
   if (paso === 2) return (lead.muestraEnviada || lead.paginasMuestra)
     ? `¿Pudiste revisar con calma la muestra de *${titulo}*? 🎁 Si te quedó alguna duda, pregúntame. Si la quieres, dime "sí" y te paso los datos.`

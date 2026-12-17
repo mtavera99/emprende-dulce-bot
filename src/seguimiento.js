@@ -4,6 +4,7 @@ const ventas = require('./ventas');
 const accesos = require('./accesos');
 const kits = require('./kits');
 const internacional = require('./internacional');
+const aporte = require('./aporte');
 
 const ACTIVO = process.env.SEGUIMIENTO_ACTIVO !== '0'; // Activo por defecto
 
@@ -31,6 +32,19 @@ async function ejecutarSeguimientos() {
       const actual = store.getLead(phone) || {};
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.esperaProducto || store.compradorDe(phone, actual.producto) || accesos.completoDe(phone, actual.producto) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
+
+      // Moldes con aporte voluntario: ya tiene el pack; solo 2 recordatorios (2 h y 18 h), sin precio ni plantilla
+      if (aporte.esAporte(actual, phone)) {
+        store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });
+        if (paso === 2 || paso === 4) {
+          const ta = aporte.textoRecordatorio(paso, ventas.cuentas(store.getSettings()));
+          await waService.sendTextMessage(phone, ta);
+          store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${ta}`, type: 'text' });
+          console.log(`[SEGUIMIENTO] Paso ${paso} (moldes aporte) enviado a +${phone}`);
+        }
+        store.registrarSeguimientoEnviado(phone, paso);
+        continue;
+      }
 
       // Guía en dólares (número de afuera): seguimientos con link de Whop; el descuento solo en el último
       const gIntl = actual.intl && producto === 'guias' && internacional.esInternacional(phone, 'guias', actual) ? internacional.guiaDe(phone, actual) : null;

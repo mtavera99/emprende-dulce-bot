@@ -5,7 +5,11 @@
 
 // IDs de anuncio (los que Meta manda en referral.source_id). También se pueden sumar sin redeploy con
 // la variable APORTE_MOLDES_IDS="id1,id2".
-const IDS = [];
+const IDS = [
+  '120250937166110743', // Reel Pack
+  '120250937168120743', // Reel Taller
+  '120250937169160743', // Estático
+]; // campaña 120250937161560743, conjunto 120250937161950743
 
 function ids() {
   const extra = String(process.env.APORTE_MOLDES_IDS || '').split(/[\s,]+/).filter(Boolean);

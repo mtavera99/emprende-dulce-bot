@@ -83,7 +83,21 @@ class ConversationFlow {
     return nuevo;
   }
 
-  async handleIncomingMessage(phone, message) {
+  // Los mensajes de un mismo número se atienden en orden, uno a la vez (texto + audio que llegan juntos
+  // ya no corren en paralelo). Si uno tarda más de 20 s (p. ej. esperando la verificación de un pago), el siguiente sigue.
+  handleIncomingMessage(phone, message) {
+    this._colas = this._colas || new Map();
+    const previo = this._colas.get(phone) || Promise.resolve();
+    const espera = previo.then(() => {}, () => {});
+    const tope = new Promise((r) => { const t = setTimeout(r, 20000); if (t.unref) t.unref(); });
+    const actual = Promise.race([espera, tope]).then(() => this._handleIncomingMessage(phone, message));
+    const marca = actual.catch(() => {});
+    this._colas.set(phone, marca);
+    marca.then(() => { if (this._colas.get(phone) === marca) this._colas.delete(phone); });
+    return actual;
+  }
+
+  async _handleIncomingMessage(phone, message) {
     // Si el bot está pausado por el operador humano, no responde automáticamente
     if (store.isPaused(phone)) {
       console.log(`[FLOW] Chat ${phone} está pausado por operador humano. Bot en silencio.`);
@@ -2226,8 +2240,15 @@ Sofía:`;
         // Registrar en el chat lo que dijo el cliente con ícono de audio para que se vea claro en el panel
         store.agregarMensaje(phone, { from: 'cliente', text: `🎙️ "${text}"`, type: 'audio' });
 
-        // Procesar como texto normal para que responda con toda la lógica del guión de ventas
-        return await this.handleTextMessage(phone, text);
+        // Procesar como texto normal para que responda con toda la lógica del guión de ventas.
+        // Si algo falla después de transcribir, no es culpa del audio: no se le dice al cliente que no se escuchó.
+        try {
+          return await this.handleTextMessage(phone, text);
+        } catch (e) {
+          console.error(`[FLOW ERROR] Audio de +${phone} transcrito, pero falló al responder "${text.slice(0, 60)}":`, e && e.stack || e);
+          store.marcarAtendido(phone, false);
+          return;
+        }
       }
 
       // Audio sin voz clara o falla de la transcripción: se pide por escrito UNA vez y el operador lo ve en el panel

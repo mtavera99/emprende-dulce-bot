@@ -156,16 +156,16 @@ class ConversationFlow {
     if (img.portada) await this.enviarImagen(phone, img.portada);
     await this.decir(phone, aporte.textoEntrega(link));
     if (img.mapa) await this.enviarImagen(phone, img.mapa, 'Así se arma el molde: se imprime en hojas Carta o A4 y se unen por las marcas');
-    await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), aporte.resumenMaster()));
+    await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings)));
     store.saveLead(phone, { aporteEntregadoAt: Date.now(), aporteCuentasAt: Date.now(), status: 'ESPERA_PAGO', step: 'APORTE_ENTREGADO', pitchPendiente: false, muestraEnviada: true, precioOfrecido: 0 });
     console.log(`[APORTE] Pack de moldes entregado por Drive a +${phone}`);
   }
 
   async aceptarMasterAporte(phone) {
     const lead = store.getLead(phone) || {};
-    const monto = lead.ofertaMasterMonto || aporte.montoCompletar(lead.aporteTotal);
-    store.saveLead(phone, { esperaUpgrade: 'master', montoUpgrade: monto, ofertaMasterRespuesta: 'si' });
-    return await this.decir(phone, `¡De una! 👑 Para desbloquear el *Plan Taller Master* son *${ventas.cop(monto)}*.\n\n${ventas.cuentas(this.getSettings())}\n\n_Toca el número para copiarlo._\n\nEnvíame la captura y te llega tu enlace con todo el Master 🧵`);
+    if (!lead.aporteAt) return await this.decir(phone, aporte.textoPedido(ventas.cuentas(this.getSettings())));
+    store.saveLead(phone, { esperaUpgrade: 'master', montoUpgrade: aporte.MIN_APORTE, ofertaMasterRespuesta: 'si' });
+    return await this.decir(phone, aporte.textoCuentasMaster(ventas.cuentas(this.getSettings())));
   }
 
   async atenderAporte(phone, text) {
@@ -173,16 +173,16 @@ class ConversationFlow {
     if (!lead.aporteEntregadoAt) return await this.entregarAporte(phone);
     const n = ventas.normalizar(text);
     // Respuesta escrita a la oferta del Master (o la pide más tarde)
-    if (lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
+    if (lead.aporteAt && lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
       return await this.aceptarMasterAporte(phone);
     }
     if (ventas.esPedidoTarjeta(text)) {
       const lk = ventas.linkPago('moldes');
-      return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings()), aporte.resumenMaster()));
+      return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings())));
     }
     if (ventas.esPedidoPago(text) || /\b(cuentas?|nequi|daviplata|llave|aport[eoa]r?|donar|donacion)\b/.test(n)) {
       store.saveLead(phone, { aporteCuentasAt: Date.now() });
-      return await this.decir(phone, aporte.textoPedido(ventas.cuentas(this.getSettings()), aporte.resumenMaster()));
+      return await this.decir(phone, aporte.textoPedido(ventas.cuentas(this.getSettings())));
     }
     if (/\b(no (me )?(abre|carga|descarga|funciona|sirve)|enlace|link|drive)\b/.test(n) && !/[?¿].*precio/.test(n)) {
       return await this.decir(phone, aporte.textoEntrega(this.getSettings().driveLinkMoldes || ''));
@@ -1052,7 +1052,7 @@ Sofía:`;
       // La IA detectó que quiere pagar: se envían las cuentas reales (antes de limpiar, que borra los corchetes)
       if (opciones.aporte && aiText.includes(MARCA_PAGO)) {
         store.saveLead(phone, { aporteCuentasAt: Date.now() });
-        return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), aporte.resumenMaster()));
+        return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings)));
       }
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
         console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
@@ -1722,14 +1722,10 @@ Sofía:`;
       store.saveLead(phone, { status: 'PAGADO', step: 'APORTE_RECIBIDO', aporteMonto: monto, aporteTotal: total, aporteAt: Date.now() });
       await this.decir(phone, aporte.textoGracias(monto));
       const yaMaster = ((accesos.completoDe(phone, 'moldes') || {}).plan) === 'master';
-      if (!yaMaster && planes.activo('master')) {
-        if (total >= aporte.UMBRAL_MASTER) {
-          // Aportó lo suficiente: se le entrega el Master (colecciones premium) con su enlace personal
-          if (ped) store.actualizarPedido(ped.id, { plan: 'master' });
-          return await this.enviarEntregaProducto(phone, settings, { producto: 'moldes', plan: 'master', pedidoId: ped && ped.id, sinUpsell: true, desdeAporte: true });
-        }
-        store.saveLead(phone, { ofertaMasterAt: Date.now(), ofertaMasterMonto: aporte.montoCompletar(total) });
-        const t = aporte.textoOfertaMaster(total);
+      // A quien ya aportó se le ofrece el Master (colecciones premium) por otro aporte libre, una sola vez
+      if (!yaMaster && !lead.ofertaMasterAt && planes.activo('master')) {
+        store.saveLead(phone, { ofertaMasterAt: Date.now() });
+        const t = aporte.textoOfertaMaster();
         const bt = [{ id: 'aporte_master_si', title: '✅ Sí, lo quiero' }, { id: 'aporte_master_no', title: 'No, gracias' }];
         await waService.sendButtons(phone, t, bt);
         store.agregarMensaje(phone, { from: 'bot', text: `${t}\n[Botones: ${bt.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
@@ -1750,7 +1746,7 @@ Sofía:`;
       esUpgrade = !!(lead && lead.esperaUpgrade);
       plan = opciones.plan || (esUpgrade ? lead.esperaUpgrade : pl.deMonto(pedido && pedido.amount));
       if (esUpgrade) { store.saveLead(phone, { esperaUpgrade: null, montoUpgrade: null, plan }); opciones.sinUpsell = true; }
-      if (pedido) store.actualizarPedido(pedido.id, { plan, ...(esUpgrade ? { upgrade: true } : {}) });
+      if (pedido) store.actualizarPedido(pedido.id, { plan, ...(esUpgrade ? { upgrade: true } : {}), ...(esUpgrade && lead && lead.aporte ? { aporte: true, notas: 'Aporte voluntario (Plan Taller Master)' } : {}) });
     }
     const acceso = accesos.crear(phone, producto, 'completo', { pedidoId: pedido && pedido.id, ...(plan ? { plan } : {}), ...(producto === 'sanidad' && lead && lead.sector ? { sector: lead.sector } : {}) });
     const enlace = `${host}/acceso/${acceso.token}`;

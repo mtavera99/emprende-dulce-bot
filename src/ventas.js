@@ -1187,9 +1187,24 @@ function esAfirmacion(texto) {
   return pal.every((w) => PALABRAS_SI.has(w));
 }
 
+// 17-dic: preguntas que NO son pedir las cuentas: precio o compra del animal/producto físico ("¿a cómo salen las codornices?",
+// "quiero comprar uno, ¿dónde están ubicados?"), "quiero más información", "quiero saber…". Antes mandaban las cuentas de la guía.
+const ANIMALES = 'codorni\\w*|gallin\\w*|pollit\\w*|pollos?|cuy(es)?|cerd\\w*|lechon\\w*|marran\\w*|conej\\w*|peces|pescad\\w*|tilapi\\w*|cachama\\w*|alevin\\w*|abejas?|colmenas?|toret\\w*|novill\\w*|terner\\w*|terneros?|vacas?|ganado|lombri\\w*|huevos?|animal(es)?|aves?|pie de cria';
+function preguntaNoEsPago(texto) {
+  const n = normalizar(texto);
+  if (/\b(quiero|quisiera|necesito|me gustaria|deseo) (mas |un poco mas de |algo mas de )?(informacion|info|saber|preguntar|conocer)\b/.test(n)) return true;
+  if (/\b(a como|a cuanto|cuanto (vale|valen|cuesta|cuestan|sale|salen|me vale|me valen)|precio de (cada|la|las|los|el|un|una)|valor de (cada|la|las|los|el|un|una))\b/.test(n)
+    && new RegExp(`\\b(${ANIMALES})\\b`).test(n)) return true;
+  if (/\b(donde|en que parte|que direccion)\b.{0,25}\b(estan|quedan|queda|ubicad\w*|ubican|los encuentro|recojo|recoger)\b/.test(n)) return true;
+  if (/\b(comprar|compro|venden|vende|tienen|tiene)\b.{0,12}\b(uno|una|unos|unas|\d+)\b(?! (guia|libro|pdf|kit))/.test(n) && !/\b(guia|libro|pdf|kit|plan)\b/.test(n)) return true;
+  if (/\b(venden|vende|tienen en venta|tienen para la venta)\b/.test(n) && new RegExp(`\\b(${ANIMALES})\\b`).test(n)) return true;
+  return false;
+}
+
 // Pide expresamente cómo pagar
 function esPedidoPago(texto) {
   const n = normalizar(texto);
+  if (preguntaNoEsPago(texto)) return false;
   return /\b(datos|dato|numero|cuenta|llave)\b.*\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
     /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.*\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
     /\b(como|donde|a donde|a que numero|a cual)\b.*\b(pago|pagar|pagarle|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo|envio|enviar|enviarle|embiar|embiarle|mando|mandar|mandarle|deposito|depositar|giro|girar|paso|pasar)\b/.test(n) ||
@@ -1235,7 +1250,7 @@ function quitarOfertaDatos(texto) {
 function aceptaDatosPago(texto) {
   const n = normalizar(texto);
   if (!n || esRechazo(texto) || esDesconfianza(texto) || /^no\b/.test(n)) return false;
-  if (n.split(' ').length > 8) return false;
+  if (n.split(' ').length > 8 || /[?¿]/.test(String(texto)) || preguntaNoEsPago(texto)) return false;
   if (esAfirmacion(texto) || esPedidoPago(texto)) return true;
   return /\b(si+|quiero|dale|listo|ok\w*|bueno|hagale|de una|como|claro|porfa\w*|favor|envie\w*|mande\w*|pase\w*|numero|nequi|daviplata|cuenta|perfecto|va|vale|ya|ahora|ahorita|comprar|compro|pago|pagar)\b/.test(n);
 }
@@ -1388,6 +1403,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esPedidoPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

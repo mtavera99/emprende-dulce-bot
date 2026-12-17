@@ -1178,9 +1178,14 @@ const PALABRAS_SI = new Set(('si sii siii claro dale de una bueno listo ok oka o
   'regalame regala dame muestra pues entonces obvio seguro').split(' '));
 
 // "sí", "si por favor", "dale de una", "ok mándame los datos"
+// 17-dic: "Ok gracias", "listo, muchas gracias" cierran la conversación; no son un "sí" (mandaban las cuentas)
+function esDespedida(texto) {
+  return /^(ok\w*|okey|listo|bueno|vale|perfecto|entendido)?\s*(muchas |mil |muchisimas )?gracias( (a ti|a usted|por (la|tu|su) (informacion|info|atencion|ayuda)|igual(mente)?|muy amable))?$/.test(normalizar(texto));
+}
+
 function esAfirmacion(texto) {
   const n = normalizar(texto);
-  if (!n || n.includes('?') || n.includes('¿') || n.length > 60) return false;
+  if (!n || n.includes('?') || n.includes('¿') || n.length > 60 || esDespedida(texto)) return false;
   if (/^((si |ok |bueno )?(me parece|me parece muy|me parece super|esta|muy|super|todo) (bien|perfecto|excelente|genial|bueno)|genial|chevere|de acuerdo|hagamosle|hagamoslo|me sirve)( (gracias|por favor|porfa))?$/.test(n)) return true;
   const pal = n.split(' ').filter(Boolean);
   if (!pal.some((w) => /^(si+|claro|dale|bueno|listo|ok\w*|vale|hagale|perfecto|quiero|una|porfa\w*|favor|obvio|seguro|y)$/.test(w))) return false;
@@ -1249,7 +1254,7 @@ function quitarOfertaDatos(texto) {
 // que no sea un no, una duda de confianza ni otra pregunta larga
 function aceptaDatosPago(texto) {
   const n = normalizar(texto);
-  if (!n || esRechazo(texto) || esDesconfianza(texto) || /^no\b/.test(n)) return false;
+  if (!n || esRechazo(texto) || esDesconfianza(texto) || esDespedida(texto) || /^no\b/.test(n)) return false;
   if (n.split(' ').length > 8 || /[?¿]/.test(String(texto)) || preguntaNoEsPago(texto)) return false;
   if (esAfirmacion(texto) || esPedidoPago(texto)) return true;
   return /\b(si+|quiero|dale|listo|ok\w*|bueno|hagale|de una|como|claro|porfa\w*|favor|envie\w*|mande\w*|pase\w*|numero|nequi|daviplata|cuenta|perfecto|va|vale|ya|ahora|ahorita|comprar|compro|pago|pagar)\b/.test(n);
@@ -1403,6 +1408,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

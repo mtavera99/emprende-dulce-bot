@@ -27,6 +27,9 @@ function esAporte(lead, phone = '') {
 }
 
 const SUGERIDOS = [10000, 20000, 30000];
+// Aporte desde el que se regala el Plan Taller Master (colecciones premium) y valor mínimo para completar
+const UMBRAL_MASTER = Number(process.env.APORTE_UMBRAL_MASTER || 20000);
+const MIN_COMPLETAR = 5000;
 const cop = (v) => `$${Number(v).toLocaleString('es-CO').replace(/,/g, '.')}`;
 
 function textoBienvenida() {
@@ -42,10 +45,11 @@ function textoEntrega(link) {
     'Si algo no te abre, me escribes y te ayudo 🙌';
 }
 
-function textoPedido(cuentas) {
+function textoPedido(cuentas, conMaster = '') {
   return '💛 *Aporte voluntario*\n\n' +
     'Si el pack te sirve, puedes apoyar el proyecto con el valor que quieras. ' +
     `La mayoría aporta entre *${cop(SUGERIDOS[0])}* y *${cop(SUGERIDOS[2])}*; cualquier valor se agradece.\n\n` +
+    (conMaster ? `🎁 Si aportas *${cop(UMBRAL_MASTER)} o más*, te desbloqueo también el *Plan Taller Master*: ${conMaster}.\n\n` : '') +
     `${cuentas}\n\n_Toca el número para copiarlo. También recibimos tarjeta o PSE: escríbeme "tarjeta"._\n\n` +
     'Cuando aportes, mándame la captura y te confirmo 🙏';
 }
@@ -59,6 +63,27 @@ function textoRecordatorio(paso, cuentas) {
     `Si quieres apoyar con un aporte voluntario, cualquier valor se agradece de corazón 💛\n\n${cuentas}\n\nMe mandas la captura y te confirmo.`;
 }
 
+// Lo que trae el Master además del pack (texto corto armado con planes.js)
+function resumenMaster() {
+  try {
+    const planes = require('./planes');
+    if (!planes.activo('master')) return '';
+    const info = planes.info('master'), base = planes.info('basico');
+    const extra = info.moldes - base.moldes;
+    const que = planes.lista(planes.incluye('master', true));
+    return `+${extra.toLocaleString('es-CO').replace(/,/g, '.')} moldes premium${que ? ` (${que})` : ''}`;
+  } catch (e) { return ''; }
+}
+
+function montoCompletar(aportado) {
+  return Math.max(MIN_COMPLETAR, UMBRAL_MASTER - (Number(aportado) || 0));
+}
+
+function textoOfertaMaster(aportado) {
+  const r = resumenMaster();
+  return `🎁 *Solo para quienes aportan*\n\nCompleta *${cop(montoCompletar(aportado))}* más y te desbloqueo el *Plan Taller Master*: ${r}.\n\n¿Lo quieres?`;
+}
+
 function textoGracias(monto) {
   return `¡Muchas gracias por tu aporte${monto ? ` de *${cop(monto)}*` : ''}! 💛 Nos ayuda muchísimo.\n\n` +
     'Tu pack de moldes es tuyo para siempre. Si necesitas ayuda para imprimir o buscar un modelo, escríbeme cuando quieras 🧵';
@@ -70,7 +95,8 @@ function reglasIA(cuentasDadas) {
 - Si pregunta cuánto cuesta o cuánto debe pagar: es aporte voluntario, el valor que quiera; la mayoría aporta entre $10.000 y $30.000 y cualquier valor se agradece.
 - Si quiere aportar o pide las cuentas, responde SOLO con la palabra [ENVIAR_CUENTAS].${cuentasDadas ? ' (Ya se le enviaron las cuentas arriba; igual puedes usar [ENVIAR_CUENTAS] si las vuelve a pedir.)' : ''}
 - Si no puede abrir el enlace o no sabe imprimir, ayúdalo (se imprime en Carta o A4 y se une por las marcas).
-- Nunca presiones ni hagas sentir culpa por no aportar.`;
+- Nunca presiones ni hagas sentir culpa por no aportar.
+- Si pregunta por más moldes, tallas grandes, licra o corsetería: existe el Plan Taller Master (${resumenMaster() || 'colecciones premium'}), que se desbloquea con un aporte de ${cop(UMBRAL_MASTER)} o más (quien ya aportó menos solo completa la diferencia, mínimo ${cop(MIN_COMPLETAR)}). Si lo quiere, que escriba «master».`;
 }
 
-module.exports = { ids, esAnuncio, esAporte, textoBienvenida, textoEntrega, textoPedido, textoRecordatorio, textoGracias, reglasIA, SUGERIDOS };
+module.exports = { UMBRAL_MASTER, resumenMaster, montoCompletar, textoOfertaMaster, ids, esAnuncio, esAporte, textoBienvenida, textoEntrega, textoPedido, textoRecordatorio, textoGracias, reglasIA, SUGERIDOS };

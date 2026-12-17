@@ -351,6 +351,11 @@ class ConversationFlow {
         seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, productoFijado: false,
       });
     }
+    // 17-dic: con una guía ya asignada, las palabras del cliente nunca la cambian por otra (solo un anuncio nuevo
+    // o la lista/pregunta de "¿qué anuncio viste?"). Pasó con Wok → Raciones por "preparaciones" y Aire → Raciones.
+    if (lead && lead.producto === 'guias' && lead.guia && detection.guia && detection.guia !== lead.guia && !String(detection.metodo || '').startsWith('META')) {
+      return lead.producto;
+    }
     // Si el cliente ya compró o el producto se corrigió a mano en el panel, el producto queda fijo.
     if (lead && lead.producto && (lead.productoFijado || lead.status === 'PAGADO')) return lead.producto;
     // Las palabras clave solo eligen producto si el cliente todavía no tenía uno.

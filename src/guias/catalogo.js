@@ -27,7 +27,8 @@ function lista() {
       try {
         const g = JSON.parse(fs.readFileSync(f, 'utf8'));
         if (g.activa === false) continue;
-        out.push({ ...g, slug, re: g.keywords ? new RegExp(g.keywords, 'i') : null });
+        // 17-dic: la palabra clave tiene que empezar una palabra ("raciones" ya no coincide con "preparaciones")
+        out.push({ ...g, slug, re: g.keywords ? new RegExp(`(?<![a-záéíóúüñ])(?:${g.keywords})`, 'iu') : null });
       } catch (e) { console.error(`[GUIAS] info.json inválido en ${slug}:`, e.message); }
     }
   } catch (_) { /* sin carpeta todavía */ }

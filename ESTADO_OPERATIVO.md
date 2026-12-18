@@ -269,6 +269,19 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | DJ desde cero (`dj-desde-cero`) | 120250936380210743 | 120250936380290743 | 120250936381130743 |
   | Motores fuera de borda (`motores-fuera-borda`) | 120250936386520743 | 120250936386740743 | 120250936387600743 |
   Encenderlas lo aprueba el dueño (tope ~$180.000/día; hoy hay ~$2.000 libres). Revisar a ojo normas y cifras.
+- **Tanda `t5-18dic` (18-dic tarde, temas de AprendIA con 40-60+ días, aprobada por el dueño): 8/8 completas, subidas a Render ($31.900, desc. $24.900), campañas creadas EN PAUSA a $7.500/día, solo 2 reels (9x16 y 1x1), sin estático.** Texto por agentes de Claude, imágenes del banco donde servían y el resto (portadas y aperturas, 34 en total) en Gemini web; voz Gemini TTS. IA por API ~US$0,15. Guadua y Colorimetría ya las encendió el dueño el 18-dic; las otras 6 siguen en pausa.
+  | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 |
+  | :-- | :-- | :-- | :-- |
+  | Construcción con Guadua (`bambu-guadua`) | 120250964950830743 | 120250964951450743 | 120250964952230743 / 120250964952790743 |
+  | Colorimetría de Video (`colorimetria-video`) | 120250964697570743 | 120250964698300743 | 120250964703560743 / 120250964706590743 |
+  | Ingeniería Económica (`ingenieria-economica`) | 120250965095790743 | 120250965096210743 | 120250965097510743 / 120250965098360743 |
+  | Ergonomía REBA y RULA (`ergonomia-reba-rula`) | 120250965510890743 | 120250965511070743 | 120250965511390743 / 120250965511490743 |
+  | Huella de Carbono (`huella-carbono`) | 120250965580680743 | 120250965581100743 | 120250965581780743 / 120250965582250743 |
+  | Mastercam y CNC (`mastercam-cnc`) | 120250965618830743 | 120250965619050743 | 120250965619270743 / 120250965619310743 |
+  | Procesos Industriales (`procesos-industriales`) | 120250965722090743 | 120250965722480743 | 120250965724030743 / 120250965724940743 |
+  | Control de Pozos (`control-pozos`) | 120250965773050743 | 120250965773610743 | 120250965774130743 / 120250965774550743 |
+  Revisar a ojo antes de escalar: Mastercam (códigos G76/M29, alarmas, precios de ejemplo), Huella (factores UPME de ejemplo, GWP del R-410A, Leyes 2169 y 1715), Guadua (NSR-10 citado en general, bórax 5 %), Ergonomía (Decreto 1072, Res. 0312, Decreto 1477, GTC 45; no copia tablas RULA/REBA), Colorimetría (cifras de VRAM, atajos), Control de Pozos (tiempos API Std 53, vigencia IWCF/IADC), Procesos (ejemplo NTC-ISO 2859-1, pasteurización), Ingeniería (renta 35 %, depreciación 10 %). Estas guías están escritas con "tú" (las viejas con "usted").
+- **18-dic tarde: 3 reels nuevos de Jugos Naturales** (solo páginas e ilustraciones de la guía, voz Gemini): **Costos**, **Recetas** y **Limonadas**, cada uno 9x16 + 1x1, creados ACTIVOS en su mismo conjunto 120250924020380743 (no sube el gasto; en revisión de Meta al crearlos): Costos 120250964120430743 / 120250964120480743, Recetas 120250964126370743 / 120250964126900743, Limonadas 120250964129450743 / 120250964129900743. Los 8 IDs de Jugos están en el `info.json` de Render. Reels en `guias-privadas/salida/jugos-naturales/reel/{costos,recetas,limonadas}/`.
 - **16-dic noche: estáticos EN PAUSA en guías que venden** (tercer anuncio del mismo conjunto, falta que el dueño los apruebe para encenderlos): Wok 120250935624210743, Arepas 120250936058670743, Aire Inverter 120250936154360743, Apicultura 120250936195240743. IDs ya en el `info.json` de Render. `campana.js <slug> --estatico` los crea para cualquier campaña existente.
 
 ## Tope de descargas (6-dic)

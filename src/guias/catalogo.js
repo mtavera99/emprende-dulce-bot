@@ -57,7 +57,7 @@ function porTexto(texto) {
 const NO_CUENTA = new Set(('guia guias practica practico para como negocio negocios vender venta ventas rentable casa desde cero cria crianza carne '
   + 'engorde produccion comercial comerciales recetas receta costos costo costeo manejo colombia colombiana colombiano equipos equipo reparacion taller '
   + 'aula calidad control procesos pequena escala poco espacio huevos menu porciones informacion quiero anuncio sobre tema comida curso libro pdf '
-  + 'plan planes kit quisiera saber mas info hola buenas buenos dias tardes noches gracias favor porfa este esta eso esa vi el la los las del de y en con por un una').split(' '));
+  + 'muestra gratis palabra envien enviame mandame plan planes kit quisiera saber mas info hola buenas buenos dias tardes noches gracias favor porfa este esta eso esa vi el la los las del de y en con por un una').split(' '));
 const ALIAS = { wok: 'comida-wok', pizza: 'pizzeria-negocio', pizzas: 'pizzeria-negocio', marrano: 'cerdos-engorde', marranos: 'cerdos-engorde', porcicultura: 'cerdos-engorde',
   cerdo: 'cerdos-engorde', chino: 'comida-wok', china: 'comida-wok', oriental: 'comida-wok', aire: 'aire-inverter', aires: 'aire-inverter',
   abejas: 'apicultura', miel: 'apicultura', tilapia: 'piscicultura', cachama: 'piscicultura', peces: 'piscicultura', gallinas: 'gallinas-ponedoras',

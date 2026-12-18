@@ -730,6 +730,28 @@ app.post('/api/capi/reenviar-compras', authPanel, async (req, res) => {
   res.json(await require('./metaCapi').reenviarComprasChats({ store, desde, hasta, seco }));
 });
 
+// 18-dic: chats que llegan por los reels orgánicos de la página ("escríbenos WOK"). Solo conteos, nunca teléfonos.
+// organico = primer mensaje sin anuncio que nombró una guía; sinAnuncio = todos los chats nuevos sin referral (incluye los anteriores).
+app.get('/api/diagnostico-organico', authPanel, (req, res) => {
+  const desde = Number(req.query.desde) || Date.now() - 14 * 864e5;
+  const leads = store.getAllLeads().filter((l) => (l.createdAt || 0) >= desde);
+  const sinRef = leads.filter((l) => !(l.referral && (l.referral.source_id || l.referral.headline)) && !l.adId);
+  const org = leads.filter((l) => l.organico);
+  const compro = (l) => l.status === 'PAGADO';
+  const porGuia = {};
+  for (const l of org) {
+    const k = l.organicoGuia || 'otro';
+    porGuia[k] = porGuia[k] || { chats: 0, compras: 0 };
+    porGuia[k].chats++; if (compro(l)) porGuia[k].compras++;
+  }
+  const porDia = {};
+  for (const l of org) { const d = new Date(l.organicoAt || l.createdAt).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); porDia[d] = (porDia[d] || 0) + 1; }
+  const metodos = {};
+  for (const l of sinRef) metodos[l.metodoDeteccion || 'sin'] = (metodos[l.metodoDeteccion || 'sin'] || 0) + 1;
+  res.json({ desde: new Date(desde).toISOString(), chatsNuevos: leads.length, sinAnuncio: sinRef.length, sinAnuncioMetodos: metodos,
+    organico: { chats: org.length, compras: org.filter(compro).length, porGuia, porDia } });
+});
+
 app.get('/api/diagnostico-ctwa', authPanel, (req, res) => {
   const desde = Number(req.query.desde) || 0;
   const leads = store.getAllLeads().filter((l) => (l.createdAt || l.updatedAt || 0) >= desde);

@@ -42,6 +42,7 @@ function origenDeLead(lead) {
       metodo
     };
   }
+  if (lead.organico) return { canal: 'Orgánico (reel)', detalle: lead.organicoGuia || '', metodo: 'ORGANICO_PALABRA' };
   if (metodo.startsWith('TEXT_KEYWORD')) return { canal: 'Mensaje con palabra clave', detalle: metodo.replace('TEXT_KEYWORD_', '').toLowerCase(), metodo };
   if (metodo) return { canal: 'Directo / sin dato', detalle: metodo, metodo };
   return { canal: 'Directo / sin dato', detalle: '' };

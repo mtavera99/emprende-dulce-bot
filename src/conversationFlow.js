@@ -340,6 +340,18 @@ class ConversationFlow {
     const detection = productCatalog.identificarProducto(phone, text, message, lead);
     // Afuera de Colombia solo se vende Moldes: un número extranjero sin producto claro entra por Moldes
     if (detection.metodo === 'DEFAULT' && internacional.activo() && internacional.pais(phone)) detection.producto = 'moldes';
+    // 18-dic: reels orgánicos de la página ("escríbenos WOK al WhatsApp"). Sin anuncio, un mensaje que nombra una guía por su
+    // nombre corto ("wok", "arepas", "jugos", "aire") va directo a esa guía en vez de la lista "Ver opciones". Solo si el chat
+    // todavía no tenía producto (o lo tenía por defecto) y no ha comprado. metodoDeteccion ORGANICO_PALABRA mide estos chats.
+    if (detection.metodo === 'DEFAULT' && !(message && message.referral) && (!lead || !lead.producto || lead.metodoDeteccion === 'DEFAULT')
+      && !(lead && (lead.productoFijado || lead.status === 'PAGADO')) && !(internacional.activo() && internacional.pais(phone))) {
+      const g = require('./guias/catalogo').porNombre(text);
+      if (g) {
+        detection.producto = 'guias'; detection.guia = g.slug; detection.metodo = 'ORGANICO_PALABRA';
+        // Marca fija (metodoDeteccion cambia a LEAD_HISTORY desde el segundo mensaje)
+        if (!(lead && lead.organico)) store.saveLead(phone, { organico: true, organicoAt: Date.now(), organicoGuia: g.slug, organicoTexto: text.slice(0, 40) });
+      }
+    }
     if (lead && lead.producto) {
       // Pide otro producto por su nombre ("muebles", "melamina", "moldes", "postres") o llega por un anuncio de otro producto
       // No cambia por texto si: responde al upsell, niega, está escribiendo los datos de su negocio para la muestra (ESPERA_DATOS_MUESTRA), o el operador fijó el producto

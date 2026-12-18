@@ -1343,6 +1343,7 @@ function pareceNombreNegocio(texto) {
   if (t.length < 3 || t.length > 80 || /[?¿]/.test(t) || /\d{5,}/.test(t) || t.split(/\s+/).length > 8) return false;
   if (!/^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(t) || !/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(t)) return false;
   if (/\b(me parece|opcion|de acuerdo|esta bien)\b|^(la|el) (primera?|segunda?|uno|dos|1|2)\b/.test(nk)) return false;
+  if (/\b(una pregunta|pregunta|yo tengo|tengo (un|una)|quisiera|me (puede|puedes|podria|podrias)|cuanto (vale|cuesta|sale))\b/.test(nk)) return false; // 18-dic: "Una pregunta paro yo tengo academia de belleza"
   return !/^((aun|todavia) no\b|no\b|si\b|ok|okay|listo|dale|claro|bueno|gracias|hola|buenas|buenos|buen dia|perfecto|genial|de una|quiero|me interesa|me gustaria|yo\b|tengo\b|soy\b|es (un|una|el|la)\b|el plan|plan de|precio|info|prueba|espere?\b|un momento)/.test(nk);
 }
 

@@ -64,14 +64,15 @@ const ALIAS = { wok: 'comida-wok', pizza: 'pizzeria-negocio', pizzas: 'pizzeria-
   pollos: 'pollos-engorde', toretes: 'ganado-engorde', ganado: 'ganado-engorde', novillos: 'ganado-engorde', humus: 'lombricultura', lombrices: 'lombricultura',
   ajies: 'salsas-envasadas', aji: 'salsas-envasadas', salsas: 'salsas-envasadas', jugos: 'jugos-naturales', tinto: 'cafeteria-barrio', cafe: 'cafeteria-barrio',
   empanadas: 'comida-callejera', salchipapas: 'comida-callejera', hamburguesa: 'hamburguesas-negocio', almuerzos: 'corrientazo', tamal: 'tamales-lechona',
-  amplificadores: 'reparacion-sonido', sonido: 'reparacion-sonido', scooter: 'electricos', scooters: 'electricos', apu: 'presupuestos-obra' };
+  amplificadores: 'reparacion-sonido', sonido: 'reparacion-sonido', scooter: 'electricos', scooters: 'electricos', apu: 'presupuestos-obra', dj: 'dj-desde-cero', djs: 'dj-desde-cero' };
 const normal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter(Boolean);
 const raiz = (w) => w.replace(/(es|s)$/, '');
 function porNombre(texto) {
   const palabras = normal(texto).filter((w) => w.length >= 3 && !NO_CUENTA.has(w));
-  if (!palabras.length || palabras.length > 8) return null;
+  if (palabras.length > 8) return null;
   const guias = lista();
-  for (const w of palabras) if (ALIAS[w]) { const g = guias.find((x) => x.slug === ALIAS[w]); if (g) return g; }
+  for (const w of normal(texto)) if (ALIAS[w]) { const g = guias.find((x) => x.slug === ALIAS[w]); if (g) return g; }
+  if (!palabras.length) return null;
   let mejor = null, max = 0, empate = false;
   for (const g of guias) {
     const suyas = new Set([...normal(g.titulo), ...g.slug.split('-')].filter((w) => w.length >= 4 && !NO_CUENTA.has(w)).map(raiz));

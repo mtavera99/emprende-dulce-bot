@@ -698,6 +698,11 @@ app.get('/api/pedidos/csv', authPanel, (req, res) => {
 });
 
 // Chats por anuncio en texto (teléfonos y enlaces de acceso ocultos) para analizar el embudo
+// 18-dic: últimos errores al atender mensajes o al enviar a WhatsApp (en memoria, se borran al reiniciar)
+app.get('/api/diagnostico-errores', authPanel, (req, res) => {
+  res.json({ errores: require('./whatsappService').errores });
+});
+
 app.get('/api/chats/exportar', authPanel, (req, res) => {
   const anuncio = exportarChats.anuncioValido(req.query.anuncio);
   if (!anuncio) return res.status(400).send('Anuncio no válido');

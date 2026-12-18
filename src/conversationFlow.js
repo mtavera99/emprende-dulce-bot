@@ -90,11 +90,28 @@ class ConversationFlow {
     const previo = this._colas.get(phone) || Promise.resolve();
     const espera = previo.then(() => {}, () => {});
     const tope = new Promise((r) => { const t = setTimeout(r, 20000); if (t.unref) t.unref(); });
-    const actual = Promise.race([espera, tope]).then(() => this._handleIncomingMessage(phone, message));
+    const actual = Promise.race([espera, tope]).then(() => this._handleIncomingMessage(phone, message))
+      .catch((e) => this._respaldoError(phone, message, e));
     const marca = actual.catch(() => {});
     this._colas.set(phone, marca);
     marca.then(() => { if (this._colas.get(phone) === marca) this._colas.delete(phone); });
     return actual;
+  }
+
+  // 18-dic: si atender un mensaje falla (error del código o envío que no salió ni con reintentos), queda anotado
+  // en /api/diagnostico-errores y, si el bot no alcanzó a contestar nada, el cliente recibe un aviso para que no
+  // se quede sin respuesta (antes el mensaje quedaba en el chat y el bot callado).
+  async _respaldoError(phone, message, error) {
+    console.error(`[FLOW ERROR] Atendiendo a ${phone}:`, error && error.stack || error);
+    try { waService.anotarError('flujo', phone, (error && (error.stack || error.message)) || error); } catch (e) { /* nada */ }
+    try {
+      const msgs = (store.obtenerConversacion(phone) || {}).messages || [];
+      const ultimo = msgs.length ? msgs[msgs.length - 1] : null;
+      if (ultimo && ultimo.from === 'bot') return;
+      await this.decir(phone, '¡Perdona! 🙏 Se me enredó tu mensaje. ¿Me lo repites, por favor?');
+    } catch (e) {
+      console.error(`[FLOW ERROR] Tampoco salió el aviso a ${phone}:`, e.message);
+    }
   }
 
   async _handleIncomingMessage(phone, message) {

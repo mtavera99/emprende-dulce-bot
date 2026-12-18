@@ -1,3 +1,36 @@
+// 18-dic: un envío que falla por algo pasajero (red, 5xx, límite de velocidad de Meta mientras salen las
+// rondas de seguimiento) se reintenta 2 veces (a los 2 s y a los 6 s) antes de darse por perdido.
+// Antes la respuesta al cliente se perdía sin dejar rastro.
+const errores = [];
+function anotarError(tipo, to, detalle) {
+  errores.unshift({ at: new Date().toISOString(), tipo, to: String(to || '').slice(-4), detalle: String(detalle || '').slice(0, 300) });
+  errores.length = Math.min(errores.length, 50);
+}
+function esPasajero(status, cuerpo) {
+  if (status === 429 || status >= 500) return true;
+  return /"code":\s*(1|2|4|80007|130429|131000|131016|131056|133004|133005)\b/.test(cuerpo || '');
+}
+async function fetchConReintento(url, opts, to = '') {
+  const pausas = [2000, 6000];
+  for (let i = 0; ; i++) {
+    let res = null, cuerpo = '', err = null;
+    try {
+      res = await fetch(url, opts);
+      if (res.ok) return res;
+      cuerpo = await res.clone().text().catch(() => '');
+    } catch (e) { err = e; }
+    if (!to) { try { to = JSON.parse(opts.body).to; } catch (e) { /* sin destino */ } }
+    const pasajero = err ? true : esPasajero(res.status, cuerpo);
+    if (!pasajero || i >= pausas.length) {
+      anotarError('envio', to, err ? err.message : `HTTP ${res.status} ${cuerpo}`);
+      if (err) throw err;
+      return res;
+    }
+    console.warn(`[WA] Envío a ${to} falló (${err ? err.message : 'HTTP ' + res.status}); reintento ${i + 1} en ${pausas[i] / 1000} s`);
+    await new Promise((r) => setTimeout(r, pausas[i]));
+  }
+}
+
 class WhatsAppService {
   getPhoneNumberId() {
     return process.env.META_PHONE_NUMBER_ID || '';
@@ -22,7 +55,7 @@ class WhatsAppService {
     }
 
     try {
-      const res = await fetch(this.getApiUrl(), {
+      const res = await fetchConReintento(this.getApiUrl(), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
@@ -69,7 +102,7 @@ class WhatsAppService {
         payload.template.components = components;
       }
 
-      const res = await fetch(this.getApiUrl(), {
+      const res = await fetchConReintento(this.getApiUrl(), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
@@ -105,7 +138,7 @@ class WhatsAppService {
       };
       if (caption) payload.image.caption = caption;
 
-      const res = await fetch(this.getApiUrl(), {
+      const res = await fetchConReintento(this.getApiUrl(), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
@@ -143,7 +176,7 @@ class WhatsAppService {
       };
       if (caption) payload.document.caption = caption;
 
-      const res = await fetch(this.getApiUrl(), {
+      const res = await fetchConReintento(this.getApiUrl(), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
@@ -192,7 +225,7 @@ class WhatsAppService {
         }
       };
 
-      const res = await fetch(this.getApiUrl(), {
+      const res = await fetchConReintento(this.getApiUrl(), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
@@ -226,7 +259,7 @@ class WhatsAppService {
           action: { button: String(buttonText).slice(0, 20), sections: [{ title: 'Opciones', rows: filas.map(r => ({ id: r.id, title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) }] }
         }
       };
-      const res = await fetch(this.getApiUrl(), { method: 'POST', headers: { 'Authorization': `Bearer ${this.getAccessToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const res = await fetchConReintento(this.getApiUrl(), { method: 'POST', headers: { 'Authorization': `Bearer ${this.getAccessToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (!res.ok) { console.warn('[WA] Lista rechazada:', (await res.text()).slice(0, 200)); return await this.sendTextMessage(to, comoTexto); }
       return await res.json();
     } catch (e) { return await this.sendTextMessage(to, comoTexto); }
@@ -289,3 +322,5 @@ class WhatsAppService {
 }
 
 module.exports = new WhatsAppService();
+module.exports.errores = errores;
+module.exports.anotarError = anotarError;

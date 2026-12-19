@@ -155,6 +155,12 @@ Cada script se puede correr suelto (ver la cabecera de cada archivo).
 - No se escala una guía subiéndole plata (el grupo de compradores se agota en 2-4 días): se escala sumando guías
   hermanas del mismo nicho. Diagnóstico en `docs/DIAGNOSTICO_CAIDA_CAMPANAS.md`.
 
+## Presupuesto progresivo con cupos de prueba fijos (19-dic, aprobado por el dueño)
+- **Cupos de prueba fijos: 6 guías a $7.500/día ($45.000).** No se achican cuando aparecen ganadoras: entran ~3 guías nuevas por día, el ritmo de la fábrica (una tanda de 10 cada ~3 días).
+- **Ganadora** (2+ ventas): pasa a $10.000/día y el presupuesto total sube lo que ella necesita, para que los cupos de prueba sigan siendo 6. Si en 3 días no recupera lo gastado, vuelve a $7.500 o se apaga y libera su presupuesto.
+- **Frenos:** solo se sube si en los últimos 7 días las ventas fueron ≥ 1,5 veces la pauta (equivale a pauta ≤ ~65 % de las ventas diarias promedio). Si baja de 1,2, se regresa un escalón.
+- Por qué (datos 14-19 dic, ~30 guías probadas): ~7 % estrellas (Wok, Arepas: ~$230.000 en 6 días cada una), ~20 % con 2 ventas, ~23 % con 1, ~50 % sin venta; una prueba cuesta ~$12.000 y una ganadora sale por ~$45.000 de pruebas. Las ganadoras se cansan en 1-2 semanas (Aire en 4 días), así que llenar el tope solo con ganadoras y relanzar después deja sin relevo. Revisar la regla hacia el 2-ene.
+
 ## Cálculo de cuántas guías probar (16-dic, modelo AprendIA)
 Variables (con nuestros datos al 16-dic; se actualizan cada semana con el panel):
 - `T` = guías nuevas que se prenden por día (AprendIA en Colombia: ~5/día).

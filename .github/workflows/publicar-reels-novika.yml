@@ -1,0 +1,57 @@
+name: Publicar Reels Novika
+
+# Publica a las 6:00 p. m. (Colombia) el reel orgánico del día en IG y FB de Novika.
+# Corre en GitHub: no depende del Mac. Cola, videos y estado viven en la rama `reels-novika`
+# (así las publicaciones diarias no tocan `main` ni reinician el bot en Render).
+# El cron de GitHub se atrasa: arranca antes y cola.js espera hasta las 6:00. Publica 1 por día.
+on:
+  schedule:
+    # UTC; Colombia = UTC-5 (22:10 UTC = 5:10 p. m.)
+    - cron: "10,25,40,55 21,22 * * *"
+    - cron: "10,40 23 * * *"
+    - cron: "10,40 0,1,2 * * *"
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Prueba en seco (no publica)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-reels-novika
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      TZ: America/Bogota
+      META_NOVIKA_PAGE_ID: "1394511833743138"
+      META_NOVIKA_IG_ID: "17841480865725519"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: reels-novika
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Publicar
+        env:
+          META_NOVIKA_PAGE_TOKEN: ${{ secrets.META_NOVIKA_PAGE_TOKEN }}
+        run: node cola.js ${{ inputs.prueba && '--prueba' || '' }}
+      - name: Guardar estado
+        if: always() && !inputs.prueba
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add estado_cola.json
+          git diff --cached --quiet && { echo "Sin cambios"; exit 0; }
+          git commit -qm "Novika: reel publicado $(date +%F)"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin reels-novika && git push -q origin HEAD:reels-novika && exit 0; sleep 10; done
+          exit 1

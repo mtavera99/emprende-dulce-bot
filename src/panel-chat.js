@@ -176,7 +176,7 @@ function renderChat(phone, aviso = '') {
       <button type="button" class="icon-btn" id="btnAcc" onclick="toggleAcc()" title="Acciones">⚙️</button>
     </div>
     <div class="tags">
-      <span class="tag" style="--c:${info.color}"><i></i>${info.emoji} ${esc(info.etiqueta)}${guia ? ` · ${esc(guia)}` : ''}</span>
+      <span class="tag" style="--c:${info.color}"><i></i>${(lead.esperaProducto || lead.productoSinAclarar) && !lead.productoFijado && !guia && lead.status !== 'PAGADO' ? '❓ Sin definir' : `${info.emoji} ${esc(info.etiqueta)}`}${guia ? ` · ${esc(guia)}` : ''}</span>
       ${estado ? `<span class="tag ${estado[0]}">${estado[1]}</span>` : ''}
       <span class="tag info">${esc(o.canal)}${o.detalle ? ' · ' + esc(o.detalle) : ''}</span>
       ${acc ? `<span class="tag">${acc.tipo === 'prueba' ? '🤝 Prueba' : '🔑 Acceso'} ${acc.activo ? '' : '(desactivado) '}· ${acc.vistas || 0} visitas · ${acc.descargas || 0} descargas · <a target="_blank" href="${host}/${acc.tipo === 'prueba' ? 'prueba' : 'acceso'}/${esc(acc.token)}">abrir</a></span>` : ''}

@@ -603,6 +603,19 @@ app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   res.json({ ok: true, anterior, producto: nuevo, guia: guia || null });
 });
 
+// 19-dic: chat en pausa porque no se supo qué producto quería: reanuda el bot y le vuelve a mandar la lista de opciones
+app.post('/api/chats/:id/preguntar-producto', authPanel, (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  if (!store.getLead(phone)) return res.status(404).json({ ok: false, error: 'Chat no encontrado' });
+  conversationFlow.preguntarProductoLista(phone, true)
+    .then(() => {
+      store.setPaused(phone, false);
+      store.saveLead(phone, { esperaProducto: true, productoSinAclarar: false, productoFijado: false, metodoDeteccion: 'DEFAULT', preguntasProducto: 1, listasReenviadas: 0, pitchPendiente: true, step: 'INICIO' });
+      res.json({ ok: true, enviado: true });
+    })
+    .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+});
+
 // Pausar o reanudar el bot para un chat
 app.post('/api/chats/:id/pausar', authPanel, (req, res) => {
   const phone = req.params.id;

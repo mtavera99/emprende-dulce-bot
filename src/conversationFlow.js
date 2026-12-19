@@ -76,6 +76,7 @@ class ConversationFlow {
     console.log(`[FLOW] +${phone} pasa de ${lead.producto} a ${nuevo}${yaLoTiene ? ' (ya lo tiene)' : ''}`);
     store.saveLead(phone, {
       ...extra, producto: nuevo, productoAnterior: lead.producto, cambioProductoAt: Date.now(), productoFijado: false,
+      ...(extra.esperaProducto === undefined ? { esperaProducto: false } : {}), productoSinAclarar: false, listasReenviadas: 0,
       status: yaLoTiene ? 'PAGADO' : 'INTERESADO', step: yaLoTiene ? 'ENTREGADO' : 'INICIO', pitchPendiente: !yaLoTiene,
       seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraOfrecidaAt: null,
       rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false,
@@ -279,8 +280,10 @@ class ConversationFlow {
     return filas;
   }
 
-  async preguntarProductoLista(phone) {
-    const texto = '¡Hola! 👋 Gracias por escribirnos. Toca *Ver opciones* y elige lo que viste en el anuncio, así te mando la información correcta 🙌';
+  async preguntarProductoLista(phone, otraVez = false) {
+    const texto = otraVez
+      ? '¡Con gusto! 🙌 Solo me falta saber qué te interesó. Toca *Ver opciones* y elige el tema, o escríbeme en una palabra de qué era el anuncio.'
+      : '¡Hola! 👋 Gracias por escribirnos. Toca *Ver opciones* y elige lo que viste en el anuncio, así te mando la información correcta 🙌';
     const filas = await this.opcionesProducto();
     await waService.sendList(phone, texto, 'Ver opciones', filas);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Lista: ${filas.map((f) => f.title).join(' | ')}]`, type: 'interactive' });
@@ -493,8 +496,14 @@ class ConversationFlow {
     const moldesSinAnuncio = lead.producto === 'moldes' && !lead.adId && !lead.referral;
     if ((lead.metodoDeteccion === 'DEFAULT' || (vuelveGenerico && moldesSinAnuncio)) && !lead.productoFijado && lead.status !== 'PAGADO' && !this.esComprador(phone)
       && (lead.esperaProducto || botMessages.length === 0 || vuelveGenerico) && !(internacional.activo() && internacional.pais(phone))) {
-      if (vuelveGenerico) { lead.preguntasProducto = 0; store.saveLead(phone, { preguntasProducto: 0, productoSinAclarar: false }); }
+      if (vuelveGenerico) { lead.preguntasProducto = 0; lead.listasReenviadas = 0; store.saveLead(phone, { preguntasProducto: 0, listasReenviadas: 0, productoSinAclarar: false }); }
       const veces = lead.preguntasProducto || 0;
+      // 19-dic: "Buenas tardes", "Me interesa" o "." no son un intento fallido de aclarar: se repite la lista (máx. 2 veces)
+      const reenvios = lead.listasReenviadas || 0;
+      if (veces > 0 && reenvios < 2 && ventas.esTextoSinTema(text)) {
+        store.saveLead(phone, { esperaProducto: true, listasReenviadas: reenvios + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
+        return await this.preguntarProductoLista(phone, true);
+      }
       if (veces < 2) {
         store.saveLead(phone, { esperaProducto: true, preguntasProducto: veces + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
         if (veces === 0) return await this.preguntarProductoLista(phone);
@@ -654,7 +663,10 @@ class ConversationFlow {
 
     // C3. Espera la muestra y no la ve ("nada que llega", "no me llegó")
     const contextoMuestra = lead.muestraEnviada || lead.muestraOfrecidaAt || ['MUESTRA_OFRECIDA', 'MUESTRA_ENVIADA', 'BOTONES_ENVIADOS'].includes(lead.step);
-    if (pitchYaEnviado && contextoMuestra && ventas.esNoLlego(text) && !store.comprobantePendiente(phone)) {
+    // 19-dic: en guías, "no sale ninguna página" o "no me abre" también reenvía la muestra (antes la IA pedía escribir "no me llegó")
+    const noVeMuestra = ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
+      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text)));
+    if (pitchYaEnviado && contextoMuestra && noVeMuestra && !store.comprobantePendiente(phone)) {
       if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
       if (!lead.muestraReenviada) {
         store.saveLead(phone, { muestraEnviada: false, muestraReenviada: true });

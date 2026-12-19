@@ -1316,6 +1316,19 @@ function esNoLlego(texto) {
   return /\b(no (me )?(ha |han )?(llega|llegado|llego|llegan|llegaron|aparece|aparecen)|nada que (llega|aparece|sale)|no (veo|recibo|recibi|me sale) (nada|el archivo|los archivos|la muestra|el pdf|el patron|el molde|ningun)|todavia nada|aun nada|y la muestra|donde (esta|quedo) la muestra|no ha llegado nada|no me ha llegado nada|sigo esperando)\b/.test(n);
 }
 
+// 19-dic: no ve la muestra ("No sale ninguna página", "No vi nada")
+function esNoVeMuestra(texto) {
+  const n = normalizar(texto);
+  return /\bno (me )?(sale|salen|salio|aparece|aparecen|vi|veo|pude ver|puedo ver|se ve|se ven|muestra|trae) (nada|ni ?guna?|ningun[ao]?|las? (paginas?|muestra|guia)|el (archivo|pdf|documento))\b/.test(n);
+}
+
+// 19-dic: saludo o interés sin decir de qué tema ("Buenas tardes", "Me interesa", "Sí", ".")
+function esTextoSinTema(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) return true;
+  return /^((hola+|holi|buen[oa]s?|dias?|tardes?|noches?|si|claro|ok|okay|vale|listo|dale|bien|gracias|muchas|por favor|porfa|porfavor|me|estoy|interesa|intereso|interesad[oa]|interesa(ria)?|gustaria|quiero|quisiera|deseo|necesito|mas|saber|conocer|recibir|informacion|info|informes|del|el|la|sobre|de|eso|esto|anuncio|y|a|que tal|como (esta|estas|estan)|precio|cuanto|vale|cuesta)( |$))+$/.test(n);
+}
+
 // La IA ofrece la muestra ("¿Te envío gratis un patrón completo?") o dice que ya envió un archivo
 function iaOfreceMuestra(texto) {
   const n = normalizar(texto);
@@ -1421,5 +1434,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

@@ -21,6 +21,11 @@ function chipProducto(id, extra = '') {
   return `<span class="chip-prod" style="--c:${i.color}"><i></i>${i.emoji} ${esc(i.etiqueta)}${extra ? ` · ${esc(extra)}` : ''}</span>`;
 }
 
+// 19-dic: llegó sin dato del anuncio y aún no dice qué quiere; "moldes" es solo el valor por defecto
+function sinDefinir(lead) {
+  return !!lead && (lead.esperaProducto || lead.productoSinAclarar) && !lead.productoFijado && lead.producto !== 'guias' && lead.status !== 'PAGADO';
+}
+
 function tituloGuia(slug) {
   if (!slug) return '';
   const g = catalogoGuias.get(slug);
@@ -1005,12 +1010,12 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
 
   return `
     <a href="/panel/chat?id=${esc(tel)}&token=${esc(tk)}" class="chat-row" data-prod="${esc(info.id || 'ninguno')}">
-      <div class="avatar" style="--c:${info.color}">${info.emoji}</div>
+      <div class="avatar" style="--c:${info.color}">${sinDefinir(lead) ? '❓' : info.emoji}</div>
       <div class="chat-main">
         <div class="r1"><b>${sinResponder ? '<span class="nuevo-dot"></span>' : ''}${esc(nombre)}</b><span>${horaCorta(cuando)} · ${hace(cuando)}</span></div>
         <div class="r2">${esc(quien + texto)}</div>
         <div class="r3">
-          ${chipProducto(lead.producto, guia)}
+          ${sinDefinir(lead) ? '<span class="tag warn">❓ Sin definir</span>' : chipProducto(lead.producto, guia)}
           ${lead.status === 'PAGADO' ? '<span class="tag ok">💰 Pagó</span>' : ''}
           ${lead.status === 'ESPERA_PAGO' ? '<span class="tag warn">Datos de pago</span>' : ''}
           ${lead.muestraEnviada && lead.status !== 'PAGADO' ? '<span class="tag">📄 Muestra</span>' : ''}

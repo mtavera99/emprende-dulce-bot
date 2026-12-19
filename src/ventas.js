@@ -1337,8 +1337,13 @@ function iaGeneraMuestraKit(texto) {
     && /\b(planilla|muestra|lista de chequeo|convocatoria|documento|formato|acta|diagnostico)\b/.test(f) && !/\b(pag(o|as|ues|ar|ado)|comprobante|transferencia|apenas)\b/.test(f));
 }
 // Texto que parece solo el nombre de un negocio ("Carnes finas shadday"), no una frase
+// 19-dic: quita emojis y símbolos decorativos ("Los Guayacanes 🍀" → "Los Guayacanes")
+function sinEmojis(texto) {
+  return String(texto || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+}
+
 function pareceNombreNegocio(texto) {
-  const t = String(texto || '').trim();
+  const t = sinEmojis(texto);
   const nk = normalizar(t);
   if (t.length < 3 || t.length > 80 || /[?¿]/.test(t) || /\d{5,}/.test(t) || t.split(/\s+/).length > 8) return false;
   if (!/^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(t) || !/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(t)) return false;
@@ -1416,5 +1421,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

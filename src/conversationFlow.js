@@ -584,21 +584,23 @@ class ConversationFlow {
         // Se admiten números cortos en el nombre (torre, etapa, número del conjunto), no uno largo que parezca NIT o cédula.
         const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|(aun |todavia )?no (lo |la )?(he|e|hemos|emos|ha|a) (registrado|sacado|tramitado)|no (estoy|esta|estamos) registrad\w*|no (tiene|tenemos|tengo) (nit|rut|registro)|sin (rut|registro))\b/.test(nk);
         const sinNitAplica = producto !== 'fotomultas' && producto !== 'arriendos';
-        const pareceNombre = !esAfirmacion && !diceSinNit && text.length <= 80 && !/[?¿]/.test(text) && !/\d{5,}/.test(text) &&
-          /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(text.trim()) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(text) &&
-          text.trim().split(/\s+/).length <= 8 && text.trim().length >= 3;
+        // 19-dic: "Restaurante Campestre los Guayacanes 🍀" no salía por el emoji: se quitan antes de revisar el nombre
+        const nombreLimpio = ventas.sinEmojis(text);
+        const pareceNombre = !esAfirmacion && !diceSinNit && nombreLimpio.length <= 80 && !/[?¿]/.test(nombreLimpio) && !/\d{5,}/.test(nombreLimpio) &&
+          /^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(nombreLimpio) && /[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(nombreLimpio) &&
+          nombreLimpio.split(/\s+/).length <= 8 && nombreLimpio.length >= 3;
         // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
         const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa|(la|el) (primera?|segunda?|uno|dos|1|2)\b|(la )?opcion\b|perfecto\b|de acuerdo\b|esta bien\b)|\bme parece (bien|perfect\w*|buen\w*)\b|\b(una pregunta|pregunta|yo tengo|tengo (un|una)|quisiera|me (puede|puedes|podria|podrias)|cuanto (vale|cuesta|sale))\b/.test(nk);
         const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
-          return await this.enviarMuestraChat(phone, producto, { nombre: text.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+          return await this.enviarMuestraChat(phone, producto, { nombre: nombreLimpio.replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
         }
         // Avisó antes que no tiene el NIT ("No tengo el NIT") y ahora manda solo el nombre: se arma la muestra sin NIT
         if (sinNitAplica && lead.muestraSinNit && pareceNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
-          return await this.enviarMuestraChat(phone, producto, { nombre: text.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+          return await this.enviarMuestraChat(phone, producto, { nombre: nombreLimpio.replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
         }
         // Dice que no tiene el NIT antes de dar el nombre: se le pide solo el nombre y se recuerda para el siguiente mensaje
         if (sinNitAplica && diceSinNit && !previo) {

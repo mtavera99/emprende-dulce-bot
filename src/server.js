@@ -405,6 +405,16 @@ app.get('/panel/chat', authPanel, (req, res) => {
 // 6. APIs Administrativas
 // ----------------------------------------------------------------------------
 
+// 19-dic: corregir el monto de un pedido (p. ej. pago en dos partes que quedó con el valor de la segunda)
+app.post('/api/pedidos/:id/monto', authPanel, (req, res) => {
+  const pedido = store.obtenerPedido(req.params.id);
+  const monto = Math.round(Number(String(req.query.monto || req.body?.monto || '').replace(/\D/g, '')));
+  if (!pedido || !monto || monto < 100 || monto > 1000000) return res.status(400).json({ ok: false, error: 'pedido o monto inválido' });
+  const anterior = pedido.amount;
+  store.actualizarPedido(pedido.id, { amount: monto, montoCorregido: { anterior, at: Date.now() } });
+  res.json({ ok: true, id: pedido.id, anterior, monto });
+});
+
 // Aprobación manual de un pedido
 app.post('/api/pedidos/:id/aprobar', authPanel, async (req, res) => {
   const id = req.params.id;

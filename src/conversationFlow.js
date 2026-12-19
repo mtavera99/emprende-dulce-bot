@@ -1709,8 +1709,14 @@ Sofía:`;
       // CASO C2: IMAGEN NO CONCLUYENTE BAJO MODO LEONA (La foto no es clara o no es comprobante)
       if (settings.modoAutoEntregaLeona !== false && !ocrResult.isValid) {
         console.log(`[FLOW LEONA-PENDING] Comprobante no concluyente para +${phone}. Dejando en cola de revisión.`);
+        // 19-dic: pago en dos partes (24.500 + 400): el segundo comprobante completa el pendiente en vez de reemplazar su monto
+        const previoPend = store.pedidosDeTelefono(phone).find((p) => p.status === 'PENDIENTE');
+        const montoPrevio = Number(previoPend && previoPend.amount) || 0;
+        const completa = previoPend && ocrResult.amount && montoPrevio > 0 && montoPrevio < minEsperado &&
+          montoPrevio + ocrResult.amount >= minEsperado - 500 && montoPrevio + ocrResult.amount <= minEsperado + 1000;
         store.crearPedido(phone, {
-          amount: cleanAmount,
+          ...(completa ? { pagoEnPartes: [montoPrevio, ocrResult.amount], referenciaAnterior: previoPend.reference || null } : {}),
+          amount: completa ? montoPrevio + ocrResult.amount : cleanAmount,
           reference: cleanRef,
           status: 'PENDIENTE',
           ocrData: ocrResult,
@@ -1727,6 +1733,9 @@ Sofía:`;
           avisoRevisar =
             `Recibí tu comprobante 🙌 No alcanzo a confirmar en la imagen que el destino sea la cuenta de *${settings.nequiTitular || 'Manuel Tavera'}*, así que un asesor lo revisa a mano en unos minutos y te confirma por aquí.\n\n` +
             `_Si te equivocaste de número, la cuenta correcta es Nequi o Daviplata ${settings.nequiNumero || '3058742138'}._`;
+        } else if (completa) {
+          avisoRevisar =
+            `Recibí tu comprobante 🙌 Con los dos pagos (${ventas.cop(montoPrevio)} + ${ventas.cop(ocrResult.amount)}) ya quedó completo el valor de *${ventas.cop(montoPrevio + ocrResult.amount)}*. Un asesor lo valida en unos minutos y te envía tu acceso por aquí.`;
         } else if (ocrResult.amount && ocrResult.amount < minEsperado) {
           avisoRevisar =
             `Recibí tu comprobante 🙌 Veo un valor de *${ventas.cop(ocrResult.amount)}* y el precio que te ofrecí es *${ventas.cop(minEsperado)}*. Un asesor lo revisa en unos minutos y te confirma por aquí.`;

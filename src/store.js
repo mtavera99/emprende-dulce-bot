@@ -456,6 +456,8 @@ const store = {
       if (tiempoDesdeCliente >= ESPERA[4]) paso = 4;
       // 20-dic: quien solo saludó recibe 3 seguimientos, no 4 (se salta el de las 6 h): hay clientes bloqueando el número
       if (paso === 3 && store.soloSaludo(conv)) paso = 4;
+      // Sanidad: el último es la plantilla de marketing; a quien solo saludó no se le manda (7 al 20-dic, casi todo Sanidad: 587 personas, 1 venta) ni el texto que la reemplaza
+      if (paso === 4 && lead.producto === 'sanidad' && store.soloSaludo(conv)) continue;
       if (tiempoDesdeCliente < ESPERA[paso]) continue;
       candidatos.push({ phone, paso, lead, conv });
     }

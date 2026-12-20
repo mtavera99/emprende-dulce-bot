@@ -8,9 +8,9 @@ const store = require('../src/store'), ventas = require('../src/ventas'), cat = 
 let mal = 0; const check = (ok, t) => { console.log(ok ? '  ✅' : '  ❌', t); if (!ok) mal++; };
 const H = 3600e3;
 // Recorre las 23 h siguientes al último mensaje y anota qué pasos salen y a qué hora
-function pasos(phone, mensajes) {
+function pasos(phone, mensajes, producto = 'guias') {
   const t0 = Date.now(), real = Date.now, out = [];
-  store.saveLead(phone, { producto: 'guias', guia: 'jugos', seguimientosEnviados: 0, ultimoSeguimiento: 0 });
+  store.saveLead(phone, { producto, guia: producto === 'guias' ? 'jugos' : undefined, seguimientosEnviados: 0, ultimoSeguimiento: 0 });
   mensajes.forEach((t, i) => store.agregarMensaje(phone, { from: 'cliente', text: t, timestamp: t0 - (mensajes.length - 1 - i) * 1000 }));
   for (let m = 5; m < 23.4 * 60; m += 5) {
     Date.now = () => t0 + m * 60e3;
@@ -24,6 +24,10 @@ console.log('   solo saludó:', JSON.stringify(a), '| conversó:', JSON.stringif
 check(a.map((x) => x[0]).join() === '1,2,4', 'solo saludó: pasos 1, 2 y 4 (3 mensajes)');
 check(a[2][1] >= 18, 'el último sale a las 18 h, no antes');
 check(b.map((x) => x[0]).join() === '1,2,3,4', 'conversó: los 4 pasos de siempre');
+const s1 = pasos('573000000003', ['¡Hola! Quiero más información'], 'sanidad'), s2 = pasos('573000000004', ['¡Hola!', '¿Cuánto vale?'], 'sanidad'), b1 = pasos('573000000005', ['¡Hola!'], 'bomberos');
+check(s1.map((x) => x[0]).join() === '1,2', 'Sanidad, solo saludó: pasos 1 y 2, sin plantilla');
+check(s2.map((x) => x[0]).join() === '1,2,3,4', 'Sanidad, conversó: los 4, con plantilla');
+check(b1.map((x) => x[0]).join() === '1,2,4', 'otros kits: no cambian');
 check(store.soloSaludo({ messages: [{ from: 'cliente' }, { from: 'bot' }, { from: 'operador' }] }) && !store.soloSaludo({ messages: [{ from: 'cliente' }, { from: 'cliente' }] }), 'solo cuenta los mensajes del cliente');
 const g = cat.get('jugos'), T = '60 páginas con 49 fichas';
 const lead = { guia: 'jugos', producto: 'guias' };

@@ -87,5 +87,16 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
   store.saveLead(p8, { step: 'DATOS_PAGO_ENVIADOS' });
   r = await t(p8, 'Ok.'); c('Ok con comprobante', /Ya tengo tu comprobante/.test(r) && !v.esperaPersona(store.getLead(p8)));
   c('no repite', !(await t(p8, 'Ok')));
+
+  // 20-dic: la IA promete la muestra en presente → sale el PDF de verdad
+  const dice = (s) => v.iaDiceQueEnvio(s);
+  c('"ya te dejo la muestra" = la envía', dice('¡Con gusto! 😊 Ya te dejo la muestra por este chat, para que veas cómo está hecha. Si te gusta, te cuento cómo conseguir la completa por $31.900.'));
+  c('"te comparto la muestra" = la envía', dice('¡De una! Te comparto la muestra gratis en PDF. ¿Te gustaría verla ya mismo?'));
+  c('una condición no cuenta', !dice('Si quieres, te dejo la muestra por aquí.') && !dice('Escribe MUESTRA y te mando la muestra gratis.') && !dice('¿Te envío la muestra gratis?') && !dice('Cuando quieras te mando la muestra.'));
+  c('las cuentas no son la muestra', !dice('Listo, te paso los datos de pago. Con la muestra ya viste cómo es.'));
+  const p9 = '573100000727';
+  await t(p9, 'Hola quiero info', '111222'); store.saveLead(p9, { muestraEnviada: false, step: 'SEGUIMIENTO_1' });
+  IA = '¡Con gusto! Ya te dejo la muestra por este chat con la portada y las primeras fichas. Si te gusta, te cuento más.';
+  r = await t(p9, 'bueno le argadesc'); c('llega la muestra real', /Ahí tienes la muestra/.test(r) && store.getLead(p9).muestraEnviada === true);
   console.log(`${ok} bien, ${mal} mal`); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -193,4 +193,7 @@ Reglas para seguir en positivo:
 - Pedir **4 escenas por imagen**: "una sola imagen vertical 4:5 dividida en cuadrícula 2×2, separadas por franjas blancas anchas, sin texto". Todo en el mismo chat para que el estilo salga parejo. Cada una queda de ~800×1.030 px, suficiente para el PDF. 14 pedidos cubren 49 fichas y 7 aperturas.
 - Las escenas ya están en `guias-privadas/img/<slug>/escenas.json`.
 - Descargar con clic normal, una por una: varias descargas seguidas por script las bloquea Chrome (se arregla recargando la página).
+- **Varias guías de una vez (20-dic, 5 guías en una noche):** los pedidos de cada guía se arman juntos desde `escenas.json` (solo lo que falta) y un script en la página los manda uno tras otro, un chat por guía, esperando a que Gemini termine. La pestaña debe quedar al frente: en segundo plano se frena. Copia de los scripts (armar, recortar, poner, construir, subir) en `guias-privadas/herramientas/ilustrar-web/` (fuera de Git; las rutas apuntan a la carpeta temporal, ajustarlas antes de usarlos).
+- Contar las descargas antes de recortar: a veces una falla sin avisar. Quitar también el borde claro que Gemini deja alrededor de algunas escenas.
+- Mirar las 60 páginas antes de subir: las imágenes que venían del banco a veces no corresponden al tema (en Apicultura había una finca con obra y una bodega de cajas) y se cambian.
 - Recortar por las franjas blancas, `banco.js poner <slug> <clave> <archivo>`, `construir.js <slug>` y `subir.js <slug> --meta <ids que ya tiene en Render>`.

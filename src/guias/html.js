@@ -123,8 +123,8 @@ table.tb tr:nth-child(even) td { background: #f8fafc; }
 .fx .lead { text-align: center; color: #334155; font-size: 11.8pt; line-height: 1.38; margin: 8px auto 0; max-width: 6.9in; }
 .fx .lead.caja-lead { border: 1.5px solid var(--navy); background: var(--beige); border-radius: 10px; padding: 8px 16px; }
 .hero { display: flex; gap: 14px; margin-top: 14px; align-items: stretch; flex: 1; min-height: 2.3in; max-height: 4.2in; }
-.hero .img { flex: 0 0 46%; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
-.hero .img img { width: 100%; height: 100%; object-fit: contain; }
+.hero .img { flex: 0 0 46%; position: relative; }
+.hero .img img { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: 100%; max-height: 100%; border-radius: 14px; }
 .pasosx { flex: 1; display: flex; align-items: stretch; }
 .pasox { flex: 1; display: flex; flex-direction: column; border: 2px solid var(--teal); border-radius: 14px; background: #fff; position: relative; margin-top: 16px; overflow: visible; }
 .pasox .num { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: var(--teal); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--teal); color: #fff; font-weight: 800; font-size: 14pt; display: grid; place-items: center; }
@@ -178,6 +178,25 @@ table.tb tr:nth-child(even) td { background: #f8fafc; }
 .pv .emoji { font-size: 26pt; line-height: 1; }
 .pv h5 { color: var(--navy); font-size: 11.5pt; line-height: 1.15; }
 .pv p { font-size: 9.2pt; color: #334155; line-height: 1.3; margin-top: 2px; }
+/* Fichas con tabla: todo un poco más compacto para que la imagen quede completa y la tabla no pise el pie */
+.fx.con-tabla h3 { margin-top: 10px; }
+.fx.con-tabla .lead { font-size: 10.8pt; line-height: 1.3; margin-top: 5px; }
+.fx.con-tabla .hero { margin-top: 10px; min-height: 2.35in; }
+.fx.con-tabla .hero .img { flex-basis: 30%; }
+.fx.con-tabla .pasosv { gap: 5px; }
+.fx.con-tabla .pv { padding: 4px 12px; }
+.fx.con-tabla .pv h5 { font-size: 10.8pt; }
+.fx.con-tabla .pv p { font-size: 8.8pt; margin-top: 1px; }
+.fx.con-tabla .gridx, .fx.con-tabla .tbx { margin-top: 10px; }
+.fx.con-tabla .colx { gap: 8px; }
+.fx.con-tabla .cardx { padding: 9px 12px; font-size: 9pt; line-height: 1.33; }
+.fx.con-tabla .cardx .cinta { margin: -9px 0 6px -12px; font-size: 11pt; padding: 3px 14px 3px 10px; }
+.fx.con-tabla .cardx .tit { margin-bottom: 4px; }
+.fx.con-tabla .cardx.dato .big { font-size: 24pt; margin-bottom: 2px; }
+.fx.con-tabla .olx { gap: 4px; }
+.fx.con-tabla .olx li { font-size: 9.1pt; line-height: 1.3; }
+.fx.con-tabla .tbx th { padding: 4px 10px; }
+.fx.con-tabla .tbx td { padding: 3px 10px; }
 
 /* Portada y aperturas v2 (claras, con ilustración) */
 .portx { background: #fff; }
@@ -296,7 +315,7 @@ function portadaX(guia, total, nFichas) {
   <h1 class="cond">${esc(guia.titulo)}</h1>
   ${guia.subtitulo ? `<p class="sub">${esc(guia.subtitulo)}</p>` : ''}
   <div class="ilu">${img ? `<img src="${esc(img)}">` : ''}</div>
-  <div class="chips"><span class="chip">${total} páginas</span><span class="chip">${nFichas} fichas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'paso a paso' : 'ilustradas'}</span><span class="chip">${guia.unidades.length} unidades</span></div>
+  <div class="chips"><span class="chip">${total} páginas</span><span class="chip">${nFichas} fichas ${guia._img && Array.from({ length: nFichas }, (_, k) => k + 1).every((k) => guia._img(k)) ? 'ilustradas' : 'paso a paso'}</span><span class="chip">${guia.unidades.length} unidades</span></div>
   ${guia.publico ? `<p class="para">Para ${esc(guia.publico)}</p>` : ''}
   </div><div class="piex"><div class="barra"><span>${esc(guia.marca || '')}</span><b>Guía completa en PDF</b></div></div></section>`;
 }
@@ -327,7 +346,7 @@ function fichaX(guia, u, i, f, nFicha, n) {
   const big = datoGrande(f.dato);
   const tabla = f.tabla && f.tabla.filas && f.tabla.filas.length
     ? `<table class="tbx"><thead><tr>${(f.tabla.cols || []).map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${f.tabla.filas.map((r) => `<tr>${r.map((c) => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
-  return `<section class="pag" style="${vars(tema(i))}"><div class="fx">
+  return `<section class="pag" style="${vars(tema(i))}"><div class="fx${tabla ? ' con-tabla' : ''}">
   <div class="top"><span class="marca">${esc(guia.marca || '')}</span><span class="tema">${esc(guia.corto || guia.titulo)} · Unidad ${i + 1}</span></div>
   <h3 class="cond" style="font-size:${tam}pt">${esc(t)}</h3>
   <div class="uni">${esc(u.titulo)} · Ficha ${nFicha}</div>

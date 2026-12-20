@@ -188,3 +188,9 @@ Reglas para seguir en positivo:
 - Revisar en el informe los avisos de calidad. El contenido lo escribe la IA: normas y cifras pueden tener errores;
   cada guía lleva el aviso de "material educativo independiente".
 - Para retirar una guía: subir a mano su `info.json` con `"activa": false` (`POST /api/guias/<slug>/info.json`).
+
+## Ilustrar una guía completa en Gemini web (19-dic)
+- Pedir **4 escenas por imagen**: "una sola imagen vertical 4:5 dividida en cuadrícula 2×2, separadas por franjas blancas anchas, sin texto". Todo en el mismo chat para que el estilo salga parejo. Cada una queda de ~800×1.030 px, suficiente para el PDF. 14 pedidos cubren 49 fichas y 7 aperturas.
+- Las escenas ya están en `guias-privadas/img/<slug>/escenas.json`.
+- Descargar con clic normal, una por una: varias descargas seguidas por script las bloquea Chrome (se arregla recargando la página).
+- Recortar por las franjas blancas, `banco.js poner <slug> <clave> <archivo>`, `construir.js <slug>` y `subir.js <slug> --meta <ids que ya tiene en Render>`.

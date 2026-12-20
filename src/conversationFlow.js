@@ -879,6 +879,9 @@ class ConversationFlow {
     // E2. Responde a "¿te paso los datos?" con cualquier intención de seguir ("quiero el diseño", "o cómo", "dale"):
     //     se mandan las cuentas de una vez, sin volver a preguntar
     const ultBot = this.ultimoDelBot(phone);
+    // 20-dic: "sí" a "¿quieres que te cuente qué trae?" pide esa información: la responde la IA (antes salían las cuentas)
+    const preg = pitchYaEnviado && ventas.esAfirmacion(text) && !store.comprobantePendiente(phone) ? ventas.preguntaDeContenido((ultBot && ultBot.text) || '') : '';
+    if (preg) return await this._responderConGemini(phone, text, settings, producto, { pregunta: preg });
     const ofrecioDatos = lead.step === 'DATOS_OFRECIDOS' || (ultBot && ventas.ofreceDatosPago(ultBot.text || ''));
     if (pitchYaEnviado && ofrecioDatos && ventas.aceptaDatosPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
 
@@ -1225,7 +1228,7 @@ ${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGu
 Conversación reciente:
 ${historial}
 
-Cliente: ${userText}
+Cliente: ${userText}${opciones.pregunta ? ` (responde a tu pregunta "${opciones.pregunta}": contéstasela ahora, sin datos de pago)` : ''}
 Sofía:`;
       let cand = {}, aiText = '', ultimoErr = null;
       for (const prov of proveedores) {
@@ -1298,7 +1301,7 @@ Sofía:`;
         if (previos.some((m) => ventas.ofreceDatosPago(m.text || ''))) {
           // Si el cliente hizo una pregunta, se responde sin volver a ofrecer los datos (no se le mandan cuentas a una duda)
           const sinOferta = ventas.quitarOfertaDatos(aiText);
-          if (ventas.aceptaDatosPago(userText) || !sinOferta) {
+          if ((!opciones.pregunta && ventas.aceptaDatosPago(userText)) || !sinOferta) {
             console.warn(`[FLOW IA] Iba a preguntar otra vez por los datos a +${phone}; se envían.`);
             return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
           }

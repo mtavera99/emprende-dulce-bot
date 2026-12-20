@@ -98,5 +98,15 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
   await t(p9, 'Hola quiero info', '111222'); store.saveLead(p9, { muestraEnviada: false, step: 'SEGUIMIENTO_1' });
   IA = '¡Con gusto! Ya te dejo la muestra por este chat con la portada y las primeras fichas. Si te gusta, te cuento más.';
   r = await t(p9, 'bueno le argadesc'); c('llega la muestra real', /Ahí tienes la muestra/.test(r) && store.getLead(p9).muestraEnviada === true);
+
+  // 20-dic: "sí" a una pregunta de contenido → la responde la IA, no las cuentas
+  const pc = (s) => !!v.preguntaDeContenido(s);
+  c('preguntas de contenido', pc('Es material educativo. ¿Quieres que te cuente qué trae cada unidad?') && pc('¿Te gustaría saber qué temas incluye esa?') && pc('¿Te quedó alguna duda sobre la guía?'));
+  c('preguntas de compra o muestra no', !pc('¿La quieres completa?') && !pc('¿La quieres?') && !pc('¿Te paso los datos de pago?') && !pc('¿Quieres que te cuente más? ¿Te paso los datos de pago?') && !pc('¿Te gustaría ver la muestra gratis?') && !pc('¿Te gustaría tener la guía completa?') && !pc('¿Te animas con el pack completo por los $8.000?'));
+  const p10 = '573100000729';
+  await t(p10, 'Hola quiero info', '111222'); IA = 'Te lleva paso a paso. ¿Quieres que te cuente qué trae cada unidad?';
+  await t(p10, 'necesito quien me guíe bien'); IA = 'Son 7 unidades: la primera arranca desde cero. ¿La quieres completa?';
+  r = await t(p10, 'Sii'); c('"Sii" → cuenta qué trae', /7 unidades/.test(r) && !/Nequi/.test(r));
+  r = await t(p10, 'Sí'); c('"Sí" a "¿la quieres completa?" → cuentas', /Nequi/.test(r));
   console.log(`${ok} bien, ${mal} mal`); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

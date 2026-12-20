@@ -1247,6 +1247,16 @@ function ofreceDatosPago(texto) {
     /\b(datos|cuentas) (de pago|para (pagar|la transferencia))\b.{0,20}\?/.test(n);
 }
 
+// 20-dic: la última pregunta del bot ofrecía contar o aclarar algo ("¿Quieres que te cuente qué trae cada unidad?", "¿Te quedó alguna duda?"):
+// un "sí" pide esa respuesta, no las cuentas. Devuelve la pregunta, o '' si era de compra, pago o muestra.
+function preguntaDeContenido(texto) {
+  const qs = String(texto || '').match(/¿[^¿?]*\?/g);
+  if (!qs || ofreceDatosPago(texto)) return '';
+  const q = qs[qs.length - 1], n = normalizar(q);
+  if (/\b(datos|cuentas?|pag\w+|compr\w+|nequi|daviplata|precio|muestra|gratis|planes|completa?|llev\w+|adquirir|asegurar|apartar|aprovechar\w*)\b/.test(n)) return '';
+  return /\bte (cuente|cuento|explique|explico|detalle|detallo|diga|digo|resuma|resumo|aclare|aclaro)\b|\b(saber|conocer|ver|revisar) (mas|que|como|si|cuales|los temas|el contenido|el temario)\b|\b(duda|dudas|pregunta|preguntas|inquietud)\b/.test(n) ? q : '';
+}
+
 // Quita de una respuesta de la IA la frase que vuelve a ofrecer los datos de pago ("¿Te paso los datos…?").
 // Devuelve '' si no queda nada útil.
 function quitarOfertaDatos(texto) {
@@ -1472,5 +1482,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

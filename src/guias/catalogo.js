@@ -104,4 +104,10 @@ function guardarArchivo(slug, archivo, buffer) {
 function precio(g) { return Number(g && g.precio) || Number(process.env.PRECIO_GUIAS) || 31900; }
 function precioDescuento(g) { return Number(g && g.precioDescuento) || Number(process.env.PRECIO_DESCUENTO_GUIAS) || 24900; }
 
-module.exports = { ALIAS, DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, limpiarCache };
+// Siempre el mismo tamaño en todos los mensajes: "60 páginas con 49 fichas"
+function tamano(g) {
+  const p = g && g.paginas ? `${g.paginas} páginas` : '', f = g && g.fichas ? `${g.fichas} fichas` : '';
+  return p && f ? `${p} con ${f}` : p || f;
+}
+
+module.exports = { ALIAS, DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };

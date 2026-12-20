@@ -67,7 +67,7 @@ function tituloGuia(lead) {
 }
 
 function textoBienvenidaGuia(g) {
-  return `¡Hola! 🙌 Te comparto la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
+  return `¡Hola! 🙌 Te comparto la guía *${g.titulo}*${require('./guias/catalogo').tamano(g) ? ` (${require('./guias/catalogo').tamano(g)})` : ''}.\n\n` +
     'Funciona con *aporte voluntario*: primero la recibes y la revisas, y si te gusta aportas lo que quieras. Así de simple 💛';
 }
 

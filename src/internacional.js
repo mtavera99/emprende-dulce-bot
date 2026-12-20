@@ -173,7 +173,7 @@ function reglasIA(phone, lead = {}) {
 function textoPitchGuia(phone, g, lead = {}) {
   const p = pais(phone);
   const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
-  return `${p ? p.bandera + ' ' : ''}¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
+  return `${p ? p.bandera + ' ' : ''}¡Hola! 🙌 Esta es la guía *${g.titulo}*${require('./guias/catalogo').tamano(g) ? ` (${require('./guias/catalogo').tamano(g)})` : ''}.\n\n` +
     `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
     (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
     `💰 ${antesGuia(g, lead) ? `~${usd(antesGuia(g, lead))}~ ` : ''}${precioTexto(precioGuia(g, lead), p)} pago único con tarjeta, Apple Pay o Google Pay. Te llega al instante en PDF por este chat.\n\n` +
@@ -192,12 +192,12 @@ function textoLinkGuia(phone, g, precio, url) {
     `Aceptamos tarjeta de débito o crédito, Apple Pay y Google Pay. Apenas se apruebe el pago te llega por este chat tu guía en PDF y tu enlace personal (1 a 2 minutos) 🙌`;
 }
 function textoDespuesMuestraGuia(phone, g, lead = {}) {
-  return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por ${precioTexto(precioGuia(g, lead), pais(phone))}. ¿Te paso el link de pago? ${g.icono || '📘'}`;
+  return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${require('./guias/catalogo').tamano(g) || 'todas las fichas'} así, por ${precioTexto(precioGuia(g, lead), pais(phone))}. ¿Te paso el link de pago? ${g.icono || '📘'}`;
 }
 function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   const p = pais(phone || lead.phone);
   if (paso === 1) return `${lead.muestraEnviada || lead.paginasMuestra ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${usd(precioGuia(g, {}))}).`;
-  if (paso === 2) return `Son ${g.paginas || 60} páginas ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
+  if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
   if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con tarjeta de débito, crédito, Apple Pay o Google Pay y la guía llega al instante a este chat.\n\nResponde *SÍ* y te envío el link.`;
   return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${precioTexto(precioGuia(g, { intlDescuento: true }), p)} en lugar de ${usd(precioGuia(g, {}))}.\n\nResponde *SÍ* y te envío el link con ese precio 🎁`;
 }

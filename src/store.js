@@ -418,6 +418,11 @@ const store = {
   // --------------------------------------------------------------------------
   // Seguimientos / Remarketing
   // --------------------------------------------------------------------------
+  // Escribió un solo mensaje (el saludo del anuncio) y no volvió a contestar
+  soloSaludo(conv) {
+    return ((conv && conv.messages) || []).filter((m) => m.from === 'cliente').length <= 1;
+  },
+
   // Seguimientos pendientes. Reglas:
   // - nunca a quien ya compró, tiene un comprobante en revisión, pidió no recibir mensajes o está en manos del operador
   // - solo dentro de las 24 h desde el último mensaje del cliente (ventana de WhatsApp)
@@ -449,6 +454,8 @@ const store = {
 
       let paso = enviados + 1;
       if (tiempoDesdeCliente >= ESPERA[4]) paso = 4;
+      // 20-dic: quien solo saludó recibe 3 seguimientos, no 4 (se salta el de las 6 h): hay clientes bloqueando el número
+      if (paso === 3 && store.soloSaludo(conv)) paso = 4;
       if (tiempoDesdeCliente < ESPERA[paso]) continue;
       candidatos.push({ phone, paso, lead, conv });
     }

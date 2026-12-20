@@ -175,6 +175,10 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   check(store.getLead(S).step === 'ESPERA_DATOS_MUESTRA', 'seguimiento 1 deja listo para recibir nombre y NIT');
   o = await avanzar(2.2);
   check(o.length === 1 && /Secretaría de Salud/.test(o[0].t) && /\$49\.900/.test(o[0].t) && !/en lugar de/.test(o[0].t), 'seguimiento 2: dato normativo a precio normal');
+  // 20-dic: quien solo saludó se salta el de las 6 h; quien conversó lo recibe
+  o = await avanzar(6.5);
+  check(o.length === 0, 'seguimiento 3: no le sale a quien solo saludó');
+  store.agregarMensaje(S, { from: 'cliente', text: '¿Sirve para una cafetería?' });
   o = await avanzar(6.5);
   check(o.length === 1 && /\$49\.900/.test(o[0].t) && !/en lugar de/.test(o[0].t), 'seguimiento 3: cierre suave sin descuento');
   o = await avanzar(18.5);

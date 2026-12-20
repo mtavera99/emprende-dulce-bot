@@ -1491,7 +1491,7 @@ Sofía:`;
         store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), muestraAuto: true });
         const un = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
         const ant = Number(g.precioAntes) || 49900;
-        const tx = `¡Hola! 🙌 Arriba te dejé *gratis* una muestra de la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''} 👆 ábrela y mira cómo viene.\n\n` +
+        const tx = `¡Hola! 🙌 Arriba te dejé *gratis* una muestra de la guía *${g.titulo}*${cat.tamano(g) ? ` (${cat.tamano(g)})` : ''} 👆 ábrela y mira cómo viene.\n\n` +
           (un ? `📚 *La guía completa trae:*\n${un}\n\n` : '') +
           `💰 ${ant > precio ? `~${ventas.cop(ant)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n¿La quieres completa? ${g.icono || '📘'}`;
         const bt = [{ id: 'comprar', title: '✅ Sí, la quiero' }];
@@ -1502,7 +1502,7 @@ Sofía:`;
     } else if (!paginas.length && !lead.abMuestra) store.saveLead(phone, { abMuestra: 'control' });
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
     const antes = Number(g.precioAntes) || 49900; // precio tachado de la tarjeta
-    const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas)` : ''}.\n\n` +
+    const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${cat.tamano(g) ? ` (${cat.tamano(g)})` : ''}.\n\n` +
       `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
       (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
       `💰 ${antes > precio ? `~${ventas.cop(antes)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n` +
@@ -1526,7 +1526,7 @@ Sofía:`;
     if (!ok) return await this.decir(phone, 'No pude enviarte la muestra en este momento 🙏 Escríbeme *Muestra* en un minuto y te la mando.');
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
-    return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+    return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
   }
 
   textoContraEntrega(yaLaTiene) {
@@ -1546,7 +1546,7 @@ Sofía:`;
     if (!ok) return false;
     store.saveLead(phone, { muestraEnviada: true, muestraReenviada: true, muestraImagenes: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
     if (internacional.esInternacional(phone, 'guias')) await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
-    else await this.decir(phone, `Ahí te van las páginas en imágenes 👆 así no tienes que abrir ningún archivo.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, en PDF, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+    else await this.decir(phone, `Ahí te van las páginas en imágenes 👆 así no tienes que abrir ningún archivo.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, en PDF, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
     return true;
   }
 

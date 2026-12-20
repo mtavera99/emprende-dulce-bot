@@ -189,7 +189,7 @@ function infoPack(producto, guia = null) {
     const g = guia && require('./guias/catalogo').get(guia);
     return {
       producto, nombre: g ? g.titulo : 'Guía Visual PDF', emoji: (g && g.icono) || '📘',
-      queIncluye: g ? `la guía completa *${g.titulo}*${g.paginas ? ` (${g.paginas} páginas ilustradas en PDF)` : ' en PDF'}` : 'la guía completa en PDF',
+      queIncluye: g ? `la guía completa *${g.titulo}*${require('./guias/catalogo').tamano(g) ? ` (${require('./guias/catalogo').tamano(g)}, en PDF)` : ' en PDF'}` : 'la guía completa en PDF',
     };
   }
   if (producto === 'fotomultas') {
@@ -317,7 +317,7 @@ function conocimiento(producto, lead = {}) {
     const cat = require('./guias/catalogo');
     const g = lead.guia && cat.get(lead.guia);
     if (!g) return 'PRODUCTO: guía visual en PDF. Pregunta qué guía le interesa y no inventes contenidos.';
-    return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
+    return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Si preguntan cuánto trae, di siempre "${cat.tamano(g)}": son la misma guía, no dos cosas. Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
 PARA QUIÉN: ${g.publico || 'quien quiere aprender el tema desde cero'}.
 CONTENIDO (unidades): ${(g.unidades || []).join(' · ')}.
 ${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(cat.precio(g))} pago único (no es suscripción). Pago por Nequi, Daviplata o Bre-B.
@@ -1122,7 +1122,7 @@ function textoSeguimientoGuias(paso, precio, lead) {
     if (paso === 2) return `¿Te quedó alguna duda de *${titulo}*? 🤔 ${(lead.muestraEnviada || lead.paginasMuestra) ? 'Puedes revisar otra vez la muestra que te envié arriba.' : 'Si quieres verla antes de pagar, escribe *MUESTRA* y te envío unas páginas gratis 🎁'}\n\nTambién recibimos tarjeta o PSE: escribe *tarjeta* y te paso el link.`;
     return `Si la pagas hoy, te la dejo en *${cop(precio)}* (antes ${cop(require('./guias/catalogo').precio(g))}) ${e}\n\nLas cuentas están arriba en el chat: transfiere *${cop(precio)}* y envíame la captura del comprobante.`;
   }
-  if (paso === 1) return `${e} ${(lead.muestraEnviada || lead.paginasMuestra) ? `¿Pudiste ver la muestra de *${titulo}*?` : `¿Quieres ver antes unas páginas de *${titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`}\n\nSon ${g && g.fichas ? `${g.fichas} fichas` : 'fichas'} ilustradas, una por tema, con paso a paso, errores comunes y datos clave. Si la quieres, dime "sí" y te paso los datos.`;
+  if (paso === 1) return `${e} ${(lead.muestraEnviada || lead.paginasMuestra) ? `¿Pudiste ver la muestra de *${titulo}*?` : `¿Quieres ver antes unas páginas de *${titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`}\n\nSon ${(g && require('./guias/catalogo').tamano(g)) || 'fichas'} ilustradas, una por tema, con paso a paso, errores comunes y datos clave. Si la quieres, dime "sí" y te paso los datos.`;
   if (paso === 2) return (lead.muestraEnviada || lead.paginasMuestra)
     ? `¿Pudiste revisar con calma la muestra de *${titulo}*? 🎁 Si te quedó alguna duda, pregúntame. Si la quieres, dime "sí" y te paso los datos.`
     : `¿Te envío gratis unas páginas de *${titulo}* para que la revises con calma? Escribe *MUESTRA* y te llegan aquí 🎁`;

@@ -45,6 +45,18 @@ Coincidieron el 17 por la tarde y el 18: arreglos del bot (no mandar cuentas a q
 
 ## Propuesta (nada aplicado; cada paso lo aprueba el dueño)
 1. Cupos de prueba: priorizar temas técnicos y profesionales; frenar campo y otra comida.
-2. Arepas: 3 reels nuevos antes de subirle presupuesto (solo tiene el reel original en 2 formatos; Wok ya recibió 3 reels extra el 15-dic).
+2. Arepas: no hacer reels nuevos por ahora (ver abajo). Su reel original vende 4,73 por peso y la frecuencia es 1,46; revisar si pasa de ~2 o el chat pasa de ~$800.
 3. Volver a escribir a quienes recibieron las cuentas y no pagaron (299 del 14 al 19-dic; 46 dentro de las 24 h), con prueba mitad y mitad para medir.
 4. No cambiar presupuestos de golpe. Medir 7 días el pago en 24 h después de las cuentas: base 14–17 dic ~10 %, viernes 21 %.
+
+## ¿Meter más reels ha funcionado? (por ID de anuncio, 25-nov a 20-dic)
+| Producto | Reel original: por peso | Reels nuevos: gasto, ventas, por peso |
+| :-- | --: | :-- |
+| Wok | 9,03 (6 ventas con $17.342) | $38.603, 3 ventas, 2,12 |
+| Jugos | 2,76 (2 ventas) | $12.314, 0 ventas (2 días) |
+| Gallinas | 0,86 | $38.602, 1 venta, 0,26 |
+| Docente | ~1,0 | $33.964, 0 ventas |
+| Asamblea | 1,54 (imagen) | $49.984, 1 venta, 0,64 |
+| **Sanidad** | anuncio ya desgastado (frecuencia 2,07) | Visita y Carpeta: $381.026, 12 ventas, **1,78** |
+
+Lectura: solo sirvió en Sanidad, cuando el anuncio viejo ya estaba desgastado. En las guías, los reels nuevos se llevaron gasto del original y vendieron menos. Regla: reels nuevos solo cuando el original se desgaste. Muestras pequeñas.

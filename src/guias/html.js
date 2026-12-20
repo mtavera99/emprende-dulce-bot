@@ -297,7 +297,7 @@ const piex = (guia, n) => `<div class="piex"><div class="l"><span>© ${esc(guia.
 
 // Un número o porcentaje destacado al inicio del dato clave (ej. "70 %", "16 horas") se muestra en grande
 function datoGrande(txt) {
-  const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|g|°C|meses|años|aves))/i);
+  const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|g|°C|meses|años|aves)(?![a-záéíóúñ]))/i);
   return m ? m[1].replace(/\s?-\s?/, '-') : '';
 }
 

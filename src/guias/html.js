@@ -295,10 +295,11 @@ let TOTAL = 0;
 const piex = (guia, n) => `<div class="piex"><div class="l"><span>© ${esc(guia.marca || '')} ${esc(guia.anio || '')}</span><span class="c">${n}</span><span>${esc(guia.edicion ? 'Edición ' + guia.edicion : '')}</span></div>
   <div class="barra"><span>${esc(guia.titulo)}</span><b>página ${n} de ${TOTAL}</b></div></div>`;
 
-// Un número o porcentaje destacado al inicio del dato clave (ej. "70 %", "16 horas") se muestra en grande
+// Un número o porcentaje destacado al inicio del dato clave (ej. "70 %", "16 horas") se muestra en grande.
+// "92 grados centígrados" sale como "92 °C", "30 grados" como "30°" y "256 GB" completo (antes salían "92 g" y "256 G")
 function datoGrande(txt) {
-  const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|g|°C|meses|años|aves)(?![a-záéíóúñ]))/i);
-  return m ? m[1].replace(/\s?-\s?/, '-') : '';
+  const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|grados (?:centígrados|celsius)|grados|[GMT]B(?!\/)|g|°C|meses|años|aves)(?![a-záéíóúñ]))/i);
+  return m ? m[1].replace(/\s?-\s?/, '-').replace(/\s?grados (?:centígrados|celsius)/i, ' °C').replace(/\s?grados/i, '°') : '';
 }
 
 const SVG = {

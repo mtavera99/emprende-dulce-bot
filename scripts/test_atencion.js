@@ -54,6 +54,18 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
   await t(p3, 'Hola quiero info', '111222'); await t(p3, 'muestra');
   c('en imágenes', /vista1/.test(await t(p3, 'Y LA MUESTRA ME LA PUEDEN ENVIAR EN IMAGENES ?')));
 
+  // 20-dic: pide que no le manden mensajes o va a bloquear → se despide y no le llega nada más
+  for (const x of ['No me llamen más, no me manden mensajes ni nada. No me llamen nunca más, lo voy a borrar de mi WhatsApp.', 'No me mandan letra no. Lo voy a a bloquear, chao', 'No más No llame más. Ni mensajes nada, chao.', 'Chao. Lo bloqueo', 'No me manden más mensajes', 'los voy a bloquear', 'Te voy a bloquear', 'dejen de mandarme mensajes', 'no quiero más mensajes']) c('no contacto: ' + x, v.esRechazo(x) === 'fuerte');
+  for (const x of ['¿Por qué no me mandan la guía?', 'No me mandaron el archivo', 'No me llegó', 'no manden nada porque necesito el audio', 'Ya lo pagué, no me envíe más mensajes automáticos', 'No me mande el PDF todavía, mañana pago', 'el banco me bloqueó la cuenta', 'quiero hacer bloques', 'voy a reportar el pago', 'no me llame, escríbame por aquí']) c('sí atender: ' + x, !v.pideNoContacto(x));
+  for (const x of ['Te pido una disculpa, no te volveré a escribir.', 'Tranquila, ya mismo dejamos de escribirte.']) c('promete no escribir: ' + x, v.prometeNoEscribir(x));
+  const pn = '573100000751'; await t(pn, '¡Hola! Quiero más información', '111222');
+  const rn = await t(pn, 'No me manden mensajes, lo voy a bloquear');
+  c('se despide sin muestra ni cuentas', env.length === 1 && /no te escribo más/.test(rn) && store.getLead(pn).optOut === true);
+  store.obtenerConversacion(pn).ultimoDelCliente = Date.now() - 3 * 3600e3; env = []; await seg.ejecutarSeguimientos();
+  c('sin seguimientos después', !store.obtenerCandidatosSeguimiento().some((x) => x.phone === pn));
+  c('"gracias" no lo reactiva', !(await t(pn, 'Gracias')) && store.getLead(pn).optOut === true);
+  c('si vuelve a pedir la guía, se le atiende', /./.test(await t(pn, 'muestra')) && !store.getLead(pn).optOut);
+
   // Pide una persona → aviso, sin seguimientos hasta que el operador responda
   const p4 = '573100000717';
   await t(p4, 'Hola quiero info', '111222');

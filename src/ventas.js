@@ -1304,7 +1304,21 @@ function esDesconfianza(texto) {
 function esRechazo(texto) {
   const n = normalizar(texto);
   if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesan?|no (jodan?|jodas|molesten?|molestes|fastidien?|fastidies)|dejen? de (joder|fastidiar)|no (lo |la |los )?(quiero|deseo|voy a) (adquirir|sdquirir|comprar|tomar)(lo|la|los)?|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
+  // 20-dic: "no me manden mensajes", "no me llamen más", "los voy a bloquear" (una clienta lo pidió por audio y le siguió llegando)
+  if (pideNoContacto(n)) return 'fuerte';
   return null;
+}
+
+// Pide que no se le escriba o avisa que va a bloquear. Un reclamo ("¿por qué no me mandan la guía?") no cuenta.
+function pideNoContacto(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9ñ? ]+/g, ' ').replace(/\s+/g, ' ');
+  if (/\bya (lo |la |le |les |te )?(pague|transferi|consigne|cancele)\b/.test(n)) return false; // dice que pagó: se le atiende
+  const verbo = '(manden?|mandes|envien?|envies|llamen?|llames|escriban?|escribas|contacten?|contactes)';
+  return new RegExp(`\\bno (me |nos )?(vuelvan? a |vuelvas a )?${verbo} (mas|nunca mas|mensajes?|mensajitos|sms|whatsapps?|propaganda|publicidad|informacion|tantos?)\\b`).test(n) || new RegExp(`\\bno (me|nos) ${verbo} nada\\b`).test(n) ||
+    /\bno (me |nos )?(vuelvan?|vuelvas) a (mandar|enviar|llamar|contactar)\b/.test(n) ||
+    /\b(no mas|ni) (mensajes|llamadas)\b/.test(n) || /\bno quiero (mas )?(mensajes|llamadas|que me (escriban|llamen|manden))\b/.test(n) ||
+    /\bdejen? de (mandar|enviar|llamar)(me|nos)?\b/.test(n) ||
+    /\b(lo|los|la|las|te|le|les) (voy a (a )?|tendre que |toca |tengo que )(bloquear|reportar|denunciar)\b|\bvoy a (a )?(bloquear|reportar|denunciar)(lo|los|la|las|te)\b|\b(lo|los|te) (bloqueo|reporto)\b/.test(n);
 }
 
 // Pide el descuento que se le ofreció
@@ -1360,7 +1374,7 @@ function esperaPersona(lead) {
 }
 // 19-dic: el bot (IA) se despide diciendo que no escribe más → se apagan los seguimientos
 function prometeNoEscribir(texto) {
-  return /\bno (te|le) (vuelvo a escribir|escribo mas|molesto mas|escribiremos mas)\b/.test(normalizar(texto));
+  return /\bno (te|le|les) (vuelvo a escribir|volver(e|emos) a (escribir|molestar)|escribo mas|molesto mas|escribir(e|emos) mas)\b|\b(dejamos|dejo|dejaremos|dejare) de (escribirte|escribirle|molestarte|molestarle)\b/.test(normalizar(texto));
 }
 
 // 19-dic: saludo o interés sin decir de qué tema ("Buenas tardes", "Me interesa", "Sí", ".")
@@ -1482,5 +1496,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

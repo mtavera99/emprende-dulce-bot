@@ -11,6 +11,7 @@ const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
 const aporte = require('./aporte');
+const cambio = require('./cambioProducto');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -31,6 +32,8 @@ const UPSELL_MS = () => Number(process.env.UPSELL_MINUTOS || 3) * 60 * 1000;
 
 // Palabra que la IA escribe cuando el cliente quiere pagar; el sistema la cambia por las cuentas reales
 const MARCA_PAGO = '[ENVIAR_DATOS_PAGO]';
+// Pregunta "¿cuál quieres?" cuando el cliente pide otro producto (con ella se reconoce su respuesta escrita)
+const MARCA_CAMBIO = '¿Cuál te muestro';
 
 let _claude = null;
 function claudeCliente() {
@@ -72,14 +75,15 @@ class ConversationFlow {
 
   // El cliente pide otro producto: se cambia y se le presenta el nuevo (con su precio, muestra y seguimientos)
   cambiarProducto(phone, lead, nuevo, extra = {}) {
-    const yaLoTiene = this.esComprador(phone, nuevo);
+    // 20-dic: con guías se mira la guía NUEVA (antes miraba la anterior: a quien ya tenía una guía la siguiente le salía como comprada)
+    const yaLoTiene = nuevo === 'guias' && extra.guia ? !!accesos.completoDe(phone, 'guias', extra.guia) : this.esComprador(phone, nuevo);
     console.log(`[FLOW] +${phone} pasa de ${lead.producto} a ${nuevo}${yaLoTiene ? ' (ya lo tiene)' : ''}`);
     store.saveLead(phone, {
       ...extra, producto: nuevo, productoAnterior: lead.producto, cambioProductoAt: Date.now(), productoFijado: false,
       ...(extra.esperaProducto === undefined ? { esperaProducto: false } : {}), productoSinAclarar: false, listasReenviadas: 0,
       status: yaLoTiene ? 'PAGADO' : 'INTERESADO', step: yaLoTiene ? 'ENTREGADO' : 'INICIO', pitchPendiente: !yaLoTiene,
       seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, muestraOfrecidaAt: null,
-      rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false,
+      rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false, esperaUpgrade: null,
     });
     return nuevo;
   }
@@ -366,13 +370,17 @@ class ConversationFlow {
       const enGuia = lead.producto === 'guias' && !!lead.guia;
       const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado || enGuia;
       let pide = bloqueaTexto ? null : productCatalog.productoPedido(text);
+      // 20-dic: con la presentación ya enviada, nombrar otro producto no cambia el chat ("estoy pagando los arriendos"): si lo pide
+      // de verdad lo resuelve atenderCambio (src/cambioProducto.js), que cambia si es otro día y pregunta si es la misma charla.
+      const empezado = !lead.pitchPendiente && !!lead.step && lead.step !== 'INICIO';
+      if (pide && empezado && pide !== lead.producto && !cambio.permiteMencion(pide, text) && !this.esComprador(phone, pide)) pide = null;
       // En Sanidad, hablar de "postres" o "helados" es hablar del negocio de alimentos, salvo que pida explícitamente recetas/recetario
       if (pide === 'helados' && lead.producto === 'sanidad' && !/\b(recetas?|recetario|emprende dulce)\b/.test(ventas.normalizar(text))) {
         pide = null;
       }
       const porAnuncio = detection.metodo && detection.metodo.startsWith('META') && detection.producto !== lead.producto && productCatalog.PRODUCTOS[detection.producto] && productCatalog.PRODUCTOS[detection.producto].keywords;
       // Nombra una guía ("la guía de administración del conjunto") estando en otro producto: pasa a esa guía
-      const porTextoGuia = !bloqueaTexto && !pide && detection.metodo === 'TEXT_KEYWORD_GUIAS' && lead.producto !== 'guias' && lead.status !== 'PAGADO';
+      const porTextoGuia = !bloqueaTexto && !empezado && !pide && detection.metodo === 'TEXT_KEYWORD_GUIAS' && lead.producto !== 'guias' && lead.status !== 'PAGADO';
       const nuevo = pide && pide !== lead.producto ? pide : porAnuncio ? detection.producto : porTextoGuia ? 'guias' : null;
       if (nuevo) {
         const ref = (message && message.referral) || null;
@@ -482,9 +490,104 @@ class ConversationFlow {
     return msgs[msgs.length - 1] || null;
   }
 
+  // ── 20-dic: el mismo cliente pide otro producto (reglas en src/cambioProducto.js) ──
+  // Devuelve algo si ya respondió; null si el mensaje sigue su curso normal.
+  async atenderCambio(phone, text, message = null) {
+    const lead = store.getLead(phone);
+    if (!lead || !lead.producto) return null;
+    const prop = lead.propuestaCambio;
+    if (message && message.referral) { if (prop && !prop.respuesta) store.saveLead(phone, { propuestaCambio: { ...prop, respuesta: 'anuncio' } }); return null; }
+    if (lead.intl || (internacional.activo() && internacional.pais(phone))) return null;
+    if (lead.esperaProducto || lead.productoSinAclarar || lead.pitchPendiente || store.comprobantePendiente(phone)) return null;
+
+    // a) Le acabamos de preguntar cuál quiere
+    const ult = this.ultimoDelBot(phone);
+    if (prop && !prop.respuesta && Date.now() - (prop.at || 0) < 48 * 3600e3 && ult && (ult.text || '').includes(MARCA_CAMBIO)) {
+      const n = ventas.normalizar(text);
+      const nombra = cambio.nombrados(text);
+      const clave = prop.guia ? `guias:${prop.guia}` : prop.producto;
+      const niega = /^(2|no\b|nop\b|sig[oa]\b|seguir|seguimos|la primera|el primero|con la primera|la misma|la de antes|esta|con esta)/.test(n) || nombra.has(cambio.claveDe(lead));
+      if (niega) return await this.responderCambio(phone, false);
+      if (ventas.esAfirmacion(text) || /^(1|esa|ese|es[ae] (misma|mismo)|la otra|el otro|la nueva|la segunda|si\b.{0,30})$/.test(n) || (nombra.has(clave) && n.split(' ').length <= 8)) return await this.responderCambio(phone, true);
+      // "¿Cómo pago?" sin decir cuál: no se adivina la cuenta, se pregunta otra vez (una sola vez)
+      if (ventas.esPedidoPago(text) && !prop.repetida) return await this.preguntarCambio(phone, prop, true);
+      store.saveLead(phone, { propuestaCambio: { ...prop, respuesta: 'otra cosa' } });
+    }
+
+    // b) Pide otro producto
+    // Pide ayuda con otra guía que ya compró ("la de apicultura no me abre"): se le atiende esa
+    const nom = [...cambio.nombrados(text)];
+    const otraGuia = nom.length === 1 && nom[0].startsWith('guias:') ? nom[0].slice(6) : null;
+    if (nom.length === 1 && nom[0] !== cambio.claveDe(lead) && (otraGuia ? accesos.completoDe(phone, 'guias', otraGuia) : this.esComprador(phone, nom[0]))
+      && (ventas.esNoAbre(text) || ventas.esSoporteDescarga(text) || /\b(no (me |se )?abren?|enlace|link|no me llego|descargar|perdi)\b/.test(ventas.normalizar(text)))) {
+      return await this.pasarAProducto(phone, otraGuia ? { producto: 'guias', guia: otraGuia } : { producto: nom[0], guia: null }, text);
+    }
+    const delCliente = (store.obtenerConversacion(phone).messages || []).filter((m) => m.from === 'cliente');
+    const previo = delCliente.length >= 2 ? delCliente[delCliente.length - 2] : null;
+    if (!previo) return null;
+    const huecoMs = Date.now() - (previo.timestamp || 0);
+    // Está dando los datos de su negocio o respondiendo a una oferta de hoy: no se interrumpe
+    if (lead.capturaSanidad || ((lead.esperaRespuestaUpsell || lead.esperaUpsell || lead.esperaUpgrade) && huecoMs < cambio.OTRO_DIA_MS)) return null;
+    // Con aporte voluntario ya tiene la guía, pero mientras no aporte sigue en esa conversación
+    const comprador = this.esComprador(phone) && !(aporte.esAporte(lead, phone) && !lead.aporteAt);
+    const d = cambio.decidir({ lead, texto: text, huecoMs, comprador, esperaDatos: lead.step === 'ESPERA_DATOS_MUESTRA' });
+    if (!d) return null;
+    // La 2.ª guía que se le acaba de ofrecer con descuento: se respeta ese precio
+    if (d.guia && lead.oferta2 && lead.oferta2.slug === d.guia && !lead.oferta2.respuesta && Date.now() - (lead.oferta2.at || 0) < 24 * 3600e3) return await this.aceptarOfertaGuia(phone);
+    if (d.accion === 'directo') return await this.pasarAProducto(phone, d);
+    // Ya le preguntamos por ese mismo hace poco y dijo que no: no se insiste
+    if (prop && prop.respuesta === 'no' && prop.producto === d.producto && (prop.guia || null) === (d.guia || null) && Date.now() - (prop.at || 0) < 24 * 3600e3) return null;
+    return await this.preguntarCambio(phone, d);
+  }
+
+  async preguntarCambio(phone, d, repetida = false) {
+    const lead = store.getLead(phone) || {};
+    store.saveLead(phone, { propuestaCambio: { producto: d.producto, guia: d.guia || null, at: Date.now(), respuesta: null, repetida } });
+    const g = d.guia && require('./guias/catalogo').get(d.guia);
+    const nuevo = cambio.nombre(d.producto, d.guia), actual = cambio.nombre(lead.producto, lead.guia);
+    const precio = g ? ` (${ventas.cop(g.precio || 31900)})` : '';
+    const texto = repetida ? `Para pasarte bien los datos 🙌 ${MARCA_CAMBIO}: *${nuevo}*${precio} o *${actual}*?`
+      : `¡Sí, también lo tenemos! 🙌 *${nuevo.charAt(0).toUpperCase()}${nuevo.slice(1)}*${precio}.\n\n${MARCA_CAMBIO}: esa, o seguimos con *${actual}*?`;
+    await waService.sendButtons(phone, texto, [{ id: 'cambio_si', title: '👉 Sí, esa' }, { id: 'cambio_no', title: 'Sigo con la primera' }]);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: 👉 Sí, esa | Sigo con la primera]`, type: 'interactive' });
+    return true;
+  }
+
+  async responderCambio(phone, acepta) {
+    const lead = store.getLead(phone) || {};
+    const prop = lead.propuestaCambio;
+    if (!prop) return null;
+    if (prop.respuesta === (acepta ? 'si' : 'no')) return true; // dos toques al mismo botón
+    store.saveLead(phone, { propuestaCambio: { ...prop, respuesta: acepta ? 'si' : 'no', respondioAt: Date.now() } });
+    if (acepta) return await this.pasarAProducto(phone, prop);
+    const sigue = `¡Perfecto! 🙌 Seguimos con *${cambio.nombre(lead.producto, lead.guia)}*.`;
+    if (this.esComprador(phone)) { await this.decir(phone, `${sigue} Cualquier duda, me escribes por aquí.`); return true; }
+    if (lead.step === 'ESPERA_DATOS_MUESTRA') { await this.decir(phone, `${sigue}\n\n${kits.textoPedirDatos(lead.producto, false, lead)}`); return true; }
+    if (lead.status === 'ESPERA_PAGO') { await this.decir(phone, `${sigue} Cuando hagas la transferencia de *${ventas.cop(ventas.precioDe(lead))}*, mándame la captura por aquí.`); return true; }
+    if (!lead.muestraEnviada) {
+      store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
+      await this.decir(phone, `${sigue} ¿Te mando la muestra gratis?`); return true;
+    }
+    store.saveLead(phone, { step: 'DATOS_OFRECIDOS' });
+    await this.decir(phone, `${sigue} Te queda en *${ventas.cop(ventas.precioDe(lead))}*, pago único. ¿Te paso los datos de pago?`);
+    return true;
+  }
+
+  // Deja el chat en el producto nuevo y lo presenta (o le recuerda su enlace si ya lo compró)
+  async pasarAProducto(phone, d, text = 'enlace') {
+    const lead = store.getLead(phone) || {};
+    this.cambiarProducto(phone, lead, d.producto, { ...(d.guia ? { guia: d.guia, guiaAnterior: lead.guia || null } : {}), metodoDeteccion: 'CAMBIO_TEXTO', ...(d.producto === 'sanidad' ? { sector: null } : {}), optOut: false });
+    if (this.esComprador(phone)) { await this.atenderComprador(phone, text, { producto: d.producto }); return true; }
+    if (kits.esKit(d.producto)) await this.enviarGanchoKit(phone, d.producto, false);
+    else await this.sendMainPitch(phone, this.getSettings(), null, d.producto);
+    return true;
+  }
+
   async handleTextMessage(phone, rawText, message = null) {
     const text = String(rawText || '').trim();
     const settings = this.getSettings();
+    const cambiado = await this.atenderCambio(phone, text, message);
+    if (cambiado) return cambiado;
     const producto = this.detectarProducto(phone, text.toLowerCase(), message);
     const lead = store.getLead(phone) || {};
     const conv = store.obtenerConversacion(phone);
@@ -861,7 +964,7 @@ class ConversationFlow {
   }
 
   // Soporte para compradores: reenvía su enlace y explica cómo abrir los archivos
-  async atenderComprador(phone, text) {
+  async atenderComprador(phone, text, opciones = {}) {
     const ventasCliente = store.pedidosDeTelefono(phone).filter((p) => p.status === 'VERIFICADO' || p.status === 'ENTREGADO');
     const manual = accesos.completoDe(phone);
     // Productos que tiene (el upsell de Emprende Dulce se entrega como 'helados')
@@ -885,6 +988,7 @@ class ConversationFlow {
       else if (/saneamiento|sanidad|planilla|restaurante|negocio/i.test(text) && comprados.has('sanidad')) producto = 'sanidad';
       else if (!comprados.has(producto) || producto === 'helados') producto = comprados.has('muebles') ? 'muebles' : comprados.has('moldes') ? 'moldes' : producto;
     }
+    if (opciones.producto) producto = opciones.producto; // 20-dic: pidió ese por su nombre (atenderCambio)
     // 16-dic: en guías se reenvía una guía que sí compró (el chat puede estar en otra, p. ej. la 2.ª guía ofrecida sin pagar)
     let extraGuia = {};
     if (producto === 'guias') {
@@ -1046,16 +1150,18 @@ class ConversationFlow {
     try {
       const guias = require('./guias/catalogo').lista()
         .filter((g) => !(producto === 'guias' && g.slug === lead.guia))
-        .map((g) => `${g.titulo} (${ventas.cop(g.precio || 31900)})`);
-      const kits = [['sanidad', 'Plan de Saneamiento Básico para restaurantes y negocios de comida ($49.900 / $79.900)'],
-        ['bomberos', 'Kit Visita de Bomberos / Plan de Emergencias ($49.900 / $79.900)'],
-        ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900)']]
+        .map((g) => `${g.titulo} (${ventas.cop(g.precio || 31900)}) [${g.slug}]`);
+      const kits = [['sanidad', 'Plan de Saneamiento Básico para restaurantes y negocios de comida ($49.900 / $79.900) [sanidad]'],
+        ['bomberos', 'Kit Visita de Bomberos / Plan de Emergencias ($49.900 / $79.900) [bomberos]'],
+        ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900) [asambleas]']]
         .filter(([id]) => id !== producto).map(([, t]) => t);
       if (!guias.length && !kits.length) return '';
       return `OTROS PRODUCTOS QUE TAMBIÉN VENDEMOS (solo para responder si el cliente pregunta por ellos; no los ofrezcas por tu cuenta):
 - Kits: ${kits.join('; ')}.
 - Guías visuales en PDF (60 páginas): ${guias.join('; ')}.
-- Si el cliente pregunta por uno de estos (o por un tema parecido), NUNCA digas que no lo tenemos: dile que sí lo tenemos y su precio. Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat.
+- Si el cliente PIDE uno de estos en vez del que está viendo (quiere información, comprarlo o dice que su anuncio era de ese), responde SOLO con [OTRO:id], usando el id que va entre corchetes en la lista, y nada más: el sistema le pregunta cuál quiere. Nunca digas que no lo tenemos.
+- NO uses [OTRO:id] si solo lo menciona, cuenta qué negocio tiene, pregunta si el producto que está viendo trae ese tema, o dice que quiere uno de los productos físicos o animales: ahí responde sobre el producto que está viendo.
+- Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat.
 - Si pregunta por un tema que no está en esta lista ni en tu producto, dilo con honestidad.
 `;
     } catch (e) { return ''; }
@@ -1165,6 +1271,7 @@ Sofía:`;
         }
       }
       if (!aiText) throw ultimoErr || new Error('Sin respuesta de IA');
+      cand = { ...cand, crudo: aiText };
       // La IA detectó que quiere pagar: se envían las cuentas reales (antes de limpiar, que borra los corchetes)
       if (opciones.aporte && aiText.includes(MARCA_PAGO)) {
         store.saveLead(phone, { aporteCuentasAt: Date.now() });
@@ -1174,7 +1281,15 @@ Sofía:`;
         console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
         return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
       }
+      // 20-dic: la IA entendió que pide otro producto: se le pregunta cuál quiere (nunca se cambia solo por lo que diga la IA)
+      const otro = !opciones.aporte && !intl ? cambio.leerMarca(aiText) : null;
+      if (otro && (otro.guia ? `guias:${otro.guia}` : otro.producto) !== cambio.claveDe(lead)) {
+        const pr = lead.propuestaCambio;
+        const yaDijoNo = pr && pr.respuesta === 'no' && pr.producto === otro.producto && (pr.guia || null) === (otro.guia || null) && Date.now() - (pr.at || 0) < 24 * 3600e3;
+        if (!yaDijoNo) return await this.preguntarCambio(phone, otro);
+      }
       aiText = limpiarRespuestaIA(aiText, cand.finishReason);
+      if (!aiText && /\[OTRO:/i.test(cand.crudo || '')) aiText = `Claro, dime qué te gustaría saber de ${cambio.nombre(lead.producto, lead.guia)} 🙌`;
       if (!aiText) throw new Error('Respuesta vacía');
       if (!opciones.comprador && ventas.ofreceDatosPago(aiText)) {
         // No preguntar dos veces seguidas "¿te paso los datos?": si ya se le preguntó, se le mandan
@@ -2300,6 +2415,7 @@ Sofía:`;
 
     // Botones del flujo Upsell
     if (btnId.startsWith('elige_')) return await this.elegirDeLista(phone, btnId);
+    if (btnId === 'cambio_si' || btnId === 'cambio_no') return await this.responderCambio(phone, btnId === 'cambio_si');
     if (btnId === 'aporte_master_si') return await this.aceptarMasterAporte(phone);
     if (btnId === 'aporte_master_no') { store.saveLead(phone, { ofertaMasterRespuesta: 'no' }); return await this.decir(phone, '¡Listo! 🙌 Disfruta tus moldes. Si más adelante quieres el Master, me escribes «master».'); }
     if (btnId === 'btn_upsell_si') {

@@ -104,4 +104,4 @@ function guardarArchivo(slug, archivo, buffer) {
 function precio(g) { return Number(g && g.precio) || Number(process.env.PRECIO_GUIAS) || 31900; }
 function precioDescuento(g) { return Number(g && g.precioDescuento) || Number(process.env.PRECIO_DESCUENTO_GUIAS) || 24900; }
 
-module.exports = { DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, limpiarCache };
+module.exports = { ALIAS, DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, limpiarCache };

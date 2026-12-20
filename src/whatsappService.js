@@ -4,6 +4,7 @@
 const errores = [];
 function anotarError(tipo, to, detalle) {
   errores.unshift({ at: new Date().toISOString(), tipo, to: String(to || '').slice(-4), detalle: String(detalle || '').slice(0, 300) });
+  Object.defineProperty(errores[0], 'tel', { value: String(to || ''), enumerable: false }); // completo solo para el vigilante; no sale en el diagnóstico
   errores.length = Math.min(errores.length, 50);
 }
 function esPasajero(status, cuerpo) {

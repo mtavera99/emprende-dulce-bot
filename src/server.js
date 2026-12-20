@@ -750,6 +750,15 @@ app.get('/api/diagnostico-errores', authPanel, (req, res) => {
   res.json({ errores: require('./whatsappService').errores });
 });
 
+// 20-dic: lo que encontró el vigilante (?ahora=1 corre una vuelta; ?desde=ms trae solo lo nuevo)
+app.get('/api/vigilante', authPanel, async (req, res) => {
+  const vigilante = require('./vigilante');
+  try {
+    const vuelta = String(req.query.ahora || '') === '1' ? await vigilante.vuelta() : null;
+    res.set('Cache-Control', 'no-store').json({ ...(vuelta ? { vuelta } : {}), ...vigilante.resumen(Number(req.query.desde) || 0) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/chats/exportar', authPanel, (req, res) => {
   const anuncio = exportarChats.anuncioValido(req.query.anuncio);
   if (!anuncio) return res.status(400).send('Anuncio no válido');
@@ -877,6 +886,7 @@ app.listen(PORT, () => {
 
   // Iniciar motor de remarketing / seguimiento automático cada 5 minutos
   seguimiento.iniciarScheduler();
+  require('./vigilante').iniciar();
   try { accesos.migrarVentas(); } catch (e) { console.error('[ACCESOS] Migración:', e.message); }
 });
 

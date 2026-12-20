@@ -1268,6 +1268,7 @@ Sofía:`;
           ultimoErr = new Error('Respuesta vacía');
         } catch (e) {
           ultimoErr = e; console.error(`[FLOW IA] ${prov.tipo === "claude" ? "Claude" : "Gemini"} falló: ${e.message}`);
+          try { waService.anotarError('ia', phone, `${prov.tipo === 'claude' ? 'Claude' : 'Gemini'} falló: ${e.message}`); } catch (e2) { /* nada */ }
         }
       }
       if (!aiText) throw ultimoErr || new Error('Sin respuesta de IA');

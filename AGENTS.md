@@ -23,6 +23,7 @@ Flujo: lead de pauta → pitch y datos de pago → el comprador envía comproban
 | `seguimiento.js` | Seguimientos escalonados (prueba gratis → descuento → cierre) y plantillas HSM por producto |
 | `store.js` | Persistencia JSON en `DATA_DIR` |
 | `saldo-ia.js` | Control de saldo/consumo de IA |
+| `vigilante.js`, `claudeApoyo.js` | Revisa chats cada 20 min con Claude y deja avisos en `/api/vigilante` (no le escribe a clientes) |
 
 Otros: `products/` (contenidos fuente), `public/descargas` y `public/portal` (portal/catálogo), `libros-pdf/`, `build_pdfs.py` / `generate_all_pdfs.py` (generación de PDFs), `scripts/` (utilidades sueltas, muchas de inspección de Kiro/WhatsApp Web: no son parte del bot en producción).
 

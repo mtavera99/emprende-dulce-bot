@@ -38,6 +38,7 @@ const check = (c, m) => { console.log((c ? '  ✔ ' : '  ✘ ') + m); if (!c) fa
 async function paso4(phone, producto, nombre) {
   store.saveLead(phone, { producto, status: 'INTERESADO', step: 'SEGUIMIENTO_3', seguimientosEnviados: 3, ultimoMensajeBot: 0, lastContactAt: Date.now() - 48 * 3600 * 1000 });
   if (nombre) store.actualizarPerfil(phone, { nombre });
+  for (const t of ['Hola', '¿Cuánto vale?']) store.agregarMensaje(phone, { from: 'cliente', text: t }); // conversó: sí lleva plantilla
   const orig = store.obtenerCandidatosSeguimiento;
   store.obtenerCandidatosSeguimiento = () => [{ phone, paso: 4, lead: store.getLead(phone) }];
   await seg.ejecutarSeguimientos();

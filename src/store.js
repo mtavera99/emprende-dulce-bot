@@ -213,7 +213,8 @@ const store = {
     const conv = store.obtenerConversacion(phone);
     if (!conv.messages) conv.messages = [];
 
-    const esCliente = from !== 'bot';
+    // Solo cuenta lo que escribe el cliente: lo del operador no abre ni alarga las 24 h de WhatsApp (20-dic)
+    const esCliente = from === 'cliente';
     if (esCliente) {
       conv.ultimoDelCliente = timestamp;
       conv.atendido = false; // Nuevo mensaje reactiva la necesidad de atención si el bot no está pausado
@@ -423,6 +424,13 @@ const store = {
     return ((conv && conv.messages) || []).filter((m) => m.from === 'cliente').length <= 1;
   },
 
+  // Hora del último mensaje escrito por el cliente (hasta el 20-dic ultimoDelCliente también subía con los del operador)
+  ultimoDelCliente(conv) {
+    const m = [...((conv && conv.messages) || [])].reverse().find((x) => x.from === 'cliente' && x.timestamp);
+    const g = (conv && conv.ultimoDelCliente) || 0;
+    return m && g ? Math.min(m.timestamp, g) : g;
+  },
+
   // Seguimientos pendientes. Reglas:
   // - nunca a quien ya compró, tiene un comprobante en revisión, pidió no recibir mensajes o está en manos del operador
   // - solo dentro de las 24 h desde el último mensaje del cliente (ventana de WhatsApp)
@@ -442,22 +450,21 @@ const store = {
       const conv = conversations[phone];
       if (!conv || !conv.ultimoDelCliente || conv.pausado) continue;
       // Prometió pagar después y no ha vuelto a escribir: solo recibe el recordatorio acordado (seguimiento.js)
-      if (lead.pagoPospuesto && conv.ultimoDelCliente <= lead.pagoPospuesto.at) continue;
+      const ultCliente = store.ultimoDelCliente(conv);
+      if (lead.pagoPospuesto && ultCliente <= lead.pagoPospuesto.at) continue;
 
-      const tiempoDesdeCliente = ahora - conv.ultimoDelCliente;
+      const tiempoDesdeCliente = ahora - ultCliente;
       if (tiempoDesdeCliente >= 23.5 * H) continue;
       const enviados = lead.seguimientosEnviados || 0;
       if (enviados >= 4) continue;
       // Separación mínima entre seguimientos seguidos (si el cliente no ha respondido entre ellos)
       const ultimo = lead.ultimoSeguimiento || 0;
-      if (ultimo > conv.ultimoDelCliente && ahora - ultimo < 1.5 * H) continue;
+      if (ultimo > ultCliente && ahora - ultimo < 1.5 * H) continue;
 
       let paso = enviados + 1;
       if (tiempoDesdeCliente >= ESPERA[4]) paso = 4;
       // 20-dic: quien solo saludó recibe 3 seguimientos, no 4 (se salta el de las 6 h): hay clientes bloqueando el número
       if (paso === 3 && store.soloSaludo(conv)) paso = 4;
-      // Sanidad: el último es la plantilla de marketing; a quien solo saludó no se le manda (7 al 20-dic, casi todo Sanidad: 587 personas, 1 venta) ni el texto que la reemplaza
-      if (paso === 4 && lead.producto === 'sanidad' && store.soloSaludo(conv)) continue;
       if (tiempoDesdeCliente < ESPERA[paso]) continue;
       candidatos.push({ phone, paso, lead, conv });
     }

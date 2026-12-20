@@ -102,7 +102,9 @@ async function _ejecutarSeguimientos() {
       }
       const precio = ventas.precioDe(store.getLead(phone));
 
-      const templateName = paso === 4
+      // Sanidad: a quien solo saludó, el último seguimiento va en texto normal y no con la plantilla de marketing (587 personas, 1 venta)
+      const sinPlantilla = producto === 'sanidad' && store.soloSaludo(store.obtenerConversacion(phone));
+      const templateName = paso === 4 && !sinPlantilla
         ? (process.env[`META_TEMPLATE_REMARKETING_${String(producto).toUpperCase()}`] || process.env.META_TEMPLATE_REMARKETING || '').trim()
         : '';
       if (paso === 4 && templateName) {
@@ -300,7 +302,7 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
     const phone = lead.phone;
     const conv = convs[phone];
     if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > pp.at) continue; // ya volvió a escribir
-    if (ahora - (conv.ultimoDelCliente || 0) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
+    if (ahora - store.ultimoDelCliente(conv) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
     if (lead.paused || lead.optOut || ventas.esperaPersona(lead) || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     try {
       const texto = ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));

@@ -14,10 +14,13 @@ global.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
 const R = path.join(__dirname, '../src/');
 const wa = require(R + 'whatsappService');
 const plantillas = [];
+const intentos = [];
+let cambio = null; // para simular que en Meta cambian la plantilla
 // sanidad pide 1 parámetro; turismo no lleva parámetros
 wa.sendTemplate = async (to, name, lang, comps = []) => {
   const n = comps.length ? comps[0].parameters.length : 0;
-  const pide = name.includes('sanidad') ? 1 : 0;
+  const pide = cambio !== null ? cambio : name.includes('sanidad') ? 1 : 0;
+  intentos.push(to);
   if (lang !== 'es_CO') throw new Error('Meta Template HTTP 404: (#132001) Template name does not exist in the translation');
   if (n !== pide) throw new Error('Meta Template HTTP 400: (#132000) Number of parameters does not match the expected number of params');
   plantillas.push({ to, name, n, texto: n ? comps[0].parameters[0].text : '' });
@@ -54,6 +57,13 @@ async function paso4(phone, producto, nombre) {
   await paso4('573001110003', 'turismo', 'Ana');
   const t = plantillas.find((p) => p.to === '573001110003');
   check(!!t && t.n === 0, 'turismo (sin variables): se envía sin parámetros');
+
+  const n = (p) => intentos.filter((x) => x === p).length;
+  check(n('573001110001') === 2 && n('573001110002') === 1, 'solo el primer envío se rechaza; después va con el nombre de una');
+  cambio = 0;
+  await paso4('573001110004', 'sanidad', 'Luis');
+  await paso4('573001110005', 'sanidad', 'Eva');
+  check(n('573001110004') === 2 && n('573001110005') === 1 && plantillas.filter((p) => /000[45]$/.test(p.to) && p.n === 0).length === 2, 'si en Meta le quitan el nombre a la plantilla, se acomoda solo');
 
   console.log(fallos ? `\n✘ ${fallos} fallo(s)` : '\n✔ Todo bien');
   process.exit(fallos ? 1 : 0);

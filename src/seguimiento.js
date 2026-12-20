@@ -6,6 +6,9 @@ const kits = require('./kits');
 const internacional = require('./internacional');
 const aporte = require('./aporte');
 
+// 20-dic: plantillas HSM que piden el nombre ("Hola {{1}}"): tras el primer rechazo #132000 se mandan con él de una
+const pidenNombre = new Set();
+
 const ACTIVO = process.env.SEGUIMIENTO_ACTIVO !== '0'; // Activo por defecto
 
 async function enviarImagen(phone, url) {
@@ -110,12 +113,16 @@ async function _ejecutarSeguimientos() {
         const primerNombre = String(perfil.nombre || '').trim().split(/\s+/)[0].replace(/[^\p{L}]/gu, '') || 'de nuevo';
         const conNombre = [{ type: 'body', parameters: [{ type: 'text', text: primerNombre }] }];
         for (const lang of idiomas) {
+          const clave = `${templateName}|${lang}`;
           try {
             try {
-              await waService.sendTemplate(phone, templateName, lang);
+              await waService.sendTemplate(phone, templateName, lang, pidenNombre.has(clave) ? conNombre : []);
             } catch (e) {
               if (!/132000|parameters? does not match|number of params/i.test(e.message)) throw e;
-              await waService.sendTemplate(phone, templateName, lang, conNombre);
+              // La plantilla cambió o es la primera vez: se prueba de la otra forma y se recuerda cuál sirvió
+              const conN = !pidenNombre.has(clave);
+              await waService.sendTemplate(phone, templateName, lang, conN ? conNombre : []);
+              if (conN) pidenNombre.add(clave); else pidenNombre.delete(clave);
             }
             store.agregarMensaje(phone, { from: 'bot', text: `[PLANTILLA HSM REMARKETING: ${templateName} (${lang})]`, type: 'text' });
             store.registrarSeguimientoEnviado(phone, paso);

@@ -424,6 +424,12 @@ app.post('/api/pedidos/:id/aprobar', authPanel, async (req, res) => {
     return res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=Error:+Pedido+no+encontrado#pendientes`);
   }
 
+  // 19-dic: doble clic en "Aprobar" (la entrega tarda unos segundos) mandaba la guía 2 veces
+  const otro = store.pedidosDeTelefono(pedido.phone).some((p) => p.id !== pedido.id && p.status === 'VERIFICADO' && Date.now() - (p.verifiedAt || 0) < 10 * 60 * 1000);
+  if ((pedido.status === 'VERIFICADO' && Date.now() - (pedido.verifiedAt || 0) < 10 * 60 * 1000) || (pedido.status === 'DESCARTADO' && otro)) {
+    return res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=Ese+pago+ya+estaba+aprobado+y+entregado#pendientes`);
+  }
+
   const settings = store.getSettings();
   store.aprobarPedido(id, { aprobadoPor: 'operador' });
 
@@ -544,6 +550,7 @@ app.post('/api/chats/:id/responder', authPanel, async (req, res) => {
       // 3. Pausar el bot automáticamente para que el humano tenga el control total
       store.setPaused(phone, true);
       store.marcarAtendido(phone, true);
+      if ((store.getLead(phone) || {}).pidePersona) store.saveLead(phone, { pidePersona: null });
     } catch (err) {
       console.error('[RESPONDER ERROR]:', err.message);
       return res.redirect(`/panel/chat?id=${phone}&token=${PANEL_TOKEN}&aviso=Error+al+enviar+mensaje#chats`);
@@ -574,7 +581,7 @@ app.get('/api/guias', authPanel, (req, res) => {
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
 app.get('/guias/:slug/:archivo', (req, res) => {
   const cat = require('./guias/catalogo');
-  if (!['portada.jpg', 'muestra.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg'].includes(req.params.archivo)) return res.status(404).end();
+  if (!['portada.jpg', 'muestra.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
   const f = cat.ruta(req.params.slug, req.params.archivo);
   if (!f || !fs.existsSync(f)) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=3600');
@@ -613,6 +620,23 @@ app.post('/api/chats/:id/preguntar-producto', authPanel, (req, res) => {
       store.saveLead(phone, { esperaProducto: true, productoSinAclarar: false, productoFijado: false, metodoDeteccion: 'DEFAULT', preguntasProducto: 1, listasReenviadas: 0, pitchPendiente: true, step: 'INICIO' });
       res.json({ ok: true, enviado: true });
     })
+    .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+});
+
+// 19-dic: quitar el aviso "espera que le escribas" sin escribirle al cliente
+app.post('/api/chats/:id/atendido', authPanel, (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  if (store.getLead(phone)) store.saveLead(phone, { pidePersona: null });
+  store.marcarAtendido(phone, true);
+  res.redirect(`/panel/chat?id=${phone}&token=${PANEL_TOKEN}&aviso=${encodeURIComponent('Listo, aviso quitado')}`);
+});
+
+// 19-dic: mandar la muestra de la guía en imágenes (cliente al que no le abre el PDF)
+app.post('/api/chats/:id/muestra-imagenes', authPanel, (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  if (!store.getLead(phone)) return res.status(404).json({ ok: false, error: 'Chat no encontrado' });
+  conversationFlow.enviarMuestraImagenes(phone)
+    .then((ok) => { if (ok) store.saveLead(phone, { pidePersona: null }); res.status(ok ? 200 : 400).json({ ok }); })
     .catch((e) => res.status(500).json({ ok: false, error: e.message }));
 });
 

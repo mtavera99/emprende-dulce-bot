@@ -147,8 +147,8 @@ async function cargarPauta(esperaMs = 3500) {
 // ---------------------------------------------------------------------------
 // 16-dic: un chat "espera respuesta" solo si lo último del cliente es un mensaje de verdad, reciente (48 h),
 // y no una reacción, sticker, "ok gracias" o un "no me interesa" (eso el bot lo deja sin contestar a propósito).
-function esperaRespuesta(c) {
-  if (!c || c.pausado || c.atendido) return false;
+function esperaRespuesta(c, incluirPausados = false) {
+  if (!c || (c.pausado && !incluirPausados) || c.atendido) return false;
   if ((c.ultimoDelCliente || 0) <= (c.ultimoDelBot || 0)) return false;
   if (Date.now() - (c.ultimoDelCliente || 0) > 48 * 3600e3) return false;
   const ult = [...(c.messages || [])].reverse().find((m) => m.from === 'cliente');
@@ -160,6 +160,15 @@ function esperaRespuesta(c) {
   if (/^(ok|oki|okay|okey|vale|listo|gracias|muchas gracias|ok gracias|listo gracias|bueno|bien|perfecto|dale|de nada|amen|bendiciones|si|no|no gracias)( .{0,20})?$/.test(n) && n.length <= 30) return false;
   if (/\bno (me )?interesa|\bno estoy interesad|\bno gracias\b/.test(n)) return false;
   return true;
+}
+
+// 19-dic: cliente esperando a una persona: el bot se lo prometió, o contestó en un chat que tomó el operador (bot en pausa)
+function esperaPersona(lead, c) {
+  if (require('./ventas').esperaPersona(lead)) return true;
+  if (!c || !c.pausado) return false;
+  const msgs = c.messages || [];
+  const ult = msgs[msgs.length - 1];
+  return !!ult && ult.from === 'cliente' && msgs.some((m) => m.from === 'operador') && esperaRespuesta(c, true);
 }
 
 function kpi(lbl, num, sub = '', tono = '') {
@@ -314,6 +323,8 @@ function render(aviso = '', opciones = {}) {
   const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;
   // 16-dic: clientes que pidieron un combo (la IA los dejó en pausa para atención manual), últimas 48 h
   const piden = chatsLista.filter(x => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && x.c.pausado && !x.c.atendido; });
+
+  const esperan = chatsLista.filter(x => esperaPersona(store.getLead(x.tel) || {}, x.c));
 
   const VENTAS_VISIBLES = 40;
   const ventaCard = (p) => {
@@ -635,9 +646,11 @@ function render(aviso = '', opciones = {}) {
 
     <!-- ===================== RESUMEN DEL NEGOCIO ===================== -->
     <section id="sec-resumen" class="tab-sec">
-      ${pendientes.length || sinAtender || piden.length ? `
+      ${pendientes.length || sinAtender || piden.length || esperan.length ? `
       <div class="alertas">
         ${pendientes.length ? `<a href="#pendientes" class="alerta warn" data-ir="pendientes"><span>💸 ${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'} por verificar</span><span>Revisar →</span></a>` : ''}
+        ${esperan.slice(0, 4).map(x => `<a href="/panel/chat?id=${esc(x.tel)}&token=${esc(tk)}" class="alerta warn"><span>🙋 ${esc(x.c.perfil?.nombre || '+' + x.tel)} espera que le escribas</span><span>Atender →</span></a>`).join('')}
+        ${esperan.length > 4 ? `<a href="#chats" class="alerta warn" data-ir="chats"><span>🙋 Y ${esperan.length - 4} más esperan que les escribas</span><span>Ver →</span></a>` : ''}
         ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo (bot en pausa)</span><span>Atender →</span></a>` : ''}
         ${sinAtender ? `<a href="#chats" class="alerta info" data-ir="chats"><span>💬 ${sinAtender} ${sinAtender === 1 ? 'chat' : 'chats'} con mensaje sin respuesta</span><span>Ver →</span></a>` : ''}
       </div>` : ''}
@@ -1020,6 +1033,7 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
           ${lead.status === 'ESPERA_PAGO' ? '<span class="tag warn">Datos de pago</span>' : ''}
           ${lead.muestraEnviada && lead.status !== 'PAGADO' ? '<span class="tag">📄 Muestra</span>' : ''}
           ${lead.prueba && lead.status !== 'PAGADO' ? '<span class="tag warn">🤝 En prueba</span>' : ''}
+          ${esperaPersona(lead, c) ? '<span class="tag warn">🙋 Espera que le escribas</span>' : ''}
           ${c.pausado ? '<span class="tag warn">⏸️ Silenciado</span>' : ''}
           ${anuncio ? '<span class="tag info">📣 Anuncio</span>' : ''}
           <span class="tag">${msgs.length} msgs</span>

@@ -159,6 +159,7 @@ function renderChat(phone, aviso = '') {
 <body>
 
   ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
+  ${require('./ventas').esperaPersona(lead) ? `<form method="POST" action="/api/chats/${esc(phone)}/atendido?token=${esc(tk)}" class="aviso" style="margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--amber-bg);color:var(--amber)"><span>🙋 Espera que le escribas. Al responderle se quita este aviso.</span><button type="submit" style="border:0;border-radius:10px;padding:8px 12px;font-weight:700;background:var(--amber);color:#fff">Quitar</button></form>` : ''}
   <header>
     <div class="top">
       <a href="/panel?token=${esc(tk)}#chats" class="icon-btn" title="Volver al panel">←</a>

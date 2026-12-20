@@ -13,7 +13,7 @@ const path = require('path');
 const store = require('../store');
 
 const DIR = path.join(store.dataDir(), 'guias');
-const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg'];
+const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'];
 
 let cache = null;
 let cacheAt = 0;

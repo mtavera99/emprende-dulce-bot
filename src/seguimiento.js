@@ -43,7 +43,7 @@ async function _ejecutarSeguimientos() {
       const actual = store.getLead(phone) || {};
       // Ya se envió este paso (otra ronda o un reinicio): no se repite
       if ((Number(actual.seguimientosEnviados) || 0) >= paso) continue;
-      if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.esperaProducto || store.compradorDe(phone, actual.producto) || (!aporte.esAporte(actual, phone) && accesos.completoDe(phone, actual.producto)) || store.isPaused(phone)) continue;
+      if (actual.status === 'PAGADO' || actual.paused || actual.optOut || ventas.esperaPersona(actual) || actual.esperaProducto || store.compradorDe(phone, actual.producto) || (!aporte.esAporte(actual, phone) && accesos.completoDe(phone, actual.producto)) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
       // Moldes con aporte voluntario: ya tiene el pack; solo 2 recordatorios (2 h y 18 h), sin precio ni plantilla
@@ -216,7 +216,7 @@ async function _ejecutarSeguimientoPruebas() {
   for (const { phone, lead } of store.leadsConPrueba()) {
     try {
       const pr = lead.prueba;
-      if (lead.status === 'PAGADO' || lead.paused || lead.optOut || lead.esperaProducto || store.isPaused(phone) || store.compradorDe(phone, lead.producto)) continue;
+      if (lead.status === 'PAGADO' || lead.paused || lead.optOut || ventas.esperaPersona(lead) || lead.esperaProducto || store.isPaused(phone) || store.compradorDe(phone, lead.producto)) continue;
       if (ventas.enHorarioSilencio()) continue;
       const pasos = pr.pasos || 0;
       let paso = 0;
@@ -251,7 +251,7 @@ async function _ejecutarRescate15(ahora = Date.now()) {
     if (espera < 15 * 60 * 1000 || espera > 90 * 60 * 1000) continue;
     const conv = convs[phone];
     if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > r.at) continue; // ya respondió
-    if (lead.paused || lead.optOut || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
+    if (lead.paused || lead.optOut || ventas.esperaPersona(lead) || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
     try {
       // 16-dic, prueba mitad y mitad: si pidió la muestra de un kit y no mandó el nombre, se la mandamos con "Tu Negocio"
@@ -294,7 +294,7 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
     const conv = convs[phone];
     if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > pp.at) continue; // ya volvió a escribir
     if (ahora - (conv.ultimoDelCliente || 0) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
-    if (lead.paused || lead.optOut || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
+    if (lead.paused || lead.optOut || ventas.esperaPersona(lead) || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     try {
       const texto = ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));
       await waService.sendTextMessage(phone, texto);

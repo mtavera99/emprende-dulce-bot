@@ -45,6 +45,11 @@ subir('info.json', path.join(tmp, 'info.json'));
 if (!process.argv.includes('--solo-info')) {
   subir('guia.pdf', path.join(out, `${slug}.pdf`));
   subir('muestra.pdf', path.join(out, `${slug}_muestra.pdf`));
+  // Páginas de la muestra en imagen (para quien no puede abrir el PDF)
+  try {
+    execFileSync('python3', [path.join(__dirname, 'vistas.py'), path.join(out, `${slug}_muestra.pdf`), tmp]);
+    for (const i of [1, 2, 3]) if (fs.existsSync(path.join(tmp, `vista${i}.jpg`))) subir(`vista${i}.jpg`, path.join(tmp, `vista${i}.jpg`));
+  } catch (e) { console.warn('Sin imágenes de la muestra:', e.message); }
   const portada = ['png', 'jpg'].map((e) => path.join(raiz, 'img', slug, `ficha_portada.${e}`)).find((f) => fs.existsSync(f));
   if (portada) {
     const jpg = path.join(tmp, 'portada.jpg');

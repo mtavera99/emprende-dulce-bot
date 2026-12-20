@@ -1293,7 +1293,7 @@ function esDesconfianza(texto) {
 // Ya no quiere / pide que no le escriban
 function esRechazo(texto) {
   const n = normalizar(texto);
-  if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesa|no (lo |la |los )?(quiero|deseo|voy a) (adquirir|sdquirir|comprar|tomar)(lo|la|los)?|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
+  if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesan?|no (jodan?|jodas|molesten?|molestes|fastidien?|fastidies)|dejen? de (joder|fastidiar)|no (lo |la |los )?(quiero|deseo|voy a) (adquirir|sdquirir|comprar|tomar)(lo|la|los)?|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
   return null;
 }
 
@@ -1319,7 +1319,38 @@ function esNoLlego(texto) {
 // 19-dic: no ve la muestra ("No sale ninguna página", "No vi nada")
 function esNoVeMuestra(texto) {
   const n = normalizar(texto);
-  return /\bno (me )?(sale|salen|salio|aparece|aparecen|vi|veo|pude ver|puedo ver|se ve|se ven|muestra|trae) (nada|ni ?guna?|ningun[ao]?|las? (paginas?|muestra|guia)|el (archivo|pdf|documento))\b/.test(n);
+  return /\bno (me )?(sale|salen|salio|aparece|aparecen|vi|veo|pude ver|puedo ver|se ve|se ven|muestra|trae) (nada|ni ?guna?|ningun[ao]?|las? (paginas?|muestra|guia)|el (archivo|pdf|documento))\b/.test(n)
+    // 19-dic: "¿podrías reenviarlo?", "qué pasó con la lección de muestra"
+    || /(?<!\bno )\b(reenvi\w+|(envi|mand)\w+ (de nuevo|otra vez|nuevamente))\b/.test(n) || /\bque paso con (la|las|mi) (\w+ de )?(muestra|paginas)\b/.test(n);
+}
+
+// 19-dic: pide la muestra en imágenes ("¿me la pueden enviar en imágenes?")
+function esPideImagenes(texto) {
+  return /\b(en|por|como) (una |unas )?(imagen|imagenes|foto|fotos|jpg)\b/.test(normalizar(texto));
+}
+
+// 19-dic: pregunta por pago contra entrega o envío físico (todo lo que se vende es digital)
+function esContraEntrega(texto) {
+  const n = normalizar(texto);
+  return /\b(contra ?entrega|contra-entrega|pago (al|cuando) (recibir|reciba|llegue)|pagar (al|cuando) (recibir|reciba|llegue)|envios? (fisicos?|a domicilio)|hacen envios?)\b/.test(n);
+}
+
+// 19-dic: el bot promete que una persona escribe, responde o revisa el chat (no cuenta si es condicional: "si algo no te abre, una persona te ayuda")
+function prometePersona(texto) {
+  return String(texto || '').split(/[.!?\n]+/).some((f) => {
+    const n = normalizar(f);
+    if (/\bcombo\b/.test(n) || /\bsi (llegas|llega|tienes|tiene|necesitas|algo|te|se|no|tampoco|quieres|hay|en algun)\b/.test(n)) return false;
+    return /\b(una persona (de(l| nuestro) equipo|ya|te|le|revisa)|un asesor|una asesora|alguien (del equipo|te)|nuestro equipo)\b.{0,60}\b(revisa\w*|escrib\w*|respond\w*|atend\w*|atien\w*|ayud\w*|contact\w*|comuni\w*)\b/.test(n)
+      || /\b(deje|dejo|pase|paso) (el caso|la alerta|el aviso|tu caso)\b.{0,60}\b(persona|asesor|asesora|equipo)\b/.test(n);
+  });
+}
+// Sigue esperando a una persona: el aviso dura 48 h o hasta que el operador escriba o lo quite en el panel
+function esperaPersona(lead) {
+  return !!(lead && lead.pidePersona && Date.now() - lead.pidePersona < 48 * 3600e3);
+}
+// 19-dic: el bot (IA) se despide diciendo que no escribe más → se apagan los seguimientos
+function prometeNoEscribir(texto) {
+  return /\bno (te|le) (vuelvo a escribir|escribo mas|molesto mas|escribiremos mas)\b/.test(normalizar(texto));
 }
 
 // 19-dic: saludo o interés sin decir de qué tema ("Buenas tardes", "Me interesa", "Sí", ".")
@@ -1434,5 +1465,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

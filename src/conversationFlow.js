@@ -78,7 +78,7 @@ class ConversationFlow {
       ...extra, producto: nuevo, productoAnterior: lead.producto, cambioProductoAt: Date.now(), productoFijado: false,
       ...(extra.esperaProducto === undefined ? { esperaProducto: false } : {}), productoSinAclarar: false, listasReenviadas: 0,
       status: yaLoTiene ? 'PAGADO' : 'INTERESADO', step: yaLoTiene ? 'ENTREGADO' : 'INICIO', pitchPendiente: !yaLoTiene,
-      seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraOfrecidaAt: null,
+      seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, muestraOfrecidaAt: null,
       rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false,
     });
     return nuevo;
@@ -228,6 +228,7 @@ class ConversationFlow {
     if (!esG && lead.aporteAt && lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
       return await this.aceptarMasterAporte(phone);
     }
+    if (ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(true));
     if (ventas.esPedidoTarjeta(text)) {
       const lk = ventas.linkPago(lead.producto);
       return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings()), lead));
@@ -383,7 +384,7 @@ class ConversationFlow {
       const yaLaTiene = !!accesos.completoDe(phone, 'guias', detection.guia);
       store.saveLead(phone, yaLaTiene ? { guia: detection.guia } : {
         guia: detection.guia, pitchPendiente: true, precioOfrecido: null, precioProducto: null, status: 'INTERESADO', step: 'INICIO',
-        seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, productoFijado: false,
+        seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, productoFijado: false,
       });
     }
     // 17-dic: con una guía ya asignada, las palabras del cliente nunca la cambian por otra (solo un anuncio nuevo
@@ -435,6 +436,12 @@ class ConversationFlow {
   async decir(phone, texto) {
     await waService.sendTextMessage(phone, texto);
     store.agregarMensaje(phone, { from: 'bot', text: texto, type: 'text' });
+    // 19-dic: si se le prometió que una persona le escribe, queda el aviso en el panel (un comprobante por revisar ya tiene el suyo)
+    if (ventas.prometePersona(texto) && !store.comprobantePendiente(phone)) {
+      const l = store.getLead(phone) || {};
+      if (!ventas.esperaPersona(l)) store.saveLead(phone, { pidePersona: Date.now() });
+      store.marcarAtendido(phone, false);
+    }
   }
 
   async enviarImagen(phone, url, caption = '') {
@@ -559,6 +566,9 @@ class ConversationFlow {
     if (lead.optOut && /^((ok\w*|vale|listo|gracias|muchas|mil|bueno|dale|bendiciones|amen|igualmente|feliz|buen|dia|tarde|noche|que|este|bien)\s*)*$/.test(ventas.normalizar(text) || '')) return null;
     if (lead.optOut) store.saveLead(phone, { optOut: false });
 
+    // B0. Contra entrega o envío físico: todo es digital (19-dic; antes la IA contestaba otra cosa)
+    if (pitchYaEnviado && ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(false));
+
     // B1. Moldes desde un número fuera de Colombia: embudo en dólares con link de pago de Whop (src/internacional.js)
     if (internacional.esInternacional(phone, producto)) {
       return producto === 'guias' ? await this.atenderGuiaIntl(phone, text, pitchYaEnviado) : await this.atenderInternacional(phone, text, pitchYaEnviado);
@@ -665,9 +675,13 @@ class ConversationFlow {
     const contextoMuestra = lead.muestraEnviada || lead.muestraOfrecidaAt || ['MUESTRA_OFRECIDA', 'MUESTRA_ENVIADA', 'BOTONES_ENVIADOS'].includes(lead.step);
     // 19-dic: en guías, "no sale ninguna página" o "no me abre" también reenvía la muestra (antes la IA pedía escribir "no me llegó")
     const noVeMuestra = ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
-      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text)));
+      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text) || ventas.esPideImagenes(text)));
     if (pitchYaEnviado && contextoMuestra && noVeMuestra && !store.comprobantePendiente(phone)) {
       if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
+      // 19-dic: si el PDF no le abre (o ya se le reenvió), la muestra va en imágenes
+      if (producto === 'guias' && !lead.muestraImagenes && (lead.muestraReenviada || ventas.esNoAbre(text) || ventas.esNoVeMuestra(text) || ventas.esPideImagenes(text))) {
+        if (await this.enviarMuestraImagenes(phone)) return;
+      }
       if (!lead.muestraReenviada) {
         store.saveLead(phone, { muestraEnviada: false, muestraReenviada: true });
         return await this.enviarMuestra(phone, producto, { reenvio: true });
@@ -682,7 +696,7 @@ class ConversationFlow {
       if (link) {
         const monto = ventas.precioDe(lead);
         store.saveLead(phone, { status: 'ESPERA_PAGO', linkTarjetaAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
-        return await this.decir(phone, `¡Claro! 💳 Paga con tarjeta o PSE aquí: ${link}\n\nEscribe el valor *${ventas.cop(monto)}* (en el pago aparece como *Carbonata*, nuestra pasarela) y cuando quede aprobado me envías la captura por este chat 🙌`);
+        return await this.decir(phone, `¡Claro! 💳 Paga con tarjeta o PSE aquí: ${link}\n\nEscribe el valor *${ventas.cop(monto)}* (en el pago aparece como *Carbonata*, nuestra pasarela) y cuando quede aprobado me envías la captura por este chat 🙌\n\n_Los pagos con tarjeta o PSE los confirmamos a mano, así que tu acceso puede tardar unos minutos en llegar._`);
       }
     }
 
@@ -832,6 +846,11 @@ class ConversationFlow {
         }
         const yaRecordado = ult && /captura del comprobante/.test(ult.text || '') && !/Nequi/.test(ult.text || '');
         if (yaRecordado) return; // no repetir lo mismo
+        // 19-dic: ya mandó el comprobante y está en revisión: no se le vuelve a pedir
+        if (store.comprobantePendiente(phone)) {
+          if (ult && /Ya tengo tu comprobante/.test(ult.text || '')) return;
+          return await this.decir(phone, `Ya tengo tu comprobante 🙌 Lo estamos revisando y apenas quede confirmado te llega tu enlace por aquí. No tienes que enviar nada más.`);
+        }
         return await this.decir(phone, `¡Perfecto! 🙌 Quedo pendiente de la *captura del comprobante* para enviarte tu enlace.`);
       }
       return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
@@ -1173,7 +1192,7 @@ Sofía:`;
       }
       if (!opciones.comprador) {
         // La IA no envía archivos: si dice que mandó la muestra, se manda de verdad (o se recuerda dónde está)
-        if (ventas.iaDiceQueEnvio(aiText)) {
+        if (!opciones.aporte && ventas.iaDiceQueEnvio(aiText)) {
           console.warn(`[FLOW IA] La IA dijo que envió un archivo a +${phone}; se envía la muestra real.`);
           if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
           return await this.decir(phone, `La muestra gratis te la envié más arriba en este chat 👆 (${ventas.descripcionMuestra(producto)}). Si no la ves, escríbeme *no me llegó* y te la reenvío.`);
@@ -1201,6 +1220,8 @@ Sofía:`;
         if (!lead.muestraEnviada && store.getLead(phone)?.step !== 'ESPERA_DATOS_MUESTRA' && ventas.iaOfreceMuestra(aiText)) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
       }
       await this.decir(phone, aiText);
+      // 19-dic: si se despidió con "no te escribo más", se cumple: sin seguimientos
+      if (!opciones.comprador && ventas.prometeNoEscribir(aiText)) store.saveLead(phone, { optOut: true, optOutAt: Date.now() });
       // 16-dic: si la IA prometió que una persona arma un combo, el chat queda en pausa y a la vista en el panel
       if (!opciones.comprador && /\bcombo\b/i.test(aiText) && /(persona|equipo)/i.test(aiText)) {
         store.saveLead(phone, { pideCombo: Date.now() });
@@ -1387,6 +1408,27 @@ Sofía:`;
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+  }
+
+  textoContraEntrega(yaLaTiene) {
+    return yaLaTiene
+      ? `Es un material digital en PDF, así que no hay envío físico ni contra entrega 🙌 Ya lo tienes completo aquí arriba en el chat 👆 Si algo no te abre, me escribes y te ayudo.`
+      : `Es un material digital en PDF, así que no hay envío físico ni contra entrega 🙌 Te llega al instante por este chat apenas confirmamos tu pago, y lo puedes leer en el celular o imprimirlo. ¿Te paso los datos de pago?`;
+  }
+
+  // 19-dic: las páginas de la muestra como imágenes (para celulares que no abren PDF). Devuelve false si la guía no las tiene o no salieron
+  async enviarMuestraImagenes(phone) {
+    const cat = require('./guias/catalogo');
+    const lead = store.getLead(phone) || {};
+    const g = lead.guia && cat.get(lead.guia);
+    const vistas = g ? [1, 2, 3].filter((i) => cat.existe(g.slug, `vista${i}.jpg`)) : [];
+    let ok = 0;
+    for (const i of vistas) if (await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/vista${i}.jpg`, i === vistas[0] ? '📖 Páginas de la muestra' : '')) ok++;
+    if (!ok) return false;
+    store.saveLead(phone, { muestraEnviada: true, muestraReenviada: true, muestraImagenes: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
+    if (internacional.esInternacional(phone, 'guias')) await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
+    else await this.decir(phone, `Ahí te van las páginas en imágenes 👆 así no tienes que abrir ningún archivo.\n\nLa guía completa trae ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'} así, en PDF, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+    return true;
   }
 
   async sendMainPitch(phone, settings, _precio, producto = 'helados') {
@@ -1741,7 +1783,10 @@ Sofía:`;
           `No te preocupes: ya quedó en *revisión prioritaria* en nuestro panel y en contados minutos un asesor lo validará manualmente 🙌\n\n` +
           `_Si tienes una captura más nítida donde se lea bien el valor y la referencia, puedes enviarla por aquí._`;
 
-        if (ocrResult.titularValido === false) {
+        if (ocrResult.titularValido === false && lead.linkTarjetaAt && Date.now() - lead.linkTarjetaAt < 3 * 24 * 3600e3) {
+          // 19-dic: pagó por el link de tarjeta/PSE (sale "Carbonata", no el titular): no se le dice que se equivocó de cuenta
+          avisoRevisar = `Recibí tu comprobante 🙌 Los pagos con tarjeta o PSE los confirmamos a mano, así que puede tardar unos minutos. Apenas quede, te llega tu acceso por aquí. No tienes que enviar nada más.`;
+        } else if (ocrResult.titularValido === false) {
           avisoRevisar =
             `Recibí tu comprobante 🙌 No alcanzo a confirmar en la imagen que el destino sea la cuenta de *${settings.nequiTitular || 'Manuel Tavera'}*, así que un asesor lo revisa a mano en unos minutos y te confirma por aquí.\n\n` +
             `_Si te equivocaste de número, la cuenta correcta es Nequi o Daviplata ${settings.nequiNumero || '3058742138'}._`;

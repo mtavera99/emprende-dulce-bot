@@ -1189,6 +1189,16 @@ function esDespedida(texto) {
   return /^(ok\w*|okey|listo|bueno|vale|perfecto|entendido)?\s*(muchas |mil |muchisimas )?gracias( (a ti|a usted|por (la|tu|su) (informacion|info|atencion|ayuda)|igual(mente)?|muy amable))?$/.test(normalizar(texto));
 }
 
+// 20-dic: el cliente pide que le expliquen por audio o dice que no sabe leer / no entiende la letra
+function pideAudio(texto) {
+  const n = normalizar(texto);
+  if (!n) return false;
+  if (/\b(no se (leer|escribir|de letras?|mucho de letras?)|no (puedo|alcanzo a) leer|no (veo|leo) bien|letras? (y )?(yo )?no (se|entiendo)|no (entiendo|le entiendo|comprendo) (bien )?(lo (que )?escrito|la letra|las letras|leyendo))\b/.test(n)) return true;
+  if (!/\b(un|una|con un|con una|en|por|por medio de un) (audio|audios|nota de voz|notas de voz|video hablado|videito hablado)\b/.test(n)) return false;
+  if (/\b(te|le|les) (mando|envio|envie|mande|grabo|dejo|deje|paso) (un |una |el |este )?(audio|nota)|\bmi (audio|nota)|\bel audio que|\bescuch/.test(n)) return false;
+  return /\b(mand|envi|hag|hac|explic|necesit|regal|dig|habl|grab|quier|prefier|mejor|pued|podri|contest|respond)\w*/.test(n);
+}
+
 // 20-dic: "Ok", "Gracias", "Listo don Manuel, feliz tarde", "Atento", "Así quedamos": cortesía sin pedir nada
 const PALABRAS_ACUSE = new Set(('ok oka okey okay okis listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
   'feliz dia tarde noche buen buena buenas igualmente igual bendiciones bendicion amen asi aso quedamos quedo con gusto muy amable ' +
@@ -1510,5 +1520,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

@@ -485,6 +485,23 @@ class ConversationFlow {
     }
   }
 
+  // 20-dic: cliente que no lee bien o cuyos audios no se escuchan: no se le pide escribir.
+  // Queda el aviso "espera que le escribas" en el panel (para mandarle un audio) y recibe botones simples.
+  async atenderSinLeer(phone) {
+    const lead = store.getLead(phone) || {};
+    store.saveLead(phone, { prefiereAudio: true, ...(ventas.esperaPersona(lead) ? {} : { pidePersona: Date.now() }) });
+    store.marcarAtendido(phone, false);
+    const ult = this.ultimoDelBot(phone);
+    if (ult && /^Listo 🙌 Ya le avisé/.test(ult.text || '')) return;
+    const h = ventas.horaColombia();
+    const cuando = h >= 7 && h < 20 ? 'en un rato' : 'mañana temprano';
+    if (this.esComprador(phone)) return await this.decir(phone, `Listo 🙌 Ya le avisé a una persona del equipo para que te mande un audio ${cuando}.`);
+    const texto = `Listo 🙌 Ya le avisé a una persona del equipo para que te mande un audio explicándote, ${cuando}.\n\nSi quieres, mientras tanto toca un botón 👇`;
+    const botones = [{ id: 'muestra', title: '🎁 Ver muestra gratis' }, { id: 'comprar', title: '💳 Quiero comprar' }];
+    await waService.sendButtons(phone, texto, botones);
+    store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ${botones.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
+  }
+
   ultimoDelBot(phone) {
     const msgs = (store.obtenerConversacion(phone).messages || []).filter((m) => m.from !== 'cliente');
     return msgs[msgs.length - 1] || null;
@@ -624,6 +641,9 @@ class ConversationFlow {
       store.setPaused(phone, true);
       return await this.decir(phone, '¡Gracias! 🙌 En un momento una persona del equipo te escribe por aquí para ayudarte.');
     }
+
+    // 20-dic: pide que le expliquen por audio o dice que no sabe leer → aviso a una persona y botones (no se le pide escribir)
+    if (pitchYaEnviado && ventas.pideAudio(text) && !store.comprobantePendiente(phone)) return await this.atenderSinLeer(phone);
 
     // 20-dic: quien dijo que paga después y responde "Ok", "Gracias" o "Listo, feliz tarde" sigue sin seguimientos
     // (antes cualquier mensaje suyo borraba la pausa y a los 26 min le llegaba "¿pudiste hacer la transferencia?")
@@ -1350,12 +1370,23 @@ Sofía:`;
       await this.decir(phone, aiText);
       // 19-dic: si se despidió con "no te escribo más", se cumple: sin seguimientos
       if (!opciones.comprador && ventas.prometeNoEscribir(aiText)) store.saveLead(phone, { optOut: true, optOutAt: Date.now() });
-      // 16-dic: si la IA prometió que una persona arma un combo, el chat queda en pausa y a la vista en el panel
+      // 16-dic: si la IA prometió que una persona arma un combo, queda a la vista en el panel.
+      // 20-dic: el chat ya no se pausa (la clienta del 20-dic esperó 2 h y media en silencio): se le dice cuándo le escriben
+      // y mientras tanto sigue la muestra gratis de lo que pidió primero.
       if (!opciones.comprador && /\bcombo\b/i.test(aiText) && /(persona|equipo)/i.test(aiText)) {
-        store.saveLead(phone, { pideCombo: Date.now() });
-        store.setPaused(phone, true);
+        const lc = store.getLead(phone) || {};
+        store.saveLead(phone, { pideCombo: Date.now(), ...(ventas.esperaPersona(lc) ? {} : { pidePersona: Date.now() }) });
         store.marcarAtendido(phone, false);
-        console.log(`[FLOW] ${phone} pide combo: chat en pausa para atención manual.`);
+        const h = ventas.horaColombia();
+        const cuando = h >= 7 && h < 20 ? 'en un rato (hoy mismo)' : 'mañana temprano';
+        const ik = kits.esKit(lc.producto) && kits.info(lc.producto, lc);
+        let extra = '';
+        if (!lc.muestraEnviada && ik && ik.soloNombre) {
+          extra = `\n\nMientras tanto, te armo gratis tu *${ik.regalo}* 🎁 Escríbeme solo el *nombre de tu negocio*.`;
+          store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraPidioNit: false, muestraSinNit: false, muestraOfrecidaAt: Date.now() });
+        } else if (!lc.muestraEnviada && lc.producto === 'guias') extra = '\n\nMientras tanto, si quieres ver unas páginas gratis, escríbeme *MUESTRA* 🎁';
+        await this.decir(phone, `📝 Ya le pasé tu pedido del combo al equipo: te escriben por aquí ${cuando} con el precio.${extra}`);
+        console.log(`[FLOW] ${phone} pide combo: aviso en el panel (sin pausa).`);
       }
     } catch (err) {
       console.error('[FLOW GEMINI ERROR]:', err.message);
@@ -2524,6 +2555,9 @@ Sofía:`;
       store.marcarAtendido(phone, false);
       const msgInaudible = 'No pude escuchar bien tu nota de voz 🙈 ¿Me la escribes por aquí? Así te respondo enseguida.';
       const ult = this.ultimoDelBot(phone);
+      // 20-dic: si ya se le pidió escribir (o dijo que no lee bien), no se le vuelve a pedir: aviso a una persona y botones
+      const yaPedido = ((store.obtenerConversacion(phone) || {}).messages || []).some((m) => m.from === 'bot' && m.text === msgInaudible && Date.now() - (m.timestamp || 0) < 24 * 3600e3);
+      if ((store.getLead(phone) || {}).prefiereAudio || yaPedido) return await this.atenderSinLeer(phone);
       if (ult && ult.text === msgInaudible) return; // no repetir el mismo pedido en cada audio
       await this.decir(phone, msgInaudible);
     } catch (err) {

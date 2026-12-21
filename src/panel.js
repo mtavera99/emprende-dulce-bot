@@ -322,7 +322,7 @@ function render(aviso = '', opciones = {}) {
   const chatsMasViejos = chatsLista.filter(x => !esHoy(x.cuando));
   const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;
   // 16-dic: clientes que pidieron un combo (la IA los dejó en pausa para atención manual), últimas 48 h
-  const piden = chatsLista.filter(x => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && x.c.pausado && !x.c.atendido; });
+  const piden = chatsLista.filter(x => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && !x.c.atendido && !(l.pideComboAtendido > l.pideCombo); });
 
   const esperan = chatsLista.filter(x => esperaPersona(store.getLead(x.tel) || {}, x.c));
 
@@ -651,7 +651,7 @@ function render(aviso = '', opciones = {}) {
         ${pendientes.length ? `<a href="#pendientes" class="alerta warn" data-ir="pendientes"><span>💸 ${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'} por verificar</span><span>Revisar →</span></a>` : ''}
         ${esperan.slice(0, 4).map(x => `<a href="/panel/chat?id=${esc(x.tel)}&token=${esc(tk)}" class="alerta warn"><span>🙋 ${esc(x.c.perfil?.nombre || '+' + x.tel)} espera que le escribas</span><span>Atender →</span></a>`).join('')}
         ${esperan.length > 4 ? `<a href="#chats" class="alerta warn" data-ir="chats"><span>🙋 Y ${esperan.length - 4} más esperan que les escribas</span><span>Ver →</span></a>` : ''}
-        ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo (bot en pausa)</span><span>Atender →</span></a>` : ''}
+        ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo</span><span>Atender →</span></a>` : ''}
         ${sinAtender ? `<a href="#chats" class="alerta info" data-ir="chats"><span>💬 ${sinAtender} ${sinAtender === 1 ? 'chat' : 'chats'} con mensaje sin respuesta</span><span>Ver →</span></a>` : ''}
       </div>` : ''}
       ${resumen ? `

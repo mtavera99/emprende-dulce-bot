@@ -86,6 +86,24 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   await txt(F, 'a ver'); o = await txt(F, 'muéstreme');
   check(o.some((e) => e.tipo === 'doc' && /Tu_Negocio/.test(e.t)), 'si insiste sin dar el nombre: ejemplo con "Tu Negocio"');
 
+  // 21-dic: nombre con ciudad y años de servicio, o presentado: sale la planilla con solo el nombre
+  const largos = [
+    ['Centro natural El Ejemplo   Pitalito Huila 15de servicio.', /Centro_natural_El_Ejemplo\.pdf/],
+    ['Mi negocio se llama\nLos Ejemplos del Parque', /Recepcion_Los_Ejemplos_del_Parque/],
+  ];
+  for (let i = 0; i < largos.length; i++) {
+    const G = `57310000011${i}`;
+    await txt(G, '¡Hola! Quiero mi plan de saneamiento!');
+    await boton(G, 'muestra', '🎁 Sí, la quiero');
+    o = await txt(G, largos[i][0]);
+    check(o.some((e) => e.tipo === 'doc' && largos[i][1].test(e.t)), `nombre largo ${i + 1}: planilla con solo el nombre`);
+  }
+  const ventasT = require(R + 'ventas');
+  check(ventasT.nombreNegocioLargo('Restaurante El Ejemplo 10 años de servicio') === 'Restaurante El Ejemplo', 'quita los años de servicio del nombre');
+  for (const t of ['Gracias por tu mensaje. En este momento no podemos responder, pero lo haremos lo antes posible.', 'El restaurante es de un hijo tengo que hablar con el', 'Comidas rápidas pero es que necesito saber cuánto cuesta todo eso completo', '¿Mi negocio se llama igual?', 'Hola me llamo Pedro y el nombre es lo de menos', 'Mi negocio es una quesera donde fabrico productos lácteos']) {
+    check(ventasT.nombreNegocioLargo(t) === null, `no es un nombre: "${t.slice(0, 40)}…"`);
+  }
+
   // Formulario del comprador: tipo preseleccionado
   const accesos = require(R + 'accesos');
   const pagina = require(R + 'sanidad/pagina');

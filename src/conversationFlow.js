@@ -750,6 +750,12 @@ class ConversationFlow {
           store.saveLead(phone, { muestraPideVer: true });
           return await this.decir(phone, kits.info(producto, lead).soloNombre ? '¡Claro que sí! 🙌 Para armártela solo me falta el *nombre de tu negocio*. Escríbemelo y te la mando en PDF aquí mismo.' : kits.textoPedirDatos(producto, false, store.getLead(phone)));
         }
+        // 21-dic: el nombre con ciudad y años de servicio, o "Mi negocio se llama…": se saca solo el nombre en vez de volver a pedirlo
+        const nombreLargo = sinNitAplica && !diceSinNit && kits.info(producto, lead).soloNombre ? ventas.nombreNegocioLargo(text) : null;
+        if (nombreLargo) {
+          store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
+          return await this.enviarMuestraChat(phone, producto, { nombre: nombreLargo, nit: '__________' });
+        }
         const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
@@ -1421,6 +1427,8 @@ Sofía:`;
             if (lk.step !== 'ESPERA_DATOS_MUESTRA') store.saveLead(phone, { step: 'ESPERA_DATOS_MUESTRA', muestraReintento: false, muestraOfrecidaAt: Date.now() });
             const datos = kits.leerDatos(producto, userText);
             if (datos) return await this.enviarMuestraChat(phone, producto, datos);
+            const nombreLargo = kits.info(producto, lk).soloNombre ? ventas.nombreNegocioLargo(userText) : null;
+            if (nombreLargo) return await this.enviarMuestraChat(phone, producto, { nombre: nombreLargo, nit: '__________' });
             if (kits.info(producto, lk).soloNombre && ventas.pareceNombreNegocio(userText)) {
               return await this.enviarMuestraChat(phone, producto, { nombre: userText.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
             }

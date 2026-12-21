@@ -1513,6 +1513,36 @@ function pareceNombreNegocio(texto) {
   return !/^((aun|todavia) no\b|no\b|si\b|ok|okay|listo|dale|claro|bueno|gracias|hola|buenas|buenos|buen dia|perfecto|genial|de una|quiero|me interesa|me gustaria|yo\b|tengo\b|soy\b|es (un|una|el|la)\b|el plan|plan de|precio|info|prueba|espere?\b|un momento)/.test(nk);
 }
 
+// 21-dic: el nombre viene con más datos ("Centro El Ejemplo   Pitalito Huila 15 de servicio") o presentado ("Mi negocio se llama El Ejemplo").
+// Devuelve solo el nombre, o null si el mensaje no es claramente eso (frases, preguntas, respuestas automáticas y mensajes con NIT siguen su camino).
+const TIPO_NEGOCIO = /^(restaurante?s?|panaderia|pasteleria|reposteria|cafeteria|cafe|comidas?|carnes|carniceria|pescaderia|polleria|asadero|fruteria|heladeria|pizzeria|centro|casa|tienda|minimercado|supermercado|mercado|autoservicio|distribuidora|fundacion|hogar|jardin|colegio|hotel|hostal|hospedaje|bar|gastrobar|estadero|parador|piqueteadero|lechoneria|empanadas|arepas|delicias|productos|procesadora|quesera|lacteos|charcuteria|salsamentaria|taller|ferreteria|almacen|bodega|peluqueria|barberia|spa|veterinaria|drogueria|laboratorio|consultorio|gimnasio|discoteca|billares|estacion|empresa|inversiones|grupo|comercializadora)$/;
+function nombreNegocioLargo(texto) {
+  const crudo = String(texto || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').trim();
+  if (!crudo || crudo.length > 160 || /[?¿]/.test(crudo) || /\d{5,}/.test(crudo) || esRespuestaAutomatica(crudo)) return null;
+  const limpiar = t => t.replace(/\s+/g, ' ').replace(/^[\s:.,\-"'*]+|[\s:.,\-"'*]+$/g, '').trim();
+  // Primer pedazo con al menos 2 palabras ("RESTAURANTE  C & E" no se queda en "RESTAURANTE")
+  const corte = t => {
+    const partes = t.split(/\s{2,}|\n|[,;.](?=\s|$)|\s-\s/).map(limpiar).filter(Boolean);
+    let n = partes.shift() || '';
+    while (partes.length && n.split(' ').length < 2) n = `${n} ${partes.shift()}`;
+    return n;
+  };
+  const valido = t => (t && pareceNombreNegocio(t) && !/^(lo|ese|esa|eso|este|esta|esto|asi|un|una|igual|de|del|que|mi|tu|su)\b/.test(normalizar(t)) && !/\b(tengo|quiero|necesito|hablar|gracias|usted|somos|soy|podemos|puedo|todavia|aun)\b/.test(normalizar(t))) ? t : null;
+  // "Mi negocio se llama X", "El nombre del restaurante es X"
+  const pres = crudo.match(/\b(?:(?:mi|el|la|nuestro|nuestra)\s+[\p{L}]+\s+se\s+llama|se\s+llama|(?:el\s+)?nombre\s+(?:de\s*l?\s*(?:mi\s+)?[\p{L}]+\s+)?es)\s*:?\s+([\s\S]+)$/iu);
+  if (pres) return valido(corte(pres[1]));
+  if (/\bme llamo\b/i.test(crudo)) return null;
+  // Más de 8 palabras (o con años de servicio) y empieza por el tipo de negocio: se deja el nombre y se quita la ciudad, los años de servicio, etc.
+  const palabras = limpiar(crudo).split(' ');
+  const conAnios = /\b\d+\s*(años?|de\s+servicio)\b/i.test(crudo);
+  if ((palabras.length <= 8 && !conAnios) || palabras.length > 16 || !TIPO_NEGOCIO.test(normalizar(palabras[0]))) return null;
+  if (/\b(es|tengo|que|quiero|necesito|me|le|les|usted|cuanto|como|gracias|porque|pero)\b/.test(normalizar(crudo))) return null;
+  const sinAnios = crudo.replace(/[\s,.\-]+(con\s+)?\d+\s*(años?|de\s+servicio)\b[\s\S]*$/i, '');
+  const parte = corte(sinAnios);
+  if (parte.split(' ').length >= 2) { const n = valido(parte); if (n) return n; }
+  return valido(limpiar(sinAnios).split(' ').slice(0, 8).join(' '));
+}
+
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"
 // Respuesta automática de WhatsApp Business ("Gracias por tu mensaje. En este momento no podemos responder…")
 function esRespuestaAutomatica(texto) {
@@ -1585,5 +1615,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

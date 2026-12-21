@@ -72,6 +72,20 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   o = await txt(D, '¡Hola! Quiero mi plan de saneamiento!');
   check(!store.getLead(D).sector && /nombre y NIT de tu negocio/.test(todo(o)) && !/panader/.test(todo(o)), 'sin sector: gancho de siempre');
 
+  // 21-dic: "muestre para ver" no es el nombre del negocio
+  const E = '573100000105';
+  await txt(E, '¡Hola! Quiero el plan de saneamiento para mi carnicería');
+  await boton(E, 'muestra', '🎁 Sí, la quiero');
+  o = await txt(E, 'muestre para ver');
+  check(!o.some((e) => e.tipo === 'doc') && /nombre de tu negocio/.test(todo(o)), '"muestre para ver": pide el nombre, no arma la planilla');
+  o = await txt(E, 'Carnes El Ejemplo');
+  check(o.some((e) => e.tipo === 'doc' && /Carnes_El_Ejemplo/.test(e.t)), 'con el nombre real sale la planilla');
+  const F = '573100000106';
+  await txt(F, '¡Hola! Quiero el plan de saneamiento para mi carnicería');
+  await boton(F, 'muestra', '🎁 Sí, la quiero');
+  await txt(F, 'a ver'); o = await txt(F, 'muéstreme');
+  check(o.some((e) => e.tipo === 'doc' && /Tu_Negocio/.test(e.t)), 'si insiste sin dar el nombre: ejemplo con "Tu Negocio"');
+
   // Formulario del comprador: tipo preseleccionado
   const accesos = require(R + 'accesos');
   const pagina = require(R + 'sanidad/pagina');

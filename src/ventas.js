@@ -1493,9 +1493,19 @@ function sinEmojis(texto) {
   return String(texto || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
 }
 
+// 21-dic: "muestre para ver", "a ver", "muéstreme", "mándela" piden ver la muestra: no son el nombre del negocio
+function pideVerMuestra(texto) {
+  const n = normalizar(sinEmojis(texto)).replace(/[.,;:!¡]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.split(' ').length > 7) return false;
+  const verbo = '(muestr[ae]|muestren|muestr[ae](me|mel[ao]|l[ao])|muestrenme|ensen[ae](me|mel[ao])?|mand[ae](me|mel[ao]|l[ao])?|envi[ae](me|mel[ao]|l[ao])?|pas[ae](me|mel[ao]|l[ao])|dejeme|dejame)';
+  const relleno = '(a ver|para ver(l[ao])?|haber|ver(l[ao])?|la|el|una|un|muestra|ejemplo|planilla|pdf|primero|pues|entonces|por favor|porfa|gracias|gratis|como (es|queda|sale)|ya|aqui|por aqui)';
+  return new RegExp(`^((bueno|ok|si|listo|dale|claro) )?(a ver|haber|(la |una )?muestra|quiero ver(l[ao])?|para ver(l[ao])?|${verbo})( ${relleno})*$`).test(n);
+}
+
 function pareceNombreNegocio(texto) {
   const t = sinEmojis(texto);
   const nk = normalizar(t);
+  if (pideVerMuestra(t)) return false;
   if (t.length < 3 || t.length > 80 || /[?¿]/.test(t) || /\d{5,}/.test(t) || t.split(/\s+/).length > 8) return false;
   if (!/^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(t) || !/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(t)) return false;
   if (/\b(me parece|opcion|de acuerdo|esta bien)\b|^(la|el) (primera?|segunda?|uno|dos|1|2)\b/.test(nk)) return false;
@@ -1575,5 +1585,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

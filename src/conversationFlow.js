@@ -744,6 +744,12 @@ class ConversationFlow {
           nombreLimpio.split(/\s+/).length <= 8 && nombreLimpio.length >= 3;
         // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
         const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa|(la|el) (primera?|segunda?|uno|dos|1|2)\b|(la )?opcion\b|perfecto\b|de acuerdo\b|esta bien\b)|\bme parece (bien|perfect\w*|buen\w*)\b|\b(una pregunta|pregunta|yo tengo|tengo (un|una)|quisiera|me (puede|puedes|podria|podrias)|cuanto (vale|cuesta|sale))\b/.test(nk);
+        // 21-dic: "muestre para ver" salía como nombre del negocio en la planilla. Se le pide el nombre una vez; si insiste, va un ejemplo con "Tu Negocio"
+        if (sinNitAplica && !previo && ventas.pideVerMuestra(text)) {
+          if (lead.muestraPideVer && kits.info(producto, lead).soloNombre) return await this.enviarMuestraChat(phone, producto, { nombre: 'Tu Negocio', nit: '__________' });
+          store.saveLead(phone, { muestraPideVer: true });
+          return await this.decir(phone, kits.info(producto, lead).soloNombre ? '¡Claro que sí! 🙌 Para armártela solo me falta el *nombre de tu negocio*. Escríbemelo y te la mando en PDF aquí mismo.' : kits.textoPedirDatos(producto, false, store.getLead(phone)));
+        }
         const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {

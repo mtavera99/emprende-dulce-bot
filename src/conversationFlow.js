@@ -625,6 +625,15 @@ class ConversationFlow {
       return await this.decir(phone, '¡Gracias! 🙌 En un momento una persona del equipo te escribe por aquí para ayudarte.');
     }
 
+    // 20-dic: quien dijo que paga después y responde "Ok", "Gracias" o "Listo, feliz tarde" sigue sin seguimientos
+    // (antes cualquier mensaje suyo borraba la pausa y a los 26 min le llegaba "¿pudiste hacer la transferencia?")
+    if (lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && ventas.esAcuse(text) && !store.comprobantePendiente(phone)) {
+      store.saveLead(phone, { pagoPospuesto: { ...lead.pagoPospuesto, at: Date.now() } });
+      const ultBot = botMessages[botMessages.length - 1];
+      if (ultBot && /^¡Con gusto! 🙌/.test(ultBot.text || '')) { store.marcarAtendido(phone, true); return; }
+      return await this.decir(phone, '¡Con gusto! 🙌 Aquí quedo pendiente de tu comprobante.');
+    }
+
     // A0. Moldes con aporte voluntario (solo la campaña de prueba): entrega primero, aporte después (también tras aportar)
     if ((producto === 'moldes' || producto === 'guias') && aporte.esAporte(store.getLead(phone), phone)) return await this.atenderAporte(phone, text);
 

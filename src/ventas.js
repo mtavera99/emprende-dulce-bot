@@ -1189,6 +1189,17 @@ function esDespedida(texto) {
   return /^(ok\w*|okey|listo|bueno|vale|perfecto|entendido)?\s*(muchas |mil |muchisimas )?gracias( (a ti|a usted|por (la|tu|su) (informacion|info|atencion|ayuda)|igual(mente)?|muy amable))?$/.test(normalizar(texto));
 }
 
+// 20-dic: "Ok", "Gracias", "Listo don Manuel, feliz tarde", "Atento", "Así quedamos": cortesía sin pedir nada
+const PALABRAS_ACUSE = new Set(('ok oka okey okay okis listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
+  'feliz dia tarde noche buen buena buenas igualmente igual bendiciones bendicion amen asi aso quedamos quedo con gusto muy amable ' +
+  'don dona senor senora manuel sofia amigo amiga y a usted ti tambien que este bien le lo te pues').split(' '));
+function esAcuse(texto) {
+  const n = normalizar(texto);
+  if (n.includes('?') || n.length > 80) return false;
+  if (!n.replace(/[^a-z0-9]/g, '')) return true; // solo emojis o signos
+  return esDespedida(texto) || n.split(' ').filter(Boolean).every((w) => PALABRAS_ACUSE.has(w));
+}
+
 function esAfirmacion(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || n.length > 60 || esDespedida(texto)) return false;
@@ -1439,9 +1450,12 @@ function esRespuestaAutomatica(texto) {
 function esPagoPospuesto(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || /\bsera que\b/.test(n) || esAvisoPago(texto)) return false;
-  const cuando = /\b(manana|pasado manana|mas tarde|en un rato|al rato|ratico|esta tarde|esta noche|en la tarde|en la noche|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(este|el) fin de semana|la (otra|proxima) semana|quincena|fin de mes)\b/.test(n);
-  const pago = /\b(pag\w*|consign\w*|transfier\w*|transfer\w*|deposit\w*|compr\w*|nequi|daviplata|plata|dinero|saldo|(le|te) (mando|envio|hago))\b/.test(n);
-  const fuerte = /\b(cuando (me paguen|me pague|baje|bajo|llegue|salga|vaya|pueda|tenga)|(sin|no tengo|no hay|poca|mala) (senal|cobertura|datos|internet)|zona rural|en el campo|en la finca|en la vereda|no tengo (plata|dinero|saldo)|no me han pagado|ahorita no (tengo|puedo))\b/.test(n);
+  // 20-dic: "Mañana", "Hoy no", "Más adelante" o "La otra semana" a secas también cuentan
+  if (/^(ok\w* |bueno |listo )?(manana|pasado manana|hoy no|ahora no|ahorita no|mas adelante|mas tarde|la (otra|proxima) semana)( (le|te) (escribo|aviso|confirmo|consigno|pago))?( gracias)?$/.test(n)) return true;
+  const cuando = /\b(manana|pasado manana|mas tarde|mas adelante|en un rato|al rato|ratico|esta tarde|esta noche|en la tarde|en la noche|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(este|el) fin de semana|la (otra|proxima) semana|quincena|fin de mes)\b/.test(n);
+  // 20-dic: "te escribo mañana", "le confirmo el lunes", "deseo tomarlo la próxima semana"
+  const pago = /\b(pag\w*|consign\w*|transfier\w*|transfer\w*|deposit\w*|compr\w*|nequi|daviplata|plata|dinero|saldo|(le|te) (mando|envio|hago|escribo|aviso|confirmo)|escribo|aviso|confirmo|tomarl[oa]|adquirirl[oa]|lo hago)\b/.test(n);
+  const fuerte = /\b(cuando (me paguen|me pague|baje|bajo|llegue|salga|vaya|pueda|tenga)|(sin|no tengo|no hay|poca|mala) (senal|cobertura|datos|internet)|zona rural|en el campo|en la finca|en la vereda|no tengo (plata|dinero|saldo)|no me han pagado|ahorita no (tengo|puedo)|ahora no puedo|mientras me pagan|no tengo (el |los )?recursos?|(estoy|vivo) (en la montana|en el monte|lejos|retirad[oa]|en zona rural)|no he podido salir)\b/.test(n);
   return (cuando && pago) || fuerte;
 }
 
@@ -1496,5 +1510,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

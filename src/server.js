@@ -591,6 +591,12 @@ app.get('/guias/:slug/:archivo', (req, res) => {
 // 21-dic: notas de voz del dueño (claves: desconfianza, cuentas, muestra)
 //   curl -X POST -H "x-panel-token: …" --data-binary @audio.ogg https://…/api/audios/desconfianza
 //   POST /api/audios/<clave>/desde-chat/<teléfono>?n=1  → toma la nota de voz n (1 = la última) que esa persona le mandó al bot
+// 21-dic: tarjetas de entrega real (PNG, sin datos del cliente) para quien desconfía
+app.get('/tarjetas/:archivo', (req, res) => {
+  const f = require('./tarjetas').ruta(req.params.archivo);
+  if (!f) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=86400').type('image/png').sendFile(f);
+});
 app.get('/api/audios', authPanel, (req, res) => res.json(require('./audiosDueno').lista()));
 app.post('/api/audios/:clave', authPanel, express.raw({ type: () => true, limit: '10mb' }), (req, res) => {
   try { res.json({ ok: true, ...require('./audiosDueno').guardar(req.params.clave, req.body) }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }

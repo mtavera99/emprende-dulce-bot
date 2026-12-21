@@ -323,7 +323,8 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
 async function audioSeguimiento1(phone) {
   const lead = store.getLead(phone) || {};
   const conCuentas = lead.status === 'ESPERA_PAGO' || ((store.obtenerConversacion(phone) || {}).messages || []).some((m) => m.from === 'bot' && /Nequi \/ Llave/.test(m.text || ''));
-  const clave = conCuentas ? 'cuentas' : lead.muestraEnviada ? 'muestra' : null;
+  // Si ya oyó el audio de la muestra al recibirla, no se le manda otro audio sobre la muestra
+  const clave = conCuentas ? 'cuentas' : lead.muestraEnviada && !(lead.audiosDueno || {}).muestra_envio ? 'muestra' : null;
   if (clave) await audiosDueno.enviar(waService, phone, clave);
 }
 

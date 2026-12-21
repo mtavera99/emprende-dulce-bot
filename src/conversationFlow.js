@@ -1077,22 +1077,45 @@ class ConversationFlow {
     return await this._responderConGemini(phone, text, this.getSettings(), producto, { comprador: true, enlace });
   }
 
+  // 21-dic: audio del dueño justo después de la muestra, a todos (una vez por cliente).
+  // A quien desconfía se le manda el de desconfianza en su lugar.
+  async audioMuestra(phone) {
+    if (this._sinAudioMuestra && this._sinAudioMuestra.has(phone)) return false;
+    return await audiosDueno.enviar(waService, phone, 'muestra_envio');
+  }
+
+  // 21-dic: tarjetas de entrega real (imagen). Si no hay o fallan, la lista en texto.
+  async enviarTarjetasEntrega(phone, n = 2) {
+    let urls = [];
+    try { urls = require('./tarjetas').urls(store, ventas.host(), n); } catch (e) { console.error('[TARJETAS]', e.message); }
+    let salieron = 0;
+    for (const u of urls) { if (await this.enviarImagen(phone, u)) salieron++; }
+    return salieron;
+  }
+
   async responderDesconfianza(phone, producto) {
     const lead = store.getLead(phone) || {};
     if (!lead.muestraEnviada) {
-      await this.decir(phone, [ventas.textoConfianza(producto, store.contarCompras()), entregas.texto(3)].filter(Boolean).join('\n\n'));
-      const r = await this.enviarMuestra(phone, producto, { sinIntro: true });
+      const conTarjetas = process.env.TARJETAS_ACTIVAS !== '0';
+      await this.decir(phone, ventas.textoConfianza(producto, store.contarCompras()));
+      const salieron = conTarjetas ? await this.enviarTarjetasEntrega(phone, 2) : 0;
+      if (!salieron) { const t = entregas.texto(3); if (t) await this.decir(phone, t); }
+      this._sinAudioMuestra = this._sinAudioMuestra || new Set();
+      this._sinAudioMuestra.add(phone);
+      let r;
+      try { r = await this.enviarMuestra(phone, producto, { sinIntro: true }); } finally { this._sinAudioMuestra.delete(phone); }
       await audiosDueno.enviar(waService, phone, 'desconfianza');
       return r;
     }
     // 21-dic: ya vio la muestra → cómo funciona el pago, compras reales, tarjeta/PSE y las últimas entregas reales
     const intl = internacional.esInternacional(phone, producto, lead);
+    const salieron = process.env.TARJETAS_ACTIVAS !== '0' ? await this.enviarTarjetasEntrega(phone, 2) : 0;
     const r = await this.decir(phone, ventas.textoConfianzaPago({
       titular: this.getSettings().nequiTitular || 'Manuel Tavera',
       compras: store.contarCompras(),
       link: intl ? '' : ventas.linkPago(producto, lead.plan),
       monto: ventas.precioDe(lead),
-      entregas: entregas.texto()
+      entregas: salieron ? `📦 Arriba te dejé ${salieron === 1 ? 'una entrega real' : `${salieron} entregas reales`} de estos días, tomada${salieron === 1 ? '' : 's'} de nuestro chat (sin datos de los clientes) 👆` : entregas.texto()
     }));
     await audiosDueno.enviar(waService, phone, 'desconfianza');
     return r;
@@ -1132,7 +1155,9 @@ class ConversationFlow {
       }
       await this.decir(phone, `👉 ${url}\n\nEscribe el nombre y el NIT de tu negocio y se genera al instante tu *${nomPlanilla}*, lista para imprimir. Ahí mismo ves la lista de todo lo que trae el paquete.`);
       store.saveLead(phone, { muestraEnviada: true, step: 'MUESTRA_ENVIADA', status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO', rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
-      return await this.decir(phone, ventas.textoDespuesMuestra(producto, precio));
+      const rV = await this.decir(phone, ventas.textoDespuesMuestra(producto, precio));
+      await this.audioMuestra(phone);
+      return rV;
     }
     if (lead.muestraEnviada) {
       const img = ventas.imagenes(producto);
@@ -1562,7 +1587,8 @@ Sofía:`;
         const bt = [{ id: 'comprar', title: '✅ Sí, la quiero' }];
         await waService.sendButtons(phone, tx, bt);
         store.agregarMensaje(phone, { from: 'bot', text: `${tx}\n[Botones: ${bt.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
-        return store.saveLead(phone, { status: 'INTERESADO', step: 'MUESTRA_ENVIADA', producto: 'guias', pitchPendiente: false, rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
+        store.saveLead(phone, { status: 'INTERESADO', step: 'MUESTRA_ENVIADA', producto: 'guias', pitchPendiente: false, rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
+        return await this.audioMuestra(phone);
       }
     } else if (!paginas.length && !lead.abMuestra) store.saveLead(phone, { abMuestra: 'control' });
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
@@ -1591,7 +1617,9 @@ Sofía:`;
     if (!ok) return await this.decir(phone, 'No pude enviarte la muestra en este momento 🙏 Escríbeme *Muestra* en un minuto y te la mando.');
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
-    return await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+    const rM = await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
+    await this.audioMuestra(phone);
+    return rM;
   }
 
   textoContraEntrega(yaLaTiene) {
@@ -1672,7 +1700,9 @@ Sofía:`;
       status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO', rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
     if (opciones.reenvio) return await this.decir(phone, `Te la reenvío 👆 Si te gusta, responde *1* o *2* y te armo el paquete completo con estos mismos datos.`);
     const conDescuento = ventas.precioDe(lead) < ventas.precioNormal(producto, lead.plan);
-    return await this.decir(phone, kits.textoDespuesMuestraChat(producto, datos, ventas.preciosPlanes(conDescuento, producto)));
+    const rK = await this.decir(phone, kits.textoDespuesMuestraChat(producto, datos, ventas.preciosPlanes(conDescuento, producto)));
+    await this.audioMuestra(phone);
+    return rK;
   }
 
   // Muestra los planes de moldes (por ejemplo, desde el enfoque Taller Master o el botón "Ver los 3 planes")

@@ -70,6 +70,43 @@ const comprar = (p) => { const o = store.crearPedido(p, { producto: 'guias', mon
   check(!/qué te pareció/i.test(r), 'no pide reseñas');
   check(!fs.existsSync(path.join(R, 'resenas.js')), 'el pedido de reseñas no existe en el bot');
 
+  console.log('Audio de la muestra: a todos, una vez, y no junto al de desconfianza');
+  ad.guardar('muestra_envio', Buffer.alloc(2000));
+  const p7 = '573100000917'; // penúltimo 1 (grupo sin audio): igual lo recibe
+  await t(p7, '¡Hola! Quiero más información', '555666');
+  r = await boton(p7, 'muestra', '🎁 Muestra gratis');
+  check(/doc Muestra/.test(r) && /audio .*muestra_envio\.ogg/.test(r), 'tras la muestra sale el audio de la muestra (grupo sin audio también)');
+  check(r.indexOf('doc Muestra') < r.indexOf('muestra_envio'), 'el audio va después de la muestra');
+  r = await boton(p7, 'muestra', '🎁 Muestra gratis');
+  check(!/muestra_envio/.test(r), 'no se repite');
+  const p8 = '573100000926';
+  await t(p8, '¡Hola! Quiero más información', '555666');
+  r = await t(p8, 'y si me roban?');
+  check(/desconfianza\.ogg/.test(r) && !/muestra_envio/.test(r), 'a quien desconfía solo le va el audio de desconfianza');
+
+  console.log('Tarjetas de entrega real');
+  const T = require(R + 'tarjetas');
+  check(T.respuestaSegura('Muchas gracias 🙏') === 'Muchas gracias', 'respuesta corta y positiva se puede mostrar');
+  check(T.respuestaSegura('Gracias Carolina, ya me llegó') === null, 'con un nombre propio no se muestra');
+  check(T.respuestaSegura('no me abre el enlace') === null && T.respuestaSegura('gracias, mi número es 3001234567') === null, 'quejas o números no se muestran');
+  const png = T.render({ titulo: 'Guía de Prueba', pagoAt: Date.now() - 60e3, entregaAt: Date.now(), min: 1, respuesta: 'Muchas gracias', compras: 176 });
+  check(png.slice(1, 4).toString() === 'PNG' && png.length > 20000, 'dibuja la tarjeta en PNG');
+  fs.writeFileSync(path.join(G, 'portada.jpg'), T.render({ titulo: 'x', entregaAt: Date.now() }));
+  const p9 = '573100000952';
+  await t(p9, '¡Hola! Quiero más información', '555666');
+  store.agregarMensaje(p9, { from: 'cliente', text: '📷 [Comprobante enviado]', type: 'image', timestamp: Date.now() - 60e3 });
+  comprar(p9);
+  store.agregarMensaje(p9, { from: 'cliente', text: 'Muchas gracias', type: 'text', timestamp: Date.now() + 1000 });
+  const u = T.urls(store, 'https://x', 2);
+  check(u.length === 1 && /^https:\/\/x\/tarjetas\/[a-f0-9]{20}\.png$/.test(u[0]) && T.ruta(u[0].split('/').pop()), 'arma la tarjeta de la última entrega con comprobante');
+  const p10 = '573100000937'; // último dígito impar: no recibe la muestra de entrada
+  await t(p10, '¡Hola! Quiero más información', '555666');
+  r = await t(p10, 'como se que no es estafa');
+  check(/^img$/m.test(r) && !/Últimas entregas/.test(r), 'a quien desconfía le llega la tarjeta en imagen (en vez de la lista)');
+  check(r.indexOf('img') < r.indexOf('doc Muestra'), 'la tarjeta va antes de la muestra');
+  r = await t(p10, 'y si se pierde mi plata');
+  check(/^img$/m.test(r) && /Arriba te dejé una entrega real/.test(r) && /checkout\.bold\.co/.test(r), 'ya con muestra: tarjeta + tarjeta/PSE');
+
   console.log('Audio después del seguimiento 1 (con cuentas)');
   const p6 = '573100000962';
   await t(p6, '¡Hola! Quiero más información', '555666');

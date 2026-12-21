@@ -1,6 +1,7 @@
 // 21-dic: notas de voz grabadas por el dueño, que el bot manda en momentos clave.
 // Se guardan en el disco (DATA_DIR/audios/<clave>.ogg) y Meta las baja de /audios/<clave>.ogg.
 // Mitad y mitad por el penúltimo dígito del número (la prueba de la muestra usa el último), para medir si suben las ventas.
+// Excepción: el audio de la muestra (muestra_envio) le llega a todos, justo después de la muestra.
 const fs = require('fs');
 const path = require('path');
 const store = require('./store');
@@ -9,8 +10,11 @@ const ventas = require('./ventas');
 const CLAVES = {
   desconfianza: 'Cliente que desconfía ("¿y si me roban?")',
   cuentas: 'Recibió las cuentas y no respondió (seguimiento 1)',
-  muestra: 'Recibió la muestra y no respondió (seguimiento 1)'
+  muestra: 'Recibió la muestra y no respondió (seguimiento 1)',
+  muestra_envio: 'Justo después de mandarle la muestra (a todos)'
 };
+// Estas claves le llegan a todos (no solo a la mitad de la prueba)
+const PARA_TODOS = new Set(['muestra_envio']);
 
 function dir() {
   const d = path.join(store.dataDir(), 'audios');
@@ -44,7 +48,7 @@ function grupo(phone) {
 async function enviar(waService, phone, clave) {
   if (process.env.AUDIOS_DUENO_ACTIVO === '0' || !existe(clave)) return false;
   const lead = store.getLead(phone) || {};
-  if (lead.intl || grupo(phone) !== 'audio') return false;
+  if (lead.intl || (!PARA_TODOS.has(clave) && grupo(phone) !== 'audio')) return false;
   if ((lead.audiosDueno || {})[clave]) return false;
   try {
     await waService.sendAudio(phone, url(clave));

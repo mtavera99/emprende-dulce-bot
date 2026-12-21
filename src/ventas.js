@@ -892,7 +892,33 @@ function textoDespuesMuestra(producto, precio) {
     : `Ahí te va 👆 la muestra con 5 recetas y su costeo.\n\nSi te gusta, la colección completa con ${p.queIncluye} vale *${cop(precio)}*. ¿Te paso los datos de pago?`;
 }
 
-function textoConfianza(producto) {
+// 21-dic: cifra real de compras, redondeada hacia abajo ("más de 170"); vacía si aún son pocas
+function lineaCompras(compras) {
+  const n = Math.floor((Number(compras) || 0) / 10) * 10;
+  return n >= 50 ? `Ya van *más de ${n} compras* entregadas por este mismo chat. ` : '';
+}
+
+function textoConfianza(producto, compras = 0) {
+  return _textoConfianza(producto).replace(/ (Negocios de todo el país ya armaron su plan con nosotros|Personas de toda Colombia ya aprenden con nuestras guías), pero no te pido/, (m, x) => ` ${lineaCompras(compras) || x + '. '}Pero no te pido`).replace(/🙏 Por eso no te pido/, (m) => (lineaCompras(compras) ? `🙏 ${lineaCompras(compras)}Pero no te pido` : m));
+}
+
+// 21-dic: ya vio la muestra y desconfía del pago: cómo funciona, a nombre de quién va, tarjeta/PSE y reseñas reales
+function textoConfianzaPago({ titular = 'Manuel Tavera', compras = 0, link = '', monto = 0, resenas = '' } = {}) {
+  const partes = [
+    'Te entiendo 🙏 Por internet roban mucho y está bien que preguntes. Así funciona con nosotros:',
+    [
+      lineaCompras(compras) ? `✅ ${lineaCompras(compras).trim()}` : '',
+      `✅ Cuando transfieras, la cuenta te sale a nombre de *${titular}* (en Nequi o Daviplata puede salir como MAN*** TAV***).`,
+      '✅ Apenas me mandas la captura del comprobante, el material te llega aquí mismo en un minuto.',
+      link ? `💳 Si prefieres, paga con *tarjeta o PSE* aquí: ${link}\nEscribes el valor *${cop(monto)}* y el pago queda registrado en la pasarela (Bold, sale como *Carbonata*) y en tu banco. Ese lo confirmamos a mano en unos minutos.` : ''
+    ].filter(Boolean).join('\n'),
+    resenas,
+    '¿Tienes alguna otra duda antes de decidir?'
+  ];
+  return partes.filter(Boolean).join('\n\n');
+}
+
+function _textoConfianza(producto) {
   if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto)) {
     return `Te entiendo, hay mucho engaño en internet 🙏 Negocios de todo el país ya armaron su plan con nosotros, pero no te pido que confíes: *pruébalo primero*.\n\n` +
       `En este enlace escribes el nombre y el NIT de tu negocio y descargas gratis una planilla real, hecha para tu local. Ves la lista de todo lo que trae el paquete antes de pagar. Si te convence, compras; si no, no pierdes nada.`;
@@ -1338,7 +1364,7 @@ function esPedidoTarjeta(texto) {
 
 function esDesconfianza(texto) {
   const n = normalizar(texto);
-  return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber|(algun|unos?) ejemplos?|ejemplos? de (lo|los|trabajos)|(algunos|los) (que|q) (has|han) hecho)\b/.test(n);
+  return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|(se )?pierd\w* (mi|la|el|mis) (plata|dinero|pago|platica)|quien me (asegura|garantiza)|que me (asegura|garantiza)|que garantia|sin (tener )?(ningun )?soporte|me (van a )?tumba\w*|tumbad\w*|ladron\w*|fraude\w*|son reales|es verdad que|no confio|como confio|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber|(algun|unos?) ejemplos?|ejemplos? de (lo|los|trabajos)|(algunos|los) (que|q) (has|han) hecho)\b/.test(n);
 }
 
 // Ya no quiere / pide que no le escriban
@@ -1539,6 +1565,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

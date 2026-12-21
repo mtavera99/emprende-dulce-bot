@@ -158,6 +158,25 @@ class WhatsAppService {
     }
   }
 
+  // 21-dic: nota de voz grabada por el dueño (OGG/Opus, como las de WhatsApp)
+  async sendAudio(to, audioUrl) {
+    if (!this.getConfigured()) {
+      console.warn(`[WA DEV] Simulación envío audio a ${to}: ${audioUrl}`);
+      return { messages: [{ id: `wamid.sim_${Date.now()}` }] };
+    }
+    const payload = { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'audio', audio: { link: audioUrl } };
+    const res = await fetchConReintento(this.getApiUrl(), {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${this.getAccessToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Meta HTTP ${res.status}: ${errText.slice(0, 200)}`);
+    }
+    return await res.json();
+  }
+
   async sendDocument(to, documentUrl, filename, caption = '') {
     if (!this.getConfigured()) {
       console.warn(`[WA DEV] Simulación envío documento a ${to}: ${filename}`);

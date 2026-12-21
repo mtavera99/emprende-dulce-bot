@@ -210,7 +210,7 @@ const store = {
     return conversations[phone];
   },
 
-  agregarMensaje(phone, { from, text, type = 'text', mediaUrl = null, wamid = null, timestamp = Date.now() }) {
+  agregarMensaje(phone, { from, text, type = 'text', mediaUrl = null, wamid = null, mediaId = null, timestamp = Date.now() }) {
     const conv = store.obtenerConversacion(phone);
     if (!conv.messages) conv.messages = [];
 
@@ -231,6 +231,7 @@ const store = {
       wamid,
       timestamp
     };
+    if (mediaId) msgObj.mediaId = mediaId; // 21-dic: para recuperar notas de voz (audios del dueño)
 
     conv.messages.push(msgObj);
 
@@ -273,6 +274,11 @@ const store = {
   // --------------------------------------------------------------------------
   // Pedidos y Ventas
   // --------------------------------------------------------------------------
+  // 21-dic: compras reales (pedidos verificados o entregados) para decirle al cliente cuántas van
+  contarCompras() {
+    return Object.values(orders).filter((o) => o.status === 'VERIFICADO' || o.status === 'ENTREGADO').length;
+  },
+
   todosLosPedidos() {
     return Object.values(orders).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   },

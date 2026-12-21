@@ -5,6 +5,8 @@ const accesos = require('./accesos');
 const kits = require('./kits');
 const internacional = require('./internacional');
 const aporte = require('./aporte');
+const audiosDueno = require('./audiosDueno');
+const resenas = require('./resenas');
 
 // 20-dic: plantillas HSM que piden el nombre ("Hola {{1}}"): tras el primer rechazo #132000 se mandan con él de una
 const pidenNombre = new Set();
@@ -151,6 +153,7 @@ async function _ejecutarSeguimientos() {
         await waService.sendTextMessage(phone, textoKit);
         store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${textoKit}`, type: 'text' });
         store.registrarSeguimientoEnviado(phone, paso);
+        if (paso === 1) await audioSeguimiento1(phone);
         console.log(`[SEGUIMIENTO] Paso ${paso} (kit ${producto}) enviado a +${phone}`);
         continue;
       }
@@ -186,6 +189,7 @@ async function _ejecutarSeguimientos() {
       store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${texto}`, type: 'text' });
       store.registrarSeguimientoEnviado(phone, paso);
       console.log(`[SEGUIMIENTO] Paso ${paso} enviado a +${phone}`);
+      if (paso === 1) await audioSeguimiento1(phone);
     } catch (err) {
       console.error(`[SEGUIMIENTO ERROR] Falló envío a +${phone}:`, err.message);
     }
@@ -316,6 +320,21 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
   }
 }
 
+// 21-dic: después del seguimiento 1, la nota de voz del dueño (mitad de los clientes, ver audiosDueno.js)
+async function audioSeguimiento1(phone) {
+  const lead = store.getLead(phone) || {};
+  const conCuentas = lead.status === 'ESPERA_PAGO' || ((store.obtenerConversacion(phone) || {}).messages || []).some((m) => m.from === 'bot' && /Nequi \/ Llave/.test(m.text || ''));
+  const clave = conCuentas ? 'cuentas' : lead.muestraEnviada ? 'muestra' : null;
+  if (clave) await audiosDueno.enviar(waService, phone, clave);
+}
+
+// 21-dic: reseña a los compradores (2 a 20 h después de pagar)
+async function _ejecutarPedirResena(ahora = Date.now()) {
+  if (!ACTIVO) return;
+  const n = await resenas.pedirPendientes(waService, ahora);
+  if (n) console.log(`[RESEÑA] Pedida a ${n} compradores`);
+}
+
 // Iniciar cron / intervalo en segundo plano (cada 5 minutos; la prueba se revisa cada minuto)
 function iniciarScheduler(intervaloMs = 5 * 60 * 1000) {
   console.log(`[SEGUIMIENTO] Scheduler iniciado (revisa cada ${intervaloMs / 60000} minutos).`);
@@ -328,6 +347,7 @@ function iniciarScheduler(intervaloMs = 5 * 60 * 1000) {
     ejecutarSeguimientoPruebas().catch(err => console.error('[SEGUIMIENTO PRUEBA CRON ERROR]:', err));
     ejecutarRescate15().catch(err => console.error('[RESCATE CRON ERROR]:', err));
     ejecutarRecordatorioPago().catch(err => console.error('[RECORDATORIO PAGO CRON ERROR]:', err));
+    ejecutarPedirResena().catch(err => console.error('[RESEÑA CRON ERROR]:', err));
   }, 60 * 1000);
 }
 
@@ -335,12 +355,14 @@ const ejecutarSeguimientos = unaALaVez('seguimientos', _ejecutarSeguimientos);
 const ejecutarSeguimientoPruebas = unaALaVez('pruebas', _ejecutarSeguimientoPruebas);
 const ejecutarRescate15 = unaALaVez('rescate15', _ejecutarRescate15);
 const ejecutarRecordatorioPago = unaALaVez('recordatorioPago', _ejecutarRecordatorioPago);
+const ejecutarPedirResena = unaALaVez('pedirResena', _ejecutarPedirResena);
 
 module.exports = {
   ejecutarSeguimientos,
   ejecutarSeguimientoPruebas,
   ejecutarRescate15,
   ejecutarRecordatorioPago,
+  ejecutarPedirResena,
   textoPrueba,
   iniciarScheduler
 };

@@ -10,6 +10,8 @@ const planes = require('./planes');
 const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
+const audiosDueno = require('./audiosDueno');
+const resenas = require('./resenas');
 const aporte = require('./aporte');
 const cambio = require('./cambioProducto');
 
@@ -130,7 +132,7 @@ class ConversationFlow {
         const img = await this.descargarYGuardarImagen(phone, message.image);
         store.agregarMensaje(phone, { from: 'cliente', text: '📷 [Comprobante/Imagen]' + (message.image?.caption ? ` ${message.image.caption}` : ''), type: 'image', mediaUrl: img.url });
       } else if (message.type === 'audio' || message.type === 'voice') {
-        store.agregarMensaje(phone, { from: 'cliente', text: '🎙️ [Nota de voz recibida]', type: 'audio' });
+        store.agregarMensaje(phone, { from: 'cliente', text: '🎙️ [Nota de voz recibida]', type: 'audio', mediaId: (message.audio || message.voice || {}).id || null });
       }
       return;
     }
@@ -603,6 +605,17 @@ class ConversationFlow {
   async handleTextMessage(phone, rawText, message = null) {
     const text = String(rawText || '').trim();
     const settings = this.getSettings();
+    // 21-dic: respuesta del comprador a "¿qué te pareció?" (reseña) y al permiso para compartirla
+    const leadR = store.getLead(phone) || {};
+    if (leadR.resena && ['pedida', 'permiso'].includes(leadR.resena.estado) && this.esComprador(phone)) {
+      const r = resenas.atender(phone, text);
+      if (r && r.botones) {
+        await waService.sendButtons(phone, r.texto, r.botones);
+        store.agregarMensaje(phone, { from: 'bot', text: `${r.texto}\n[Botones: ${r.botones.map((x) => x.title).join(' | ')}]`, type: 'interactive' });
+        return true;
+      }
+      if (r) return await this.decir(phone, r.texto);
+    }
     const cambiado = await this.atenderCambio(phone, text, message);
     if (cambiado) return cambiado;
     const producto = this.detectarProducto(phone, text.toLowerCase(), message);
@@ -1078,12 +1091,22 @@ class ConversationFlow {
   async responderDesconfianza(phone, producto) {
     const lead = store.getLead(phone) || {};
     if (!lead.muestraEnviada) {
-      await this.decir(phone, ventas.textoConfianza(producto));
-      return await this.enviarMuestra(phone, producto, { sinIntro: true });
+      await this.decir(phone, ventas.textoConfianza(producto, store.contarCompras()));
+      const r = await this.enviarMuestra(phone, producto, { sinIntro: true });
+      await audiosDueno.enviar(waService, phone, 'desconfianza');
+      return r;
     }
-    return await this.decir(phone,
-      `Te entiendo 🙏 Arriba tienes la muestra gratis 👆 ábrela y revísala con calma antes de decidir.\n\n` +
-      `El pago va a nombre de ${this.getSettings().nequiTitular || 'Manuel Tavera'} y apenas envías la captura del comprobante te llega tu enlace personal por este chat. Si tienes cualquier problema con la descarga, aquí te respondemos.`);
+    // 21-dic: ya vio la muestra → cómo funciona el pago, compras reales, tarjeta/PSE y reseñas reales con permiso
+    const intl = internacional.esInternacional(phone, producto, lead);
+    const r = await this.decir(phone, ventas.textoConfianzaPago({
+      titular: this.getSettings().nequiTitular || 'Manuel Tavera',
+      compras: store.contarCompras(),
+      link: intl ? '' : ventas.linkPago(producto, lead.plan),
+      monto: ventas.precioDe(lead),
+      resenas: resenas.textoMostrar(producto, lead.guia)
+    }));
+    await audiosDueno.enviar(waService, phone, 'desconfianza');
+    return r;
   }
 
   // Envía la muestra gratis en PDF (abre directo en el celular) y después pregunta por la compra
@@ -2473,6 +2496,7 @@ Sofía:`;
     // Botones del flujo Upsell
     if (btnId.startsWith('elige_')) return await this.elegirDeLista(phone, btnId);
     if (btnId === 'cambio_si' || btnId === 'cambio_no') return await this.responderCambio(phone, btnId === 'cambio_si');
+    if (btnId === 'resena_si' || btnId === 'resena_no') { const r = resenas.atender(phone, btnId === 'resena_si' ? 'si' : 'no'); if (r) return await this.decir(phone, r.texto); return; }
     if (btnId === 'aporte_master_si') return await this.aceptarMasterAporte(phone);
     if (btnId === 'aporte_master_no') { store.saveLead(phone, { ofertaMasterRespuesta: 'no' }); return await this.decir(phone, '¡Listo! 🙌 Disfruta tus moldes. Si más adelante quieres el Master, me escribes «master».'); }
     if (btnId === 'btn_upsell_si') {
@@ -2549,7 +2573,7 @@ Sofía:`;
         const text = resTrans.text.trim();
         console.log(`[FLOW] 🎙️ Audio de +${phone} transcrito con éxito: "${text}"`);
         // Registrar en el chat lo que dijo el cliente con ícono de audio para que se vea claro en el panel
-        store.agregarMensaje(phone, { from: 'cliente', text: `🎙️ "${text}"`, type: 'audio' });
+        store.agregarMensaje(phone, { from: 'cliente', text: `🎙️ "${text}"`, type: 'audio', mediaId });
 
         // Procesar como texto normal para que responda con toda la lógica del guión de ventas.
         // Si algo falla después de transcribir, no es culpa del audio: no se le dice al cliente que no se escuchó.
@@ -2564,7 +2588,7 @@ Sofía:`;
 
       // Audio sin voz clara o falla de la transcripción: se pide por escrito UNA vez y el operador lo ve en el panel
       console.warn(`[FLOW] Audio de +${phone} sin transcribir:`, resTrans.error || 'inaudible');
-      store.agregarMensaje(phone, { from: 'cliente', text: resTrans.inaudible ? '🎙️ [Nota de voz sin voz clara]' : `🎙️ [Nota de voz sin transcribir: ${String(resTrans.error || '').slice(0, 80)}]`, type: 'audio' });
+      store.agregarMensaje(phone, { from: 'cliente', text: resTrans.inaudible ? '🎙️ [Nota de voz sin voz clara]' : `🎙️ [Nota de voz sin transcribir: ${String(resTrans.error || '').slice(0, 80)}]`, type: 'audio', mediaId });
       store.marcarAtendido(phone, false);
       const msgInaudible = 'No pude escuchar bien tu nota de voz 🙈 ¿Me la escribes por aquí? Así te respondo enseguida.';
       const ult = this.ultimoDelBot(phone);
@@ -2575,7 +2599,7 @@ Sofía:`;
       await this.decir(phone, msgInaudible);
     } catch (err) {
       console.error(`[FLOW ERROR] Error al procesar audio de +${phone}:`, err.message);
-      store.agregarMensaje(phone, { from: 'cliente', text: '🎙️ [Error al descargar/procesar audio]', type: 'audio' });
+      store.agregarMensaje(phone, { from: 'cliente', text: '🎙️ [Error al descargar/procesar audio]', type: 'audio', mediaId });
 
       const msgFallo = '¡Hola! No alcancé a reproducir tu audio 🙈 ¿Me podrías escribir por aquí qué duda tienes para ayudarte de inmediato?';
       try {

@@ -588,6 +588,36 @@ app.get('/guias/:slug/:archivo', (req, res) => {
   res.sendFile(f);
 });
 
+// 21-dic: notas de voz del dueño (claves: desconfianza, cuentas, muestra)
+//   curl -X POST -H "x-panel-token: …" --data-binary @audio.ogg https://…/api/audios/desconfianza
+//   POST /api/audios/<clave>/desde-chat/<teléfono>?n=1  → toma la nota de voz n (1 = la última) que esa persona le mandó al bot
+app.get('/api/audios', authPanel, (req, res) => res.json(require('./audiosDueno').lista()));
+app.post('/api/audios/:clave', authPanel, express.raw({ type: () => true, limit: '10mb' }), (req, res) => {
+  try { res.json({ ok: true, ...require('./audiosDueno').guardar(req.params.clave, req.body) }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+app.post('/api/audios/:clave/desde-chat/:id', authPanel, async (req, res) => {
+  try {
+    const ad = require('./audiosDueno');
+    if (!ad.valida(req.params.clave)) return res.status(400).json({ ok: false, error: 'clave inválida' });
+    const phone = String(req.params.id).replace(/\D/g, '');
+    const audios = ((store.obtenerConversacion(phone) || {}).messages || []).filter((m) => m.from === 'cliente' && m.mediaId);
+    const n = Math.max(1, Number(req.query.n) || 1);
+    const m = audios[audios.length - n];
+    if (!m) return res.status(404).json({ ok: false, error: `ese chat no tiene la nota de voz ${n} (tiene ${audios.length})` });
+    const media = await waService.downloadMedia(m.mediaId);
+    res.json({ ok: true, ...ad.guardar(req.params.clave, media.buffer), mime: media.mimeType });
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+app.delete('/api/audios/:clave', authPanel, (req, res) => { require('./audiosDueno').borrar(req.params.clave); res.json({ ok: true }); });
+app.get('/audios/:archivo', (req, res) => {
+  const f = require('./audiosDueno').ruta(String(req.params.archivo).replace(/\.ogg$/, ''));
+  if (!f || !fs.existsSync(f)) return res.status(404).end();
+  res.set('Content-Type', 'audio/ogg');
+  res.sendFile(f);
+});
+// 21-dic: reseñas de compradores (las que dieron permiso se pueden mostrar a quien desconfía)
+app.get('/api/resenas', authPanel, (req, res) => res.json(require('./resenas').todas()));
+
 app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');
   const nuevo = String(req.body?.producto || req.query.producto || '').trim();

@@ -299,7 +299,9 @@ const piex = (guia, n) => `<div class="piex"><div class="l"><span>© ${esc(guia.
 // "92 grados centígrados" sale como "92 °C", "30 grados" como "30°" y "256 GB" completo (antes salían "92 g" y "256 G")
 function datoGrande(txt) {
   const m = String(txt || '').match(/(\d+(?:[.,]\d+)?(?:\s?-\s?\d+)?\s?(?:%|horas|semanas|días|litros|gramos|grados (?:centígrados|celsius)|grados|[GMT]B(?!\/)|g|°C|meses|años|aves)(?![a-záéíóúñ]))/i);
-  return m ? m[1].replace(/\s?-\s?/, '-').replace(/\s?grados (?:centígrados|celsius)/i, ' °C').replace(/\s?grados/i, '°') : '';
+  // "-18 °C" conserva el signo (antes salía "18 °C")
+  const bajoCero = m && /(?:°C|grados)/i.test(m[1]) && /(?:^|[\s(*])[-−–]\s?$/.test(String(txt).slice(0, m.index)) ? '-' : '';
+  return m ? bajoCero + m[1].replace(/\s?-\s?/, '-').replace(/\s?grados (?:centígrados|celsius)/i, ' °C').replace(/\s?grados/i, '°') : '';
 }
 
 const SVG = {

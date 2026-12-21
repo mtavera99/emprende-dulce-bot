@@ -970,7 +970,8 @@ class ConversationFlow {
       if (!lead.muestraEnviada && step !== 'DATOS_PAGO_ENVIADOS') {
         const ultM = this.ultimoDelBot(phone);
         const tx = (ultM && ultM.text) || '';
-        if (/Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return await this.enviarMuestra(phone, producto);
+        // 21-dic: también "¿Quieres ver primero una muestra gratis?" de la presentación de la guía
+        if (/Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis|muestra gratis\?|ver primero una muestra/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return await this.enviarMuestra(phone, producto);
       }
       if (step === 'DATOS_PAGO_ENVIADOS') {
         const ult = this.ultimoDelBot(phone);
@@ -1310,9 +1311,18 @@ Sofía:`;
         store.saveLead(phone, { aporteCuentasAt: Date.now() });
         return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), lead));
       }
+      // 21-dic: si el cliente pregunta, reclama o cuenta su caso, no se le mandan las cuentas aunque la IA lo pida
+      const sinCuentas = ventas.noEsMomentoDeCuentas(userText);
+      const respuestaSinCuentas = () => `Te explico 🙌 Lo que vendemos es material digital en PDF (*${cambio.nombre(lead.producto, lead.guia)}*) que te llega por este chat; no es una asesoría personalizada.\n\n¿Qué duda tienes? Con gusto te la resuelvo antes de que decidas.`;
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
-        console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
-        return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
+        if (sinCuentas) {
+          console.warn(`[FLOW IA] La IA pidió las cuentas, pero +${phone} está preguntando o contando su caso: no se envían.`);
+          aiText = aiText.split(MARCA_PAGO).join('').trim();
+          if (!limpiarRespuestaIA(aiText, cand.finishReason)) return await this.decir(phone, respuestaSinCuentas());
+        } else {
+          console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
+          return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
+        }
       }
       // 20-dic: la IA entendió que pide otro producto: se le pregunta cuál quiere (nunca se cambia solo por lo que diga la IA)
       const otro = !opciones.aporte && !intl ? cambio.leerMarca(aiText) : null;
@@ -1330,12 +1340,15 @@ Sofía:`;
         if (previos.some((m) => ventas.ofreceDatosPago(m.text || ''))) {
           // Si el cliente hizo una pregunta, se responde sin volver a ofrecer los datos (no se le mandan cuentas a una duda)
           const sinOferta = ventas.quitarOfertaDatos(aiText);
-          if ((!opciones.pregunta && ventas.aceptaDatosPago(userText)) || !sinOferta) {
+          if (!sinOferta && ventas.noEsMomentoDeCuentas(userText, true)) aiText = respuestaSinCuentas();
+          else if ((!opciones.pregunta && ventas.aceptaDatosPago(userText)) || !sinOferta) {
             console.warn(`[FLOW IA] Iba a preguntar otra vez por los datos a +${phone}; se envían.`);
             return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
           }
-          console.warn(`[FLOW IA] Pregunta de +${phone} respondida sin repetir la oferta de datos.`);
-          aiText = sinOferta;
+          else {
+            console.warn(`[FLOW IA] Pregunta de +${phone} respondida sin repetir la oferta de datos.`);
+            aiText = sinOferta;
+          }
         } else store.saveLead(phone, { step: 'DATOS_OFRECIDOS' });
       }
       if (!opciones.comprador) {

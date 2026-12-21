@@ -1237,9 +1237,10 @@ function preguntaNoEsPago(texto) {
 function esPedidoPago(texto) {
   const n = normalizar(texto);
   if (preguntaNoEsPago(texto)) return false;
-  return /\b(datos|dato|numero|cuenta|llave)\b.*\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
-    /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.*\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
-    /\b(como|donde|a donde|a que numero|a cual)\b.*\b(pago|pagar|pagarle|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo|envio|enviar|enviarle|embiar|embiarle|mando|mandar|mandarle|deposito|depositar|giro|girar|paso|pasar)\b/.test(n) ||
+  // 21-dic: las palabras tienen que ir cerca ("él ya sabe los datos míos… apenas me trae los documentos le pago" no pide las cuentas)
+  return /\b(datos|dato|numero|cuenta|llave)\b.{0,40}\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
+    /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.{0,40}\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
+    /\b(como|donde|a donde|a que numero|a cual)\b.{0,40}\b(pago|pagar|pagarle|pagarla|pagarlo|comprarla|comprarlos|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo|envio|enviar|enviarle|embiar|embiarle|mando|mandar|mandarle|deposito|depositar|giro|girar|paso|pasar)\b/.test(n) ||
     /\b(quiero|voy a)\s+(comprar|pagar|adquirir|consignar|transferir)/.test(n) ||
     /^(por )?(nequi|daviplata|bre b|llave)$/.test(n) ||
     // "saque número le envío", "páseme el número", "deme la cuenta", "cuál es el número"
@@ -1294,7 +1295,26 @@ function aceptaDatosPago(texto) {
   if (!n || esRechazo(texto) || esDesconfianza(texto) || esDespedida(texto) || /^no\b/.test(n)) return false;
   if (n.split(' ').length > 8 || /[?¿]/.test(String(texto)) || preguntaNoEsPago(texto)) return false;
   if (esAfirmacion(texto) || esPedidoPago(texto)) return true;
-  return /\b(si+|quiero|dale|listo|ok\w*|bueno|hagale|de una|como|claro|porfa\w*|favor|envie\w*|mande\w*|pase\w*|numero|nequi|daviplata|cuenta|perfecto|va|vale|ya|ahora|ahorita|comprar|compro|pago|pagar)\b/.test(n);
+  // 21-dic: una pregunta sin signo ("Y todo el plan como es", "que trae") no acepta los datos; "o cómo" sí
+  if (/^(o |y )?como$/.test(n)) return true;
+  if (/^(y |pero |entonces )?(como|que|cual|cuales|cuanto|cuantos|cuando|donde|por que|porque)\b/.test(n)) return false;
+  return /\b(si+|quiero|dale|listo|ok\w*|bueno|hagale|de una|claro|porfa\w*|favor|envie\w*|mande\w*|pase\w*|numero|nequi|daviplata|cuenta|perfecto|va|vale|ya|ahora|ahorita|comprar|compro|pago|pagar)\b/.test(n);
+}
+
+// 21-dic: el cliente pregunta, reclama o cuenta su caso (audios largos): no es momento de mandarle las cuentas aunque la IA lo pida
+// `soloFuerte`: solo reclamo, asesoría o relato largo (una pregunta suelta no cuenta)
+function noEsMomentoDeCuentas(texto, soloFuerte = false) {
+  const n = normalizar(texto);
+  if (!n || esPedidoPago(texto) || esAvisoPago(texto)) return false;
+  if (soloFuerte) return /\b(asesoria|asesor juridico|abogad\w*|demanda\w*|mi caso|no entiendo|como asi|me estan cobrando|me van a cobrar|(hay|toca) que (\w+ )?pag\w*)\b/.test(n) || n.split(' ').length > 30;
+  if (/\b(asesoria|asesor juridico|abogad\w*|demanda\w*|mi caso|no entiendo|como asi|me estan cobrando|me van a cobrar|(hay|toca) que (\w+ )?pag\w*|que es eso|que es esto|para que sirve)\b/.test(n)) return true;
+  // Pregunta corta con ganas de comprar ("lo quiero, ¿cómo hago?", "¿por Nequi?"): sí se mandan
+  if (n.split(' ').length <= 15 && /\b(comprar\w*|compro|adquir\w*|pagar\w*|pago|nequi|daviplata|transfer\w*|consign\w*|lo quiero|la quiero|los quiero|me interesa|me la llevo|me lo llevo)\b/.test(n)) return false;
+  if (n.split(' ').length <= 25 && /\bquiero (la|las|el|los|esa|ese|esta|este) (guia|guias|plan|kit|pack|paquete|libro|curso)\b/.test(n)) return false;
+  // El saludo "¿cómo están?" no cuenta como pregunta
+  const sinSaludo = String(texto).replace(/¿?\s*(c[oó]mo (est[aá]s|est[aá]n|est[aá]|vas|va|le va|te va)|qu[eé] tal)\s*\??/gi, ' ');
+  if (/[?¿]/.test(sinSaludo)) return true;
+  return n.split(' ').length > 30;
 }
 
 // Pide ver el producto: fotos, catálogo, ejemplo, muestra
@@ -1519,6 +1539,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, esPedidoMuestra, esDesconfianza, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

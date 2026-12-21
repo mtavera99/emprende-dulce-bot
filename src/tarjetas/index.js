@@ -41,9 +41,11 @@ const dobleCheck = (x, y, color = '#53bdeb') =>
   `<path d="M${x} ${y + 9} l6 6 l12 -14 M${x + 9} ${y + 15} l3 0 l12 -14" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 // Número del cliente con casi todos los dígitos ocultos: +57 3** *** **42
-function mascara(phone) {
+// `todo`: sin ningún dígito propio (a quien autorizó compartir su comentario se le prometió "sin tu número")
+function mascara(phone, todo = false) {
   const d = String(phone || '').replace(/\D/g, '');
   if (d.length < 8) return 'Cliente';
+  if (todo) return d.startsWith('57') && d.length === 12 ? '+57 3** *** ****' : '+** *** *** ****';
   if (d.startsWith('57') && d.length === 12) return `+57 ${d[2]}** *** **${d.slice(-2)}`;
   return `+${d.slice(0, Math.max(1, d.length - 9))} *** *** **${d.slice(-2)}`;
 }
@@ -51,7 +53,7 @@ function mascara(phone) {
 function svg(d) {
   const titulo = sinEmojis(d.titulo || 'Guía Visual PDF');
   const tituloL = lineas(titulo, 30, 3);
-  const respuesta = d.respuesta ? lineas(sinEmojis(d.respuesta), 30, 2) : null;
+  const respuesta = !!d.respuesta;
   const min = d.min && d.min <= 60 ? d.min : null;
   const cover = d.cover ? `data:image/jpeg;base64,${d.cover.toString('base64')}` : null;
   const X0 = 60, X1 = W - 60; // pantalla del chat
@@ -68,7 +70,7 @@ function svg(d) {
   <circle cx="${X0 + 128}" cy="${top + 63}" r="34" fill="#cfd8dc"/>
   <circle cx="${X0 + 128}" cy="${top + 53}" r="13" fill="#ffffff"/>
   <path d="M${X0 + 104} ${top + 88} a24 20 0 0 1 48 0 z" fill="#ffffff"/>
-  <text x="${X0 + 180}" y="${top + 57}" font-family="Inter" font-weight="600" font-size="31" fill="#ffffff">${esc(mascara(d.telefono))}</text>
+  <text x="${X0 + 180}" y="${top + 57}" font-family="Inter" font-weight="600" font-size="31" fill="#ffffff">${esc(mascara(d.telefono, !!d.comentario))}</text>
   <text x="${X0 + 180}" y="${top + 92}" font-family="Inter" font-size="22" fill="#cde7e1">en línea</text>
   <rect x="${X1 - 168}" y="${top + 50}" width="34" height="26" rx="5" fill="none" stroke="#fff" stroke-width="3.5"/>
   <path d="M${X1 - 132} ${top + 58} l14 -8 v26 l-14 -8 z" fill="#fff"/>
@@ -139,16 +141,39 @@ function svg(d) {
   ${ticks(bx + bw - 50, y + dh - 36)}`);
   y += dh + 26;
 
-  // --- respuesta real del cliente ---
-  if (respuesta) {
-    const rw = 52 + Math.max(...respuesta.map((t) => t.length)) * 16.5 + 130;
-    const rh = 34 + respuesta.length * 40 + 8;
+  const burbuja = (texto, ms) => {
+    const l = lineas(sinEmojis(texto), 30, 2);
+    const rw = Math.min(52 + Math.max(...l.map((t) => t.length)) * 16.5 + 130, 640);
+    const rh = 34 + l.length * 40 + 8;
     partes.push(`
-  <rect x="${fx}" y="${y}" width="${Math.min(rw, 640)}" height="${rh}" rx="16" fill="#ffffff"/>
+  <rect x="${fx}" y="${y}" width="${rw}" height="${rh}" rx="16" fill="#ffffff"/>
   <path d="M${fx} ${y + 18} q-16 -14 -22 -18 h36 z" fill="#ffffff"/>
-  ${respuesta.map((t, i) => `<text x="${fx + 26}" y="${y + 50 + i * 40}" font-family="Inter" font-size="29" fill="#111b21">${esc(t)}</text>`).join('')}
-  <text x="${fx + Math.min(rw, 640) - 20}" y="${y + rh - 14}" text-anchor="end" font-family="Inter" font-size="21" fill="#667781">${hora(d.respuestaAt || d.entregaAt)}</text>`);
+  ${l.map((t, i) => `<text x="${fx + 26}" y="${y + 50 + i * 40}" font-family="Inter" font-size="29" fill="#111b21">${esc(t)}</text>`).join('')}
+  <text x="${fx + rw - 20}" y="${y + rh - 14}" text-anchor="end" font-family="Inter" font-size="21" fill="#667781">${hora(ms)}</text>`);
     y += rh + 26;
+  };
+
+  // --- respuesta real del cliente ---
+  if (respuesta) burbuja(d.respuesta, d.respuestaAt || d.entregaAt);
+
+  // --- comentario que el cliente autorizó compartir: la pregunta que se le hizo y lo que contestó ---
+  if (d.comentario) {
+    if (diaCO(d.comentarioAt) !== diaCO(d.entregaAt)) {
+      const c2 = fechaLarga(d.comentarioAt, d.ahora).toUpperCase();
+      const w2 = 40 + c2.length * 15;
+      partes.push(`<rect x="${W / 2 - w2 / 2}" y="${y}" width="${w2}" height="46" rx="12" fill="#e1f3fb"/><text x="${W / 2}" y="${y + 31}" text-anchor="middle" font-family="Inter" font-weight="600" font-size="22" fill="#54656f">${esc(c2)}</text>`);
+      y += 46 + 24;
+    }
+    const pw = 520, ph = 128, px = X1 - 40 - pw;
+    partes.push(`
+  <rect x="${px}" y="${y}" width="${pw}" height="${ph}" rx="16" fill="#d9fdd3"/>
+  <path d="M${px + pw} ${y + 18} q16 -14 22 -18 h-36 z" fill="#d9fdd3"/>
+  <text x="${px + 28}" y="${y + 48}" font-family="Inter" font-size="28" fill="#111b21">¿Ya pudiste abrir tu guía?</text>
+  <text x="${px + 28}" y="${y + 88}" font-family="Inter" font-size="28" fill="#111b21">¿Qué te pareció?</text>
+  <text x="${px + pw - 58}" y="${y + ph - 16}" text-anchor="end" font-family="Inter" font-size="21" fill="#667781">${hora(d.preguntaAt)}</text>
+  ${ticks(px + pw - 50, y + ph - 36)}`);
+    y += ph + 26;
+    burbuja(d.comentario, d.comentarioAt);
   }
 
   const chatFin = y + 10;
@@ -219,7 +244,20 @@ function detalle(pedido, store) {
   return { pagoAt, entregaAt, min, respuesta, respuestaAt };
 }
 
-// Últimas entregas reales de guías con portada (una por guía), más nuevas primero
+// Comentario que el cliente autorizó compartir con el botón "Sí, compártanlo" (21-dic; ya no se piden)
+function comentarioAutorizado(phone, store) {
+  const conv = (store.obtenerConversacion(phone) || {}).messages || [];
+  const iSi = conv.findIndex((m) => m.from === 'cliente' && /S[ií], comp[aá]rtanlo/i.test(m.text || ''));
+  if (iSi < 0) return null;
+  const iP = conv.findIndex((m, i) => i < iSi && m.from !== 'cliente' && /\[PIDE RESEÑA\]/.test(m.text || ''));
+  if (iP < 0) return null;
+  const m = conv.slice(iP + 1, iSi).find((x) => x.from === 'cliente' && (!x.type || x.type === 'text'));
+  const texto = m && respuestaSegura(m.text);
+  return texto ? { comentario: texto, comentarioAt: m.timestamp, preguntaAt: conv[iP].timestamp } : null;
+}
+
+// Últimas entregas reales de guías con portada (una por guía), más nuevas primero.
+// La que trae un comentario autorizado va siempre de primera.
 function recientes(store, n = 2) {
   const cat = require('../guias/catalogo');
   const vistas = new Set();
@@ -227,7 +265,9 @@ function recientes(store, n = 2) {
   const pedidos = store.todosLosPedidos()
     .filter((p) => (p.status === 'VERIFICADO' || p.status === 'ENTREGADO') && p.verifiedAt && !p.aporte && (Number(p.amount) || 0) >= 10000)
     .sort((a, b) => b.verifiedAt - a.verifiedAt);
-  for (const p of pedidos) {
+  const conComentario = pedidos.map((p) => ({ p, c: comentarioAutorizado(p.phone, store) })).filter((x) => x.c);
+  const elegido = conComentario.length ? conComentario[0] : null;
+  for (const p of elegido ? [elegido.p, ...pedidos.filter((x) => x !== elegido.p)] : pedidos) {
     if (out.length >= n) break;
     const slug = p.guia || (p.producto === 'guias' ? (store.getLead(p.phone) || {}).guia : null);
     const g = slug && cat.get(slug);
@@ -235,7 +275,7 @@ function recientes(store, n = 2) {
     const det = detalle(p, store);
     if (!det.pagoAt) continue; // sin comprobante en el chat (aprobado a mano): no se muestra
     vistas.add(slug);
-    out.push({ id: p.id, titulo: g.titulo, slug, telefono: p.phone, ...det });
+    out.push({ id: p.id, titulo: g.titulo, slug, telefono: p.phone, ...det, ...(elegido && p === elegido.p ? elegido.c : {}) });
   }
   return out;
 }
@@ -249,7 +289,7 @@ function urls(store, host, n = 2) {
   fs.mkdirSync(d, { recursive: true });
   const cat = require('../guias/catalogo');
   return recientes(store, n).map((e) => {
-    const nombre = crypto.createHash('sha1').update(`${e.id}|${e.respuesta || ''}|${Math.floor(compras / 10)}|${fechaLarga(e.entregaAt)}|v2`).digest('hex').slice(0, 20) + '.png';
+    const nombre = crypto.createHash('sha1').update(`${e.id}|${e.respuesta || ''}|${e.comentario || ''}|${Math.floor(compras / 10)}|${fechaLarga(e.entregaAt)}|v3`).digest('hex').slice(0, 20) + '.png';
     const f = path.join(d, nombre);
     if (!fs.existsSync(f)) {
       const png = render({ ...e, compras, cover: fs.readFileSync(cat.ruta(e.slug, 'portada.jpg')), paginas: '60 páginas' });
@@ -265,4 +305,4 @@ function ruta(nombre) {
   return fs.existsSync(f) ? f : null;
 }
 
-module.exports = { render, svg, mascara, respuestaSegura, detalle, recientes, urls, ruta, horaCO, fechaLarga };
+module.exports = { render, svg, mascara, respuestaSegura, detalle, comentarioAutorizado, recientes, urls, ruta, horaCO, fechaLarga };

@@ -304,6 +304,7 @@ const TTL = 6 * 60 * 60 * 1000;
 
 function generarPdf(producto, datos) {
   const D = require(`./${producto}/documentos`);
+  if (datos.ejemplo && D.ejemploLleno) return D.ejemploLleno({ nombre: datos.nombre, nit: datos.nit });
   if (producto === 'fotomultas') return D.muestra({ nombre: datos.nombre, cedula: datos.cedula, placa: datos.placa });
   if (producto === 'arriendos') return D.muestra({ nombre: datos.nombre, cedula: datos.cedula, direccion: datos.direccion || '' });
   return D.muestra({ nombre: datos.nombre, nit: datos.nit, rnt: datos.rnt || '', reps: datos.reps || '' });
@@ -312,7 +313,7 @@ function generarPdf(producto, datos) {
 function nombreArchivo(producto, datos) {
   const base = String(datos.placa || datos.nombre || 'Muestra').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
   const pref = { sanidad: 'Planilla_Recepcion', bioseguridad: 'Planilla_BIO01', turismo: 'Planilla_TUR01', drogueria: 'Planilla_FAR01', odontologia: 'Planilla_ODO01', fotomultas: 'Diagnostico_Fotomulta', arriendos: 'Acta_Inventario', asambleas: 'Convocatoria_Asamblea', bomberos: 'Lista_Chequeo_Bomberos' }[producto] || 'Muestra';
-  return `${pref}_${base}.pdf`;
+  return `${datos.ejemplo ? 'Ejemplo_lleno' : pref}_${base}.pdf`;
 }
 
 // Guarda los datos y devuelve el enlace temporal (el PDF se genera al pedirlo, no se guarda en disco)

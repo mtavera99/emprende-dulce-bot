@@ -107,6 +107,17 @@ const comprar = (p) => { const o = store.crearPedido(p, { producto: 'guias', mon
   r = await t(p10, 'y si se pierde mi plata');
   check(/^img$/m.test(r) && /Arriba te dejé una entrega real/.test(r) && /checkout\.bold\.co/.test(r), 'ya con muestra: tarjeta + tarjeta/PSE');
 
+  console.log('Tarjeta con el comentario que el cliente autorizó');
+  store.agregarMensaje(p9, { from: 'bot', text: '[PIDE RESEÑA] ¿Qué te pareció?', type: 'text', timestamp: Date.now() + 2000 });
+  store.agregarMensaje(p9, { from: 'cliente', text: 'Si, súper', type: 'text', timestamp: Date.now() + 3000 });
+  check(T.comentarioAutorizado(p9, store) === null, 'sin permiso no se usa');
+  store.agregarMensaje(p9, { from: 'cliente', text: '🔘 ✅ Sí, compártanlo', type: 'interactive', timestamp: Date.now() + 4000 });
+  const ca = T.comentarioAutorizado(p9, store);
+  check(ca && ca.comentario === 'Si, súper', 'con permiso sale tal cual lo escribió');
+  const rc = T.recientes(store, 2);
+  check(rc[0].comentario === 'Si, súper' && T.svg({ ...rc[0] }).includes('+57 3** *** ****') && !T.svg({ ...rc[0] }).includes('**52'), 'va de primera y sin ningún dígito del número');
+  check(T.urls(store, 'https://x', 2)[0] !== u[0], 'se dibuja de nuevo');
+
   console.log('Audio después del seguimiento 1 (con cuentas)');
   const p6 = '573100000962';
   await t(p6, '¡Hola! Quiero más información', '555666');

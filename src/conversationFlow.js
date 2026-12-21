@@ -883,6 +883,11 @@ class ConversationFlow {
     if (pitchYaEnviado && !/[?¿]/.test(text) && /\bquiero (mi |el |la )?(plan|manual|kit|paquete|pack)\b/.test(ventas.normalizar(text)) && !/\b(info|informacion|saber|pregun|duda)\b/.test(ventas.normalizar(text))) {
       return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     }
+    // 21-dic: "¿cómo se llenan?" / "un ejemplo ya lleno" → PDF de ejemplo (antes salían las cuentas o la misma planilla en blanco)
+    if (producto === 'sanidad' && pitchYaEnviado && lead.step !== 'ESPERA_DATOS_MUESTRA' && ventas.pideEjemploLleno(text) && !ventas.esPedidoPago(text)) {
+      const e = await this.enviarEjemploLleno(phone);
+      if (e) return e;
+    }
     // Odontología: preguntas directas sobre Excel / Word / PDF / formato
     if (producto === 'odontologia' && pitchYaEnviado && /\b(excel|execel|exel|xlsx|word|docx|formato|archivos?)\b/.test(ventas.normalizar(text))) {
       return await this.decir(phone, `El *Manual de Bioseguridad, Esterilización y PGIRASA Res. 3100* viene en *Word (.docx) editable* y en *PDF*, y los *6 carteles clínicos + 6 planillas ODO-01 a ODO-06* vienen en *PDF listos para imprimir* con el nombre, NIT y código REPS de tu consultorio odontológico (y en el *Plan Llave en Mano* ya te entregamos 4 meses diligenciados de Autoclave, Esporas, Unidad Dental y RH1).\n\n¿Te envío el enlace para probar gratis tu planilla ODO-01 de Control de Autoclave, o prefieres elegir *1* (Personalizado) o *2* (Llave en Mano)? 🦷`);
@@ -1022,6 +1027,11 @@ class ConversationFlow {
       else if (/bioseguridad|peluquer|barber|u[nñ]as|pgirh|2827/i.test(text) && comprados.has('bioseguridad')) producto = 'bioseguridad';
       else if (/saneamiento|sanidad|planilla|restaurante|negocio/i.test(text) && comprados.has('sanidad')) producto = 'sanidad';
       else if (!comprados.has(producto) || producto === 'helados') producto = comprados.has('muebles') ? 'muebles' : comprados.has('moldes') ? 'moldes' : producto;
+    }
+    if (producto === 'sanidad' && !opciones.producto && ventas.pideEjemploLleno(text)) {
+      store.marcarAtendido(phone, false);
+      const e = await this.enviarEjemploLleno(phone, { comprador: true });
+      if (e) return e;
     }
     if (opciones.producto) producto = opciones.producto; // 20-dic: pidió ese por su nombre (atenderCambio)
     // 16-dic: en guías se reenvía una guía que sí compró (el chat puede estar en otra, p. ej. la 2.ª guía ofrecida sin pagar)
@@ -1703,6 +1713,20 @@ Sofía:`;
     const rK = await this.decir(phone, kits.textoDespuesMuestraChat(producto, datos, ventas.preciosPlanes(conDescuento, producto)));
     await this.audioMuestra(phone);
     return rK;
+  }
+
+  // Planillas de Sanidad ya llenas, de ejemplo, con el nombre del negocio si ya lo dio. comprador = sin precios.
+  async enviarEjemploLleno(phone, { comprador = false } = {}) {
+    const lead = store.getLead(phone) || {};
+    const m = lead.muestraDatos || {};
+    const { url, nombre } = kits.crearEnlace(ventas.host(), 'sanidad', { nombre: m.nombre || 'Tu Negocio', nit: m.nit, ejemplo: true });
+    const ok = await this.enviarDocumento(phone, { url, nombre, caption: 'Ejemplo de planillas ya llenas' });
+    if (!ok) return null;
+    const como = 'Mira 👆 Así se llenan: cada día escribes la fecha, lo que mediste o recibiste y tu firma. En la hoja de temperaturas, por ejemplo, anotas lo que marca el termómetro en la mañana y en la tarde, y si algo sale mal escribes qué hiciste. Los datos de ese PDF son inventados, es solo para que veas cómo queda.';
+    if (comprador) return await this.decir(phone, `${como}\n\nSi te queda duda con alguna planilla, dime cuál y te explico 🙌`);
+    const pp = ventas.preciosPlanes(ventas.precioDe(lead) < ventas.precioNormal('sanidad', lead.plan), 'sanidad');
+    const vale = (id) => ventas.cop((pp.find((x) => x.id === id) || {}).valor || ventas.precioNormal('sanidad', id));
+    return await this.decir(phone, `${como}\n\n📋 *Plan Personalizado* (*${vale('personalizado')}*): las 10 planillas con los datos de tu negocio, para que tú las llenes día a día.\n🔑 *Plan Llave en Mano* (*${vale('llave')}*): además te las dejamos armadas por 4 meses.\n\n¿Te quedó alguna duda?`);
   }
 
   // Muestra los planes de moldes (por ejemplo, desde el enfoque Taller Master o el botón "Ver los 3 planes")

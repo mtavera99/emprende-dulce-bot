@@ -1343,6 +1343,15 @@ function noEsMomentoDeCuentas(texto, soloFuerte = false) {
   return n.split(' ').length > 30;
 }
 
+// 21-dic: pregunta cómo se llenan las planillas o pide una ya llena de ejemplo (Sanidad). "¿Vienen ya diligenciadas?" no cuenta: eso es qué plan las trae.
+function pideEjemploLleno(texto) {
+  const n = normalizar(texto);
+  if (!n || n.split(' ').length > 60) return false;
+  const LL = '(llen\\w*|dilig\\w*)';
+  return new RegExp(`\\b(ejemplo|muestra|muestrario|modelo|guia)\\b.{0,40}\\b${LL}\\b|\\b${LL}\\b.{0,25}\\b(de |un |como )?(ejemplo|muestra|modelo)\\b`).test(n) ||
+    new RegExp(`\\bcomo (es que |es q )?((yo|se|las?|los?|le|les|me|toca|hay que|debo|tengo que|tenemos que|puedo|podemos|voy a|vamos a) ){0,3}${LL}\\b`).test(n);
+}
+
 // Pide ver el producto: fotos, catálogo, ejemplo, muestra
 function esPedidoMuestra(texto) {
   const n = normalizar(texto);
@@ -1565,6 +1574,6 @@ module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
-  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
+  normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoVeMuestra, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

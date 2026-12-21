@@ -87,4 +87,30 @@ function muestra(entrada, formato = 'pdf') {
   return formato === 'svg' ? pdf.paginas[0].svg() : pdf.buffer();
 }
 
-module.exports = { CATALOGO, GRUPOS, doc, permitido, generar, zipTodo, muestra, nombreArchivo };
+// 21-dic: ejemplo ya lleno (recepción y temperaturas) para quien pregunta cómo se llenan las planillas.
+// Los datos son inventados y va marcado como EJEMPLO en cada hoja; el resto de filas queda en blanco.
+function ejemploLleno(entrada = {}) {
+  const d = {
+    nombre: entrada.nombre || 'Tu Negocio', nit: entrada.nit || '__________', direccion: entrada.direccion || 'Dirección del local', ciudad: entrada.ciudad || 'Ciudad', telefono: '__________',
+    encargado: 'Nombre del encargado', proveedores: ['Proveedor de carnes', 'Proveedor de lácteos', 'Plaza de mercado'], refrigeracion: ['Nevera 1'], congelacion: [],
+  };
+  const llenar = (hoja, filas, total) => ({ ...hoja, titulo: `EJEMPLO · ${hoja.titulo}`, periodo: 'EJEMPLO: los datos son inventados',
+    filas: [...filas, ...Array.from({ length: Math.max(0, total - filas.length) }, () => Array(hoja.cols.length).fill(''))] });
+  const rec = llenar(P.FORMATOS.recepcion(d, 'blanco', null, 1)[0], [
+    ['Día 1', '7:30', 'Prov. de carnes', 'Pechuga de pollo', '10 kg', 'L-204 / día 5', 'El del empaque', '3 °C', 'C', 'C', 'C', 'Acepta', 'Firma de quien recibe'],
+    ['Día 1', '8:10', 'Prov. de lácteos', 'Queso campesino', '5 kg', 'L-118 / día 15', 'El del empaque', '4 °C', 'C', 'C', 'C', 'Acepta', 'Firma de quien recibe'],
+    ['Día 2', '6:45', 'Plaza de mercado', 'Tomate y cebolla', '12 kg', 'No aplica', 'No aplica', 'No aplica', 'C', 'C', 'C', 'Acepta', 'Firma de quien recibe'],
+    ['Día 3', '9:20', 'Prov. de carnes', 'Carne molida', '6 kg', 'L-207 / día 6', 'El del empaque', '9 °C', 'NC', 'C', 'C', 'Rechaza', 'Firma de quien recibe'],
+  ], 14);
+  rec.notas = ['Así se lee: el día 3 la carne llegó a 9 °C (máximo 4 °C) y con el empaque roto; por eso se marcó NC y se rechazó. Se devuelve al proveedor y se anota el motivo.', ...rec.notas];
+  const tmp = llenar(P.FORMATOS.temperaturas(d, 'blanco', null)[0], [
+    ['Día 1', '7:15', '3,1 °C', '2:30', '3,6 °C', 'Sí', 'Ninguna', 'Quien la midió', 'Firma'],
+    ['Día 2', '7:20', '2,8 °C', '2:40', '3,4 °C', 'Sí', 'Ninguna', 'Quien la midió', 'Firma'],
+    ['Día 3', '7:10', '3,0 °C', '2:35', '7,2 °C', 'No', 'La puerta quedó mal cerrada. Se cerró y a los 30 min midió 3,9 °C', 'Quien la midió', 'Firma'],
+  ], 14);
+  tmp.campos = [['Equipo', 'Nevera 1'], ['Tipo', 'Refrigeración'], ['Rango permitido', '0 °C a 4 °C']];
+  tmp.notas = ['Así se lee: se mide dos veces al día y se escribe lo que marque el termómetro ese día. Si se sale del rango (día 3), se anota qué se hizo para corregirlo.', ...tmp.notas];
+  return R.planillasPDF(d, [rec, tmp], { titulo: 'Ejemplo de planillas llenas', marca: `${d.nombre} · EJEMPLO para aprender a llenar las planillas · datos inventados` });
+}
+
+module.exports = { ejemploLleno, CATALOGO, GRUPOS, doc, permitido, generar, zipTodo, muestra, nombreArchivo };

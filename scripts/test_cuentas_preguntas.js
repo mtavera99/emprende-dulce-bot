@@ -66,6 +66,20 @@ const CUENTAS = /Estas son las cuentas/;
   r = await t(s, '1');
   check(CUENTAS.test(r), 'elige el plan 1: salen las cuentas');
 
+  console.log('Sanidad: "¿cómo se llenan?" manda el ejemplo ya lleno');
+  for (const x of ['Un ejemplo como se llenaría', '¿Cómo lleno las planillas?', 'Me podrías explicar cómo lleno las planillas de diciembre', 'Y el plan básico como se llena', 'tiene una muestra de una planilla diligenciada?'])
+    check(v.pideEjemploLleno(x), 'pide el ejemplo lleno: ' + x);
+  for (const x of ['Ósea llega todo diligenciado?', 'No entiendo planillas ya diligenciadas?', 'Tienes un ejemplo', '¿Cómo pago?', 'Como llega el plan'])
+    check(!v.pideEjemploLleno(x), 'no lo pide: ' + x);
+  const s2 = '573100000914';
+  await t(s2, '¡Hola! Quiero el plan de saneamiento para mi restaurante');
+  await t(s2, 'Si');
+  await t(s2, 'Restaurante varsovia');
+  r = await t(s2, 'Un ejemplo como se llenaría');
+  check(/doc Ejemplo_lleno_Restaurante_varsovia/.test(r) && /\$49\.900/.test(r) && /\$79\.900/.test(r) && !CUENTAS.test(r), 'llega el PDF de ejemplo con su nombre y los precios, sin cuentas');
+  const pdf = require(R + 'kits').generarPdf('sanidad', { nombre: 'Restaurante varsovia', ejemplo: true });
+  check(pdf.slice(0, 4).toString() === '%PDF', 'el PDF de ejemplo se genera');
+
   console.log(mal ? `\n${mal} mal` : '\n✔ Todo bien');
   process.exit(mal ? 1 : 0);
 })();

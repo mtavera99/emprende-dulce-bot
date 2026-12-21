@@ -106,7 +106,8 @@ const store = {
   driveDe(producto) {
     const s = settings;
     // Sanidad no tiene carpeta: sus documentos se generan para cada negocio
-    if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto)) return '';
+    // Solo los packs viejos tienen carpeta. 21-dic: guías y demás caían en la carpeta de helados (recetas de postres).
+    if (!['helados', 'upsell_helados', 'moldes', 'muebles'].includes(producto)) return '';
     const link = producto === 'moldes' ? s.driveLinkMoldes : producto === 'muebles' ? s.driveLinkMuebles : s.driveLink;
     return String(link || '').trim();
   },

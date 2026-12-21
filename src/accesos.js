@@ -323,9 +323,12 @@ function reservarDescarga(token, clave, tamano = 0, continua = false) {
   if (!a) return { ok: false, motivo: 'no_existe' };
   const d = diaDe(a);
   const veces = d.archivos[clave] || 0;
-  if (!continua && veces >= TOPE_ARCHIVO_DIA) return { ok: false, motivo: 'archivo' };
+  // 21-dic: el visor del celular pide el mismo PDF varias veces seguidas; dentro de 10 min cuenta como una sola vez
+  d.ultima = d.ultima || {};
+  const repite = !!d.ultima[clave] && Date.now() - d.ultima[clave] < 10 * 60e3;
+  if (!continua && !repite && veces >= TOPE_ARCHIVO_DIA) return { ok: false, motivo: 'archivo' };
   if (d.bytes > 0 && d.bytes + tamano > TOPE_DIA_MB * 1e6) return { ok: false, motivo: 'bytes' };
-  if (!continua) d.archivos[clave] = veces + 1;
+  if (!continua && !repite) { d.archivos[clave] = veces + 1; d.ultima[clave] = Date.now(); }
   d.bytes += tamano;
   guardar();
   return { ok: true };

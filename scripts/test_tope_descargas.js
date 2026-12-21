@@ -44,6 +44,8 @@ function get(ruta, headers = {}) {
   ok(r.status === 200 && r.n === 1.2e6, `1ª descarga completa (${r.status}, ${r.n} bytes)`);
   r = await get(`/d/${a.token}/guia`, { Range: 'bytes=600000-' });
   ok(r.status === 206, `reanudar con Range (${r.status})`);
+  const pasan10min = (t) => { accesos.estado(t).acceso.dia.ultima = {}; };
+  pasan10min(a.token);
   r = await get(`/d/${a.token}/guia`);
   ok(r.status === 200, `2ª descarga (${r.status})`);
   const est = accesos.estado(a.token).acceso;
@@ -54,7 +56,10 @@ function get(ruta, headers = {}) {
   ok(accesos.estado(a.token).ok, 'el enlace sigue activo');
 
   console.log('Tope por archivo (3 veces al día)');
-  for (let i = 1; i <= 3; i++) { r = await get(`/d/${a.token}/muestra`); ok(r.status === 200, `muestra ${i}ª vez (${r.status})`); }
+  for (let i = 1; i <= 3; i++) { pasan10min(a.token); r = await get(`/d/${a.token}/muestra`); ok(r.status === 200, `muestra ${i}ª vez (${r.status})`); }
+  r = await get(`/d/${a.token}/muestra`);
+  ok(r.status === 200 && accesos.estado(a.token).acceso.dia.archivos.muestra === 3, `el visor del celular repite antes de 10 min: no cuenta otra vez (${r.status})`);
+  pasan10min(a.token);
   r = await get(`/d/${a.token}/muestra`);
   ok(r.status === 429, `muestra 4ª vez frenada (${r.status})`);
 
@@ -67,7 +72,7 @@ function get(ruta, headers = {}) {
   sig.dia.fecha = '2000-01-01';
   r = await get(`/d/${a.token}/guia`);
   ok(r.status === 200, `descarga al día siguiente (${r.status})`);
-  ok(accesos.estado(a.token).acceso.descargas === 7, `contador de descargas (${accesos.estado(a.token).acceso.descargas})`);
+  ok(accesos.estado(a.token).acceso.descargas === 8, `contador de descargas (${accesos.estado(a.token).acceso.descargas})`);
 
   console.log('Google Drive solo en el tope de un acceso pagado');
   const pa = require(R + 'paginaAcceso');

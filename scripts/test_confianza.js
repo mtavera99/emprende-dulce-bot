@@ -1,4 +1,4 @@
-// Prueba local: mensaje de confianza (compras reales, tarjeta/PSE, reseñas con permiso), reseñas de compradores y audios del dueño.
+// Prueba local: mensaje de confianza (compras reales, tarjeta/PSE, últimas entregas reales) y audios del dueño.
 //   node scripts/test_confianza.js   (carpeta de datos temporal; no envía nada real)
 const fs = require('fs'), os = require('os'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'confianza-'));
@@ -23,7 +23,7 @@ wa.sendDocument = async (to, u, n) => { env.push('doc ' + n); return {}; };
 wa.sendAudio = async (to, u) => { env.push('audio ' + u); return {}; };
 wa.markAsRead = async () => {}; wa.sendTemplate = async () => ({});
 const flow = require(R + 'conversationFlow'), store = require(R + 'store'), v = require(R + 'ventas');
-const resenas = require(R + 'resenas'), ad = require(R + 'audiosDueno'), seg = require(R + 'seguimiento');
+const ad = require(R + 'audiosDueno'), seg = require(R + 'seguimiento');
 let mal = 0; const check = (ok, t) => { console.log(ok ? '  ✅' : '  ❌', t); if (!ok) { mal++; console.log('     ', JSON.stringify(env).slice(0, 500)); } };
 const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, { type: 'text', text: { body: b }, ...(ref ? { referral: { source_id: ref, headline: 'Motores' } } : {}) }); return env.join('\n'); };
 const boton = async (p, id, title) => { env = []; await flow.handleIncomingMessage(p, { type: 'interactive', interactive: { button_reply: { id, title } } }); return env.join('\n'); };
@@ -55,7 +55,6 @@ const comprar = (p) => { const o = store.crearPedido(p, { producto: 'guias', mon
   check(/tarjeta o PSE/.test(r) && /checkout\.bold\.co/.test(r), 'ya con muestra: ofrece tarjeta/PSE con link');
   check(/Manuel Tavera/.test(r) && /\$31\.900/.test(r), 'dice a nombre de quién va y el valor');
   check(!/audio /.test(r), 'el audio no se repite');
-  check(!/Lo que nos escribieron/.test(r), 'sin reseñas con permiso no muestra ninguna');
 
   console.log('Grupo sin audio');
   const p2 = '573100000911'; // penúltimo 1 → sin audio
@@ -63,44 +62,13 @@ const comprar = (p) => { const o = store.crearPedido(p, { producto: 'guias', mon
   r = await t(p2, 'esto es una estafa?');
   check(/doc Muestra/.test(r) && !/audio /.test(r), 'muestra sin audio');
 
-  console.log('Reseñas');
-  const p3 = '573100000932';
-  await t(p3, '¡Hola! Quiero más información', '555666');
-  const conv3 = store.obtenerConversacion(p3); conv3.perfil = { nombre: 'carlos andrés' };
-  comprar(p3);
-  const ahora = Date.now();
-  check(!resenas.candidato(store.getLead(p3), conv3, ahora), 'recién pagó: todavía no se pide');
-  store.saveLead(p3, { paidAt: ahora - 3 * 3600e3 }); conv3.ultimoDelCliente = ahora - 3 * 3600e3;
-  check(resenas.candidato(store.getLead(p3), conv3, ahora), 'a las 3 h sí se pide');
-  env = []; const n = await resenas.pedirPendientes(wa, ahora);
-  check(n >= 1 && /qué te pareció/i.test(env.join(' ')), 'se pide la reseña');
-  env = []; await resenas.pedirPendientes(wa, ahora + 60e3);
-  check(!env.some((x) => /qué te pareció/i.test(x) && x), 'no se pide dos veces');
-  r = await t(p3, 'no me abre el enlace');
-  check(!/permiso/.test(r), 'un problema de descarga no se toma como reseña');
-  r = await t(p3, 'Excelente, la guía está muy completa y me sirvió para el motor 15');
-  check(/btn [\s\S]*permiso/.test(r) && /resena_si/.test(r), 'pide permiso con botones');
-  r = await boton(p3, 'resena_si', '✅ Sí, compártanlo');
-  check(/Mil gracias/.test(r), 'acepta el permiso');
-  const lista = resenas.todas();
-  check(lista.length === 1 && lista[0].permiso === true && lista[0].nombre === 'Carlos' && !lista[0].phone, 'queda guardada con permiso, primer nombre y sin teléfono');
+  console.log('Entregas reales (sin reseñas)');
+  for (const q of ['573100000932', '573100000942']) { await t(q, '¡Hola! Quiero más información', '555666'); comprar(q); }
   r = await t(p1, 'y quien me garantiza?');
-  check(/Lo que nos escribieron/.test(r) && /Carlos, Guía Motores Fuera de Borda/.test(r) && /muy completa/.test(r), 'la reseña real sale a quien desconfía');
-
-  console.log('Reseña negativa y sin permiso');
-  const p4 = '573100000942';
-  await t(p4, '¡Hola! Quiero más información', '555666'); comprar(p4);
-  store.saveLead(p4, { resena: { estado: 'pedida', pedidaAt: Date.now() } });
-  r = await t(p4, 'no me gustó, esperaba más ejemplos');
-  check(/Qué le faltó/.test(r), 'negativa: pregunta qué le faltó');
-  check(resenas.paraMostrar('guias', 'motores').length === 1, 'la negativa nunca se muestra');
-  const p5 = '573100000952';
-  await t(p5, '¡Hola! Quiero más información', '555666'); comprar(p5);
-  store.saveLead(p5, { resena: { estado: 'pedida', pedidaAt: Date.now() } });
-  await t(p5, 'Muy buena la guía, gracias');
-  r = await t(p5, 'No gracias');
-  check(/no lo compartimos/.test(r), 'sin permiso: no se comparte');
-  check(resenas.paraMostrar('guias', 'motores').length === 1, 'la de sin permiso no se muestra');
+  check(/Últimas entregas/.test(r) && /Guía Motores Fuera de Borda ✅ le llegó en 1 minuto/.test(r), 'muestra las últimas entregas reales del registro');
+  check(!/573\d{6,}|···/.test(r.split('Últimas entregas')[1] || ''), 'sin números de clientes');
+  check(!/qué te pareció/i.test(r), 'no pide reseñas');
+  check(!fs.existsSync(path.join(R, 'resenas.js')), 'el pedido de reseñas no existe en el bot');
 
   console.log('Audio después del seguimiento 1 (con cuentas)');
   const p6 = '573100000962';

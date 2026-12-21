@@ -11,7 +11,7 @@ const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
 const audiosDueno = require('./audiosDueno');
-const resenas = require('./resenas');
+const entregas = require('./entregas');
 const aporte = require('./aporte');
 const cambio = require('./cambioProducto');
 
@@ -605,17 +605,6 @@ class ConversationFlow {
   async handleTextMessage(phone, rawText, message = null) {
     const text = String(rawText || '').trim();
     const settings = this.getSettings();
-    // 21-dic: respuesta del comprador a "¿qué te pareció?" (reseña) y al permiso para compartirla
-    const leadR = store.getLead(phone) || {};
-    if (leadR.resena && ['pedida', 'permiso'].includes(leadR.resena.estado) && this.esComprador(phone)) {
-      const r = resenas.atender(phone, text);
-      if (r && r.botones) {
-        await waService.sendButtons(phone, r.texto, r.botones);
-        store.agregarMensaje(phone, { from: 'bot', text: `${r.texto}\n[Botones: ${r.botones.map((x) => x.title).join(' | ')}]`, type: 'interactive' });
-        return true;
-      }
-      if (r) return await this.decir(phone, r.texto);
-    }
     const cambiado = await this.atenderCambio(phone, text, message);
     if (cambiado) return cambiado;
     const producto = this.detectarProducto(phone, text.toLowerCase(), message);
@@ -1091,19 +1080,19 @@ class ConversationFlow {
   async responderDesconfianza(phone, producto) {
     const lead = store.getLead(phone) || {};
     if (!lead.muestraEnviada) {
-      await this.decir(phone, ventas.textoConfianza(producto, store.contarCompras()));
+      await this.decir(phone, [ventas.textoConfianza(producto, store.contarCompras()), entregas.texto(3)].filter(Boolean).join('\n\n'));
       const r = await this.enviarMuestra(phone, producto, { sinIntro: true });
       await audiosDueno.enviar(waService, phone, 'desconfianza');
       return r;
     }
-    // 21-dic: ya vio la muestra → cómo funciona el pago, compras reales, tarjeta/PSE y reseñas reales con permiso
+    // 21-dic: ya vio la muestra → cómo funciona el pago, compras reales, tarjeta/PSE y las últimas entregas reales
     const intl = internacional.esInternacional(phone, producto, lead);
     const r = await this.decir(phone, ventas.textoConfianzaPago({
       titular: this.getSettings().nequiTitular || 'Manuel Tavera',
       compras: store.contarCompras(),
       link: intl ? '' : ventas.linkPago(producto, lead.plan),
       monto: ventas.precioDe(lead),
-      resenas: resenas.textoMostrar(producto, lead.guia)
+      entregas: entregas.texto()
     }));
     await audiosDueno.enviar(waService, phone, 'desconfianza');
     return r;
@@ -2496,7 +2485,6 @@ Sofía:`;
     // Botones del flujo Upsell
     if (btnId.startsWith('elige_')) return await this.elegirDeLista(phone, btnId);
     if (btnId === 'cambio_si' || btnId === 'cambio_no') return await this.responderCambio(phone, btnId === 'cambio_si');
-    if (btnId === 'resena_si' || btnId === 'resena_no') { const r = resenas.atender(phone, btnId === 'resena_si' ? 'si' : 'no'); if (r) return await this.decir(phone, r.texto); return; }
     if (btnId === 'aporte_master_si') return await this.aceptarMasterAporte(phone);
     if (btnId === 'aporte_master_no') { store.saveLead(phone, { ofertaMasterRespuesta: 'no' }); return await this.decir(phone, '¡Listo! 🙌 Disfruta tus moldes. Si más adelante quieres el Master, me escribes «master».'); }
     if (btnId === 'btn_upsell_si') {

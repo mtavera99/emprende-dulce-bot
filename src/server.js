@@ -615,8 +615,6 @@ app.get('/audios/:archivo', (req, res) => {
   res.set('Content-Type', 'audio/ogg');
   res.sendFile(f);
 });
-// 21-dic: reseñas de compradores (las que dieron permiso se pueden mostrar a quien desconfía)
-app.get('/api/resenas', authPanel, (req, res) => res.json(require('./resenas').todas()));
 
 app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');

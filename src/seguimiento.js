@@ -6,7 +6,6 @@ const kits = require('./kits');
 const internacional = require('./internacional');
 const aporte = require('./aporte');
 const audiosDueno = require('./audiosDueno');
-const resenas = require('./resenas');
 
 // 20-dic: plantillas HSM que piden el nombre ("Hola {{1}}"): tras el primer rechazo #132000 se mandan con él de una
 const pidenNombre = new Set();
@@ -328,13 +327,6 @@ async function audioSeguimiento1(phone) {
   if (clave) await audiosDueno.enviar(waService, phone, clave);
 }
 
-// 21-dic: reseña a los compradores (2 a 20 h después de pagar)
-async function _ejecutarPedirResena(ahora = Date.now()) {
-  if (!ACTIVO) return;
-  const n = await resenas.pedirPendientes(waService, ahora);
-  if (n) console.log(`[RESEÑA] Pedida a ${n} compradores`);
-}
-
 // Iniciar cron / intervalo en segundo plano (cada 5 minutos; la prueba se revisa cada minuto)
 function iniciarScheduler(intervaloMs = 5 * 60 * 1000) {
   console.log(`[SEGUIMIENTO] Scheduler iniciado (revisa cada ${intervaloMs / 60000} minutos).`);
@@ -347,7 +339,6 @@ function iniciarScheduler(intervaloMs = 5 * 60 * 1000) {
     ejecutarSeguimientoPruebas().catch(err => console.error('[SEGUIMIENTO PRUEBA CRON ERROR]:', err));
     ejecutarRescate15().catch(err => console.error('[RESCATE CRON ERROR]:', err));
     ejecutarRecordatorioPago().catch(err => console.error('[RECORDATORIO PAGO CRON ERROR]:', err));
-    ejecutarPedirResena().catch(err => console.error('[RESEÑA CRON ERROR]:', err));
   }, 60 * 1000);
 }
 
@@ -355,14 +346,12 @@ const ejecutarSeguimientos = unaALaVez('seguimientos', _ejecutarSeguimientos);
 const ejecutarSeguimientoPruebas = unaALaVez('pruebas', _ejecutarSeguimientoPruebas);
 const ejecutarRescate15 = unaALaVez('rescate15', _ejecutarRescate15);
 const ejecutarRecordatorioPago = unaALaVez('recordatorioPago', _ejecutarRecordatorioPago);
-const ejecutarPedirResena = unaALaVez('pedirResena', _ejecutarPedirResena);
 
 module.exports = {
   ejecutarSeguimientos,
   ejecutarSeguimientoPruebas,
   ejecutarRescate15,
   ejecutarRecordatorioPago,
-  ejecutarPedirResena,
   textoPrueba,
   iniciarScheduler
 };

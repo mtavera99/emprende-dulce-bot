@@ -902,8 +902,8 @@ function textoConfianza(producto, compras = 0) {
   return _textoConfianza(producto).replace(/ (Negocios de todo el país ya armaron su plan con nosotros|Personas de toda Colombia ya aprenden con nuestras guías), pero no te pido/, (m, x) => ` ${lineaCompras(compras) || x + '. '}Pero no te pido`).replace(/🙏 Por eso no te pido/, (m) => (lineaCompras(compras) ? `🙏 ${lineaCompras(compras)}Pero no te pido` : m));
 }
 
-// 21-dic: ya vio la muestra y desconfía del pago: cómo funciona, a nombre de quién va, tarjeta/PSE y reseñas reales
-function textoConfianzaPago({ titular = 'Manuel Tavera', compras = 0, link = '', monto = 0, resenas = '' } = {}) {
+// 21-dic: ya vio la muestra y desconfía del pago: cómo funciona, a nombre de quién va, tarjeta/PSE y las últimas entregas reales
+function textoConfianzaPago({ titular = 'Manuel Tavera', compras = 0, link = '', monto = 0, entregas = '' } = {}) {
   const partes = [
     'Te entiendo 🙏 Por internet roban mucho y está bien que preguntes. Así funciona con nosotros:',
     [
@@ -912,7 +912,7 @@ function textoConfianzaPago({ titular = 'Manuel Tavera', compras = 0, link = '',
       '✅ Apenas me mandas la captura del comprobante, el material te llega aquí mismo en un minuto.',
       link ? `💳 Si prefieres, paga con *tarjeta o PSE* aquí: ${link}\nEscribes el valor *${cop(monto)}* y el pago queda registrado en la pasarela (Bold, sale como *Carbonata*) y en tu banco. Ese lo confirmamos a mano en unos minutos.` : ''
     ].filter(Boolean).join('\n'),
-    resenas,
+    entregas,
     '¿Tienes alguna otra duda antes de decidir?'
   ];
   return partes.filter(Boolean).join('\n\n');

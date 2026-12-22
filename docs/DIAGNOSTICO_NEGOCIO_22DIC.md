@@ -59,3 +59,20 @@ Modelo validado, no estable. Falta: retorno ≥ 1,6 durante 4 semanas seguidas y
 8. **Riesgo:** un solo número (calidad amarilla), una página y una cuenta publicitaria.
 
 Puertas: 4 semanas ≥ 1,6 → subir Colombia 20-30 % por semana; Colombia estable a ~500.000/día → México con 2-3 productos ganadores.
+
+## ¿Por qué arrancan vendiendo y después se caen? (22-dic, 5:20 a. m.)
+Guías [CO] desde el 8-dic que siguieron 6 o más días:
+
+| Días de vida | Retorno | Costo por chat | Clics (CTR) | Compran de cada 100 chats |
+| :-- | --: | --: | --: | --: |
+| 1-2 | 3,38 | 484 | 2,04 | 5,9 |
+| 3-4 | 2,73 | 706 | 1,50 | 7,4 |
+| 5-7 | 0,91 | 649 | 1,53 | 2,1 |
+| 8 o más | 0,69 | 669 | 1,41 | 3,1 |
+
+- **Parte es ilusión:** se dejan prendidas las que tuvieron suerte al inicio. Simulación con guías idénticas (3 % de cierre fijo): las que parecen ganadoras rinden 2,09 los días 1-4 y 1,17 después, sin que nada haya cambiado.
+- **Parte es real:** la caída nuestra es mayor que la del azar. No es cansancio del anuncio (desde el día 3 el costo por chat y los clics casi no cambian): baja el cierre. Hipótesis sin probar: optimizando por conversaciones, Meta agota primero a los más interesados y después trae gente que conversa pero no compra.
+- Los últimos días pueden subir algo: hay quien paga 1-2 días después.
+- **Sanidad:** la CBO sigue activa (427.931 gastados, 812.900 vendidos; ventas el 18, 19 y 20-dic). Comidas Rápidas no vende desde el 17.
+- **AprendIA (biblioteca de Meta, Colombia, orden por impresiones, 144 anuncios leídos):** a las guías que siguen vivas les suman anuncios nuevos cada 1-3 semanas y dejan el viejo. Soldadoras: 15, 16 y 29-oct y 12-nov. Pulpas: 4, 9 y 26-nov. RAS: 5 y 24-nov. La biblioteca no muestra presupuesto ni ventas: que gasten poco por guía es posible, no comprobado. No pautan en España, donde sí se vería el alcance.
+- Ventas por cada guía para el modelo de 30 campañas a 7.500 (venta media 27.153): 15 ganadoras a 0,55 ventas/día empatan; a 0,83/día dan 1,5. Entre ventas se gastan ~13.000 de mediana y 9 de cada 10 llegan antes de ~25.000.

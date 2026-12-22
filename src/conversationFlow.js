@@ -178,6 +178,13 @@ class ConversationFlow {
 
     // Otros tipos (documentos, sticker, etc.)
     store.agregarMensaje(phone, { from: 'cliente', text: `📎 [Archivo tipo ${msgType}]`, type: msgType });
+    // 22-dic: un video no se puede ver: se le pide por escrito una vez (a un cliente le quedaron 6 videos sin respuesta)
+    if (msgType === 'video') {
+      const lv = store.getLead(phone) || {};
+      if (lv.optOut || Date.now() - (lv.videoAvisoAt || 0) < 12 * 3600e3) return;
+      store.saveLead(phone, { videoAvisoAt: Date.now() });
+      return await this.decir(phone, 'Vi que me mandaste un video 🙌 pero por aquí no lo puedo abrir. ¿Me cuentas por escrito qué me quieres mostrar o preguntar?');
+    }
     // Un archivo que no se puede revisar mientras espera pago: lo ve un asesor y no se le promete nada
     if (msgType === 'document' && (store.getLead(phone) || {}).status === 'ESPERA_PAGO') {
       store.marcarAtendido(phone, false);
@@ -756,14 +763,15 @@ class ConversationFlow {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
           return await this.enviarMuestraChat(phone, producto, { nombre: nombreLargo, nit: '__________' });
         }
-        const soloNombre = sinNitAplica && pareceNombre && !noEsNombre;
+        const fraseNoNombre = ventas.esFraseNoNombre(text); // 22-dic: "Como es el pago", "El precio"
+        const soloNombre = sinNitAplica && pareceNombre && !noEsNombre && !fraseNoNombre;
         // Sanidad (13-dic): con solo el nombre sale la muestra; el NIT se pide después del pago
         if (soloNombre && kits.info(producto, lead).soloNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
           return await this.enviarMuestraChat(phone, producto, { nombre: nombreLimpio.replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
         }
         // Avisó antes que no tiene el NIT ("No tengo el NIT") y ahora manda solo el nombre: se arma la muestra sin NIT
-        if (sinNitAplica && lead.muestraSinNit && pareceNombre) {
+        if (sinNitAplica && lead.muestraSinNit && pareceNombre && !fraseNoNombre) {
           store.saveLead(phone, { muestraParcial: null, muestraSinNit: false });
           return await this.enviarMuestraChat(phone, producto, { nombre: nombreLimpio.replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
         }
@@ -774,7 +782,7 @@ class ConversationFlow {
           const queNombre = producto === 'asambleas' ? 'el *nombre del conjunto o edificio*' : 'el *nombre de tu negocio*';
           return await this.decir(phone, `¡Tranquilo, no hay problema! 🙌 Escríbeme solo ${queNombre} y te armo tu *${i.regalo}* sin el NIT.`);
         }
-        if (text.length <= 120 && !/[?¿@]/.test(text) && !esAfirmacion && !diceSinNit) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
+        if (text.length <= 120 && !/[?¿@]/.test(text) && !esAfirmacion && !diceSinNit && !fraseNoNombre) store.saveLead(phone, { muestraParcial: text, muestraParcialAt: Date.now() });
         if (soloNombre && !lead.muestraPidioNit) {
           store.saveLead(phone, { muestraPidioNit: true });
           const i = kits.info(producto, store.getLead(phone));
@@ -785,7 +793,7 @@ class ConversationFlow {
           return await this.decir(phone, kits.textoPedirDatos(producto, false, store.getLead(phone)));
         }
         // Pregunta o comentario ("cuánto todo", "es para una fundación") en vez de los datos: lo responde la IA
-        const esPregunta = /[?¿]/.test(text) || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
+        const esPregunta = /[?¿]/.test(text) || fraseNoNombre || ventas.esPedidoPago(text) || /^(1|2)$/.test(nk) ||
           /\b(cuanto|cuantos|precio|precios|valor|vale|cuesta|costo|incluye|trae|sirve|funciona|es para|para una?|fundacion|no me llego|no tengo|como|porque|por que|donde|cuando|que es|tambien)\b/.test(nk) ||
           // Cuenta su caso ("tengo una multa de hace 4 años", "indebida notificación", "el inquilino no paga"): lo responde la IA
           /\b(tengo|tenia|multas?|fotomultas?|comparendos?|notific\w*|prescri\w*|vendi\w*|embarg\w*|inquilin\w*|arrendatari\w*|no paga|me deben|deuda|demanda\w*|abogad\w*|hace \d+)\b/.test(nk) ||
@@ -867,7 +875,7 @@ class ConversationFlow {
     }
     // E1. Elige un plan por su nombre o su valor ("el de 15", "quiero el master") o con 1/2/3 después de verlos
     // Sanidad / Bioseguridad / Turismo / Droguería / Odontología: el primer mensaje que ya nombra un plan lo deja elegido
-    if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) && !pitchYaEnviado && text.length <= 160 && !/[?¿]/.test(text)) {
+    if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) && !pitchYaEnviado && text.length <= 160 && !/[?¿]/.test(text) && !ventas.preguntaPorPlanes(text) && !ventas.llaveDePago(text)) {
       const ya = pl.elegido(text);
       if (ya) {
         store.saveLead(phone, { plan: ya });
@@ -879,7 +887,7 @@ class ConversationFlow {
       const lista = pl.disponibles();
       const num = (ventas.normalizar(text).match(/^(?:el |plan |opcion )?([1-3])$/) || [])[1];
       const verPlanes = lead.step === 'PLANES_ENVIADOS' || lead.descuentoPlanes || (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) && lead.step !== 'MUESTRA_OFRECIDA');
-      const plan = (text.length <= 160 && !/[?¿]/.test(text) && pl.elegido(text)) || (num && verPlanes && lista[Number(num) - 1]) || null;
+      const plan = (text.length <= 160 && !/[?¿]/.test(text) && !ventas.preguntaPorPlanes(text) && !ventas.llaveDePago(text) && pl.elegido(text)) || (num && verPlanes && lista[Number(num) - 1]) || null;
       if (plan && pl.activo(plan)) return await this.elegirPlan(phone, plan, producto);
       if (producto === 'moldes' && num === '3' && lead.step === 'BOTONES_ENVIADOS') return await this.mostrarPlanes(phone);
     }
@@ -1342,7 +1350,7 @@ Sofía:`;
             ultimoErr = new Error('Claude: respuesta vacía');
             continue;
           }
-          const pedir = (conThinking) => fetch(`${prov.baseUrl}/v1beta/models/${prov.model}:generateContent?key=${prov.key}`, {
+          const pedir = (conThinking) => require('./reintento').fetchReintento(`${prov.baseUrl}/v1beta/models/${prov.model}:generateContent?key=${prov.key}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1415,6 +1423,9 @@ Sofía:`;
         if (!opciones.aporte && ventas.iaDiceQueEnvio(aiText)) {
           console.warn(`[FLOW IA] La IA dijo que envió un archivo a +${phone}; se envía la muestra real.`);
           if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
+          // 22-dic: si además le respondió algo útil, se deja esa respuesta y solo se le recuerda dónde está la muestra
+          const util = ventas.esPedidoMuestra(userText) ? '' : ventas.sinPromesaDeEnvio(aiText);
+          if (util.length >= 40) return await this.decir(phone, `${util}\n\n_La muestra gratis está más arriba en este chat 👆 Si no la ves, escríbeme *no me llegó*._`);
           return await this.decir(phone, `La muestra gratis te la envié más arriba en este chat 👆 (${ventas.descripcionMuestra(producto)}). Si no la ves, escríbeme *no me llegó* y te la reenvío.`);
         }
         // 15-dic, kits: la IA no genera la muestra. Si dice que la está armando ("Ya te estoy generando la planilla"), la arma el flujo de verdad
@@ -1430,7 +1441,7 @@ Sofía:`;
             const nombreLargo = kits.info(producto, lk).soloNombre ? ventas.nombreNegocioLargo(userText) : null;
             if (nombreLargo) return await this.enviarMuestraChat(phone, producto, { nombre: nombreLargo, nit: '__________' });
             if (kits.info(producto, lk).soloNombre && ventas.pareceNombreNegocio(userText)) {
-              return await this.enviarMuestraChat(phone, producto, { nombre: userText.replace(/\s+/g, ' ').trim().replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
+              return await this.enviarMuestraChat(phone, producto, { nombre: ventas.sinEmojis(userText).replace(/[.,]+$/, '').slice(0, 80), nit: '__________' });
             }
             return await this.enviarMuestra(phone, producto, { sinIntro: true });
           }

@@ -1340,6 +1340,8 @@ function noEsMomentoDeCuentas(texto, soloFuerte = false) {
   // El saludo "¿cómo están?" no cuenta como pregunta
   const sinSaludo = String(texto).replace(/¿?\s*(c[oó]mo (est[aá]s|est[aá]n|est[aá]|vas|va|le va|te va)|qu[eé] tal)\s*\??/gi, ' ');
   if (/[?¿]/.test(sinSaludo)) return true;
+  // 22-dic: preguntas sin signo ("Eso como lo envian", "Que es la llave", "cuál es la diferencia…")
+  if (preguntaPorPlanes(texto) || /\bcomo (me )?(lo |la |los |las )?(envian|mandan|entregan|llega|llegan|recibo)\b/.test(n)) return true;
   return n.split(' ').length > 30;
 }
 
@@ -1482,6 +1484,12 @@ function iaDiceQueEnvio(texto) {
       && !/\b(si|cuando|apenas|quieres|quiera|prefieres|puedo|escribe|escribeme|dime|responde|pag(o|as|ues|ar|ado)|comprobante|transferencia|acceso|enlace)\b/.test(f));
 }
 
+// 22-dic: la muestra ya se envió y la IA lo menciona dentro de una respuesta útil: se quita solo esa frase, no toda la respuesta
+// (a un cliente que preguntó si podía descargar la guía solo le llegó "la muestra te la envié más arriba")
+function sinPromesaDeEnvio(texto) {
+  return String(texto || '').split(/(?<=[.!?\n])\s+/).filter((f) => f.trim() && !iaDiceQueEnvio(f)).join(' ').trim();
+}
+
 // 15-dic, kits: la IA dice que está generando/armando la muestra ("Ya te estoy generando la planilla con los datos de X")
 function iaGeneraMuestraKit(texto) {
   return frasesDe(texto).some((f) => /\b(te (la |lo )?estoy (generando|armando|preparando)|ya (mismo )?te (la |lo )?(genero|armo|preparo|estoy generando|estoy armando)|(generandote|armandote|preparandote) (la|tu|el)|ya (mismo )?(se )?(genera|arma) (la|tu))\b/.test(f)
@@ -1490,7 +1498,42 @@ function iaGeneraMuestraKit(texto) {
 // Texto que parece solo el nombre de un negocio ("Carnes finas shadday"), no una frase
 // 19-dic: quita emojis y símbolos decorativos ("Los Guayacanes 🍀" → "Los Guayacanes")
 function sinEmojis(texto) {
-  return String(texto || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+  // 22-dic: también las comillas ("LE MIE DELIZIE" entre comillas no se reconocía como nombre del negocio)
+  return String(texto || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}"“”«»]/gu, '').replace(/\s+/g, ' ').trim();
+}
+
+// 22-dic: preguntas y frases que salían como nombre del negocio en la planilla ("Como es el pago", "Cuanto vale", "El precio",
+// "Y lo puede vender a mi cliente", "Listo gracias ya te envio la informacion"). "Que chimba burger", "Donde Dora" o "El precio de las carnes" sí son nombres.
+function esFraseNoNombre(texto) {
+  const n = normalizar(sinEmojis(texto)).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((y|o|pero|entonces|ok|bueno|hola|buenas|buenos dias|buenas tardes) )+/, '');
+  if (!n) return false;
+  return /^(cuant[oa]s?|cual(es)?|cuando|por que|porque|para que)\b/.test(n) ||
+    /^(como|que) (es|son|seria|hago|haria|hacemos|puedo|podemos|pago|pagaria|funciona|precio|valor|costo|vale|cuesta|sale|trae|incluye|contiene|tengo|debo|necesito|hay|me|se)\b/.test(n) ||
+    /^como (lo|la|los|las) (hago|pago|obtengo|octengo|consigo|adquiero|compro|recibo|descargo|pido|lleno|cancelo)\b/.test(n) ||
+    /^donde (es|esta|estan|queda|quedan|pago|consigno|transfiero|envio|puedo)\b/.test(n) ||
+    /^((el|los|la) )?(precios?|valor|costo|pago|pagos|forma de pago|formas de pago|medios? de pago)( por favor| porfa)?$/.test(n) ||
+    /^listo (muchas )?gracias\b/.test(n) ||
+    /\b(ya|ahora|luego|ahorita|despues) (te|le|les|lo|la) (envio|mando|paso|escribo|confirmo|aviso|digo)\b/.test(n) ||
+    /^(lo|la|los|las|se|me|te|le) (puedo|puede|puedes|podria|quiero|van|va)\b/.test(n);
+}
+
+// 22-dic: "Pago a través de llave", "Lo intenté con llave" hablan de la llave Bre-B, no del Plan Llave en Mano
+function llaveDePago(texto) {
+  const n = normalizar(texto);
+  if (!/\bllaves?\b/.test(n) || /\b(llave en mano|plan|planes)\b/.test(n)) return false;
+  return /\b(con|por|sin|a|de|una|tu|su|mi|bre ?b|brek|a traves de) (la )?llaves?\b/.test(n) && !/\b(quedo con|voy con|el de) (la )?llave\b/.test(n) ||
+    /\b(nequi|daviplata|bancolombia|banco|consign\w*|transf\w*|pag(o|ar|arte|arle|ue)|bre ?b|brek|tarjeta)\b/.test(n);
+}
+
+// 22-dic: pregunta por los planes ("cuál es la diferencia entre el personalizado y el llave en mano", "qué es la llave"):
+// nombrar un plan ahí no es elegirlo (antes recibía las cuentas en vez de la explicación)
+function preguntaPorPlanes(texto) {
+  const n = normalizar(texto);
+  if (!n || esPedidoPago(texto)) return false;
+  if (/\bque (tanto )?(incluyen?|contienen?|traen?)\b/.test(n)) return true;
+  if (/\b(quiero|me quedo con|escojo|elijo|deme|dame|hagamos|vamos con|me interesa) (el|la|ese|este|esa|esta)\b/.test(n) && !/\b(diferencias?|diferencian?|en que consiste\w*|que (es|trae|incluye))\b/.test(n)) return false;
+  return /\b(diferencias?|diferencian?|explic\w*|en que consiste\w*|no entiend\w*|como asi)\b/.test(n) ||
+    /^((y|o|pero|hola|buenas|buenos dias|buenas tardes) )*(que|cual|cuales|como) (es|son|seria|trae|traen|incluye|incluyen|contiene|significa|quiere decir)\b/.test(n);
 }
 
 // 21-dic: "muestre para ver", "a ver", "muéstreme", "mándela" piden ver la muestra: no son el nombre del negocio
@@ -1505,7 +1548,7 @@ function pideVerMuestra(texto) {
 function pareceNombreNegocio(texto) {
   const t = sinEmojis(texto);
   const nk = normalizar(t);
-  if (pideVerMuestra(t)) return false;
+  if (pideVerMuestra(t) || esFraseNoNombre(t)) return false;
   if (t.length < 3 || t.length > 80 || /[?¿]/.test(t) || /\d{5,}/.test(t) || t.split(/\s+/).length > 8) return false;
   if (!/^[A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü&.,'´#\- ]+$/.test(t) || !/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,}/.test(t)) return false;
   if (/\b(me parece|opcion|de acuerdo|esta bien)\b|^(la|el) (primera?|segunda?|uno|dos|1|2)\b/.test(nk)) return false;
@@ -1532,6 +1575,9 @@ function nombreNegocioLargo(texto) {
   const pres = crudo.match(/\b(?:(?:mi|el|la|nuestro|nuestra)\s+[\p{L}]+\s+se\s+llama|se\s+llama|(?:el\s+)?nombre\s+(?:de\s*l?\s*(?:mi\s+)?[\p{L}]+\s+)?es)\s*:?\s+([\s\S]+)$/iu);
   if (pres) return valido(corte(pres[1]));
   if (/\bme llamo\b/i.test(crudo)) return null;
+  // 22-dic: el nombre viene entre comillas dentro de una frase ('Es un pequeño emprendimiento… "LE MIE DELIZIE"')
+  const entre = crudo.match(/["“«]([^"“”«»]{3,60})["”»]/);
+  if (entre && !/\b(plan|llave|personalizado|muestra|planilla|gratis|prueba|si|no)\b/.test(normalizar(entre[1]))) return valido(limpiar(entre[1]));
   // Más de 8 palabras (o con años de servicio) y empieza por el tipo de negocio: se deja el nombre y se quita la ciudad, los años de servicio, etc.
   const palabras = limpiar(crudo).split(' ');
   const conAnios = /\b\d+\s*(años?|de\s+servicio)\b/i.test(crudo);
@@ -1615,5 +1661,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

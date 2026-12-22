@@ -11,6 +11,7 @@ function esPasajero(status, cuerpo) {
   if (status === 429 || status >= 500) return true;
   return /"code":\s*(1|2|4|80007|130429|131000|131016|131056|133004|133005)\b/.test(cuerpo || '');
 }
+const { fetchReintento } = require('./reintento');
 async function fetchConReintento(url, opts, to = '') {
   const pausas = [2000, 6000];
   for (let i = 0; ; i++) {
@@ -310,7 +311,7 @@ class WhatsAppService {
 
     try {
       const mediaInfoUrl = `https://graph.facebook.com/v21.0/${mediaId}`;
-      const infoRes = await fetch(mediaInfoUrl, {
+      const infoRes = await fetchReintento(mediaInfoUrl, {
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
           'User-Agent': 'curl/7.64.1'
@@ -321,7 +322,7 @@ class WhatsAppService {
       const downloadUrl = infoData.url;
       const mimeType = infoData.mime_type;
 
-      const fileRes = await fetch(downloadUrl, {
+      const fileRes = await fetchReintento(downloadUrl, {
         headers: {
           'Authorization': `Bearer ${this.getAccessToken()}`,
           'User-Agent': 'curl/7.64.1'

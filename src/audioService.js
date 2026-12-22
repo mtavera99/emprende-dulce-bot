@@ -120,7 +120,7 @@ class AudioService {
         'Contexto: Es un cliente interesado en comprar un producto digital en Colombia (moldes de costura, planos de muebles en melamina, plan de saneamiento básico para restaurantes, manual de bioseguridad y PGIRH para peluquerías/barberías/spa de uñas o recetas de postres y helados). Puede preguntar por medios de pago (Nequi, Daviplata), precios, contenido, cómo se descarga o pedir asesoría.\n' +
         'Si el audio no tiene voz humana, solo tiene ruido blanco, silencio o es totalmente incomprensible, responde exactamente: INAUDIBLE';
 
-      const pedir = (conThinking) => fetch(url, {
+      const pedir = (conThinking) => require('./reintento').fetchReintento(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

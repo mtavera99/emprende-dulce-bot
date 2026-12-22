@@ -674,6 +674,16 @@ app.post('/api/chats/:id/muestra-imagenes', authPanel, (req, res) => {
     .catch((e) => res.status(500).json({ ok: false, error: e.message }));
 });
 
+// 22-dic: rescate a mano: manda la muestra del kit con el nombre del negocio que el bot no reconoció
+app.post('/api/chats/:id/muestra', authPanel, async (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  const lead = store.getLead(phone);
+  const nombre = String(req.query.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const kits = require('./kits');
+  if (!lead || !nombre || !kits.esKit(lead.producto) || !kits.info(lead.producto, lead).soloNombre) return res.status(400).json({ ok: false, error: 'Falta el nombre o el chat no es de Sanidad ni Bomberos' });
+  try { await conversationFlow.enviarMuestraChat(phone, lead.producto, { nombre, nit: '__________' }); res.json({ ok: true }); } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // Pausar o reanudar el bot para un chat
 app.post('/api/chats/:id/pausar', authPanel, (req, res) => {
   const phone = req.params.id;

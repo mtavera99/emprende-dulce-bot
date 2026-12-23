@@ -68,17 +68,20 @@ async function consultar(desde, hasta) {
 
 /**
  * Gasto del rango (fechas AAAA-MM-DD en hora de Colombia, ambas incluidas).
+ * maxMs: edad máxima que se acepta del dato guardado (el widget pide 1 minuto para hoy).
  * Devuelve siempre un objeto: { conectada, filas, total, error?, at }
  */
-function obtener(desde, hasta) {
+function obtener(desde, hasta, maxMs = CACHE_MS) {
   if (!conectada()) return Promise.resolve({ conectada: false, filas: [], total: 0 });
   const k = `${desde}|${hasta}`;
   const c = cache.get(k);
-  if (c && c.datos && Date.now() - c.at < c.ms) return Promise.resolve(c.datos);
+  if (c && c.datos && Date.now() - c.at < (c.datos.error ? c.ms : Math.min(c.ms, maxMs))) return Promise.resolve(c.datos);
   if (c && c.promesa) return c.promesa;
   const promesa = consultar(desde, hasta)
     .then((datos) => { datos.at = Date.now(); cache.set(k, { at: Date.now(), ms: CACHE_MS, datos }); return datos; })
     .catch((e) => {
+      // Si Meta falla pero hay un dato bueno de hace menos de 10 min, se sigue usando ese.
+      if (c && c.datos && !c.datos.error && Date.now() - c.at < CACHE_MS) { cache.set(k, { at: c.at, ms: c.ms, datos: c.datos }); return c.datos; }
       const datos = { conectada: true, filas: [], total: 0, error: e.name === 'TimeoutError' ? 'Meta no respondió a tiempo' : e.message, at: Date.now() };
       console.warn('[PAUTA] No se pudo leer el gasto de Meta:', datos.error);
       cache.set(k, { at: Date.now(), ms: CACHE_ERROR_MS, datos });

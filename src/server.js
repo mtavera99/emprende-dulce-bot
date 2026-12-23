@@ -379,15 +379,16 @@ app.post('/webhook', async (req, res) => {
 // 4. Panel Web Administrativo
 // ----------------------------------------------------------------------------
 // 23-dic: totales para el widget del celular. SIN token a propósito (OK del dueño): un widget no
-// puede guardar tokens. Solo totales: nunca teléfonos, nombres ni comprobantes. Se guarda 10 minutos
-// (1 si la pauta de Meta falló), así da igual cuántas veces la pidan.
+// puede guardar tokens. Solo totales: nunca teléfonos, nombres ni comprobantes. Se guarda 1 minuto
+// para que el botón de refrescar traiga lo del momento; si nadie la pide, no se calcula nada.
+// El gasto de hoy también se relee cada minuto; el de 7 días, cada 10.
 let widgetGuardado = null;
 async function totalesWidget() {
   const resumenNegocio = require('./resumenNegocio');
   const pautaMeta = require('./pautaMeta');
   const P = resumenNegocio.periodos();
   const ids = Object.keys(P);
-  const filas = await Promise.all(ids.map((k) => pautaMeta.obtener(P[k].fDesde, P[k].fHasta)));
+  const filas = await Promise.all(ids.map((k) => pautaMeta.obtener(P[k].fDesde, P[k].fHasta, k === 'hoy' ? 55 * 1000 : undefined)));
   const R = resumenNegocio.calcular(Object.fromEntries(ids.map((k, i) => [k, filas[i]])));
   const salida = { ok: true, at: Date.now(), pautaOk: true };
   for (const k of ids) {
@@ -408,9 +409,7 @@ app.get('/widget.json', async (req, res) => {
   try {
     if (!widgetGuardado || Date.now() > widgetGuardado.hasta) {
       const promesa = totalesWidget();
-      widgetGuardado = { hasta: Date.now() + 10 * 60 * 1000, promesa };
-      const d = await promesa;
-      if (!d.pautaOk) widgetGuardado.hasta = Date.now() + 60 * 1000;
+      widgetGuardado = { hasta: Date.now() + 60 * 1000, promesa };
     }
     res.set('Cache-Control', 'no-store').json(await widgetGuardado.promesa);
   } catch (e) {

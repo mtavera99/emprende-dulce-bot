@@ -378,6 +378,48 @@ app.post('/webhook', async (req, res) => {
 // ----------------------------------------------------------------------------
 // 4. Panel Web Administrativo
 // ----------------------------------------------------------------------------
+// 23-dic: totales para el widget del celular. SIN token a propósito (OK del dueño): un widget no
+// puede guardar tokens. Solo totales: nunca teléfonos, nombres ni comprobantes. Se guarda 10 minutos
+// (1 si la pauta de Meta falló), así da igual cuántas veces la pidan.
+let widgetGuardado = null;
+async function totalesWidget() {
+  const resumenNegocio = require('./resumenNegocio');
+  const pautaMeta = require('./pautaMeta');
+  const P = resumenNegocio.periodos();
+  const ids = Object.keys(P);
+  const filas = await Promise.all(ids.map((k) => pautaMeta.obtener(P[k].fDesde, P[k].fHasta)));
+  const R = resumenNegocio.calcular(Object.fromEntries(ids.map((k, i) => [k, filas[i]])));
+  const salida = { ok: true, at: Date.now(), pautaOk: true };
+  for (const k of ids) {
+    const { total: t, pauta, productos, guias } = R[k];
+    const conPauta = !!(pauta && pauta.conectada && !pauta.error);
+    if (!conPauta) salida.pautaOk = false;
+    salida[k] = { dia: P[k].fHasta, ventas: t.ventas, vendido: t.recaudo, chats: t.chats, cierre: t.cierre == null ? null : Number(t.cierre.toFixed(1)), pauta: conPauta ? t.pauta : null, libre: conPauta ? t.recaudo - t.pauta : null };
+    if (k === 'd7') {
+      salida[k].top = [
+        ...productos.filter((p) => p.id && p.id !== 'guias').map((p) => ({ nombre: productCatalog.infoProducto(p.id).etiqueta, ventas: p.ventas, vendido: p.recaudo })),
+        ...guias.filter((g) => g.slug).map((g) => ({ nombre: g.titulo, ventas: g.ventas, vendido: g.recaudo }))
+      ].filter((x) => x.ventas > 0).sort((a, b) => b.vendido - a.vendido).slice(0, 4);
+    }
+  }
+  return salida;
+}
+app.get('/widget.json', async (req, res) => {
+  try {
+    if (!widgetGuardado || Date.now() > widgetGuardado.hasta) {
+      const promesa = totalesWidget();
+      widgetGuardado = { hasta: Date.now() + 10 * 60 * 1000, promesa };
+      const d = await promesa;
+      if (!d.pautaOk) widgetGuardado.hasta = Date.now() + 60 * 1000;
+    }
+    res.set('Cache-Control', 'no-store').json(await widgetGuardado.promesa);
+  } catch (e) {
+    widgetGuardado = null;
+    console.warn('[WIDGET]', e.message);
+    res.status(500).json({ ok: false });
+  }
+});
+
 app.get('/panel', authPanel, async (req, res) => {
   const aviso = req.query.aviso || '';
   // Pauta de Meta (opcional): solo si están META_ADS_TOKEN y META_AD_ACCOUNT; espera máx. ~3,5 s

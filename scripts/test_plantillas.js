@@ -6,7 +6,7 @@ const path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hsm-'));
 delete process.env.GEMINI_API_KEY; delete process.env.OPENAI_API_KEY; delete process.env.META_ACCESS_TOKEN; delete process.env.META_CAPI_TOKEN;
 process.env.SILENCIO_DESDE = '23'; process.env.SILENCIO_HASTA = '23';
-process.env.META_TEMPLATE_LANG = 'es_CO';
+process.env.META_TEMPLATE_LANG = 'es_CO'; process.env.PLANTILLAS_ACTIVAS = '1';
 process.env.META_TEMPLATE_REMARKETING_SANIDAD = 'seguimiento_sanidad_2026';
 process.env.META_TEMPLATE_REMARKETING_TURISMO = 'seguimiento_turismo_2026';
 global.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });

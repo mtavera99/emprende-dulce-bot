@@ -70,7 +70,8 @@ Analiza esta imagen y responde ÚNICAMENTE un JSON estricto con:
   "titular_coincide": boolean,
   "referencia": string,
   "fecha": string,
-  "exitoso": boolean
+  "exitoso": boolean,
+  "titulo_anuncio": string
 }
 Reglas:
 1. "es_comprobante": true si es una captura de pantalla legítima de comprobante de transferencia bancaria, false si es una foto no relacionada, meme, selfie o captura irrelevante.
@@ -78,7 +79,8 @@ Reglas:
 3. "destinatario": extrae el nombre o número que aparece como destino de la transferencia. En Colombia comúnmente aparece enmascarado con asteriscos (ej: "MAN*** TAV***", "M*** T***", "MANUEL TAVERA", "M. TAVERA" o el número 3058742138 / 3105652478).
 4. "titular_coincide": true si el destinatario mostrado corresponde al titular esperado ("Manuel Tavera" o variantes enmascaradas como MAN***, TAV***, Manuel, Tavera, M*** T*** o los teléfonos 3058742138 / 3105652478). Si el comprobante claramente muestra que fue transferido a otra persona o empresa completamente distinta, pon false.
 5. "referencia": extrae el código alfanumérico o número de comprobante/aprobación (ej: M1234567, 839201).
-6. "exitoso": true si la transferencia fue exitosa/enviada/aprobada.`
+6. "exitoso": true si la transferencia fue exitosa/enviada/aprobada.
+7. "titulo_anuncio": si la imagen es la captura de un anuncio o publicación de un producto, copia tal cual el título del producto que se ve (ej: "Guía Visual: Jugos Naturales"). Si no es un anuncio, "".`
                 },
                 // Nombres oficiales de la API (camelCase): con "inline_data" algunos intermediarios descartan la imagen
                 { inlineData: { mimeType: expected.mimeType || "image/jpeg", data: base64Image } }
@@ -135,6 +137,7 @@ Reglas:
         date: parsed.fecha || "",
         titularValido: titularOk,
         esComprobante: Boolean(parsed.es_comprobante),
+        tituloAnuncio: String(parsed.titulo_anuncio || '').slice(0, 160),
         reason
       };
     } catch (error) {

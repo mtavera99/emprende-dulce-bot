@@ -13,6 +13,7 @@ const store = require('./store');
 // US$ por millón de tokens
 const PRECIOS = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5, cache: 0.01 },
+  'claude-sonnet-5-6': { in: 2, out: 10, cache: 0.1 },
   'claude-sonnet-5-5': { in: 2, out: 10, cache: 0.1 },
   'claude-opus-5-5': { in: 4, out: 20, cache: 0.2 },
 };

@@ -1362,6 +1362,26 @@ function esPedidoMuestra(texto) {
 
 // Duda de si es real / miedo a estafa
 // 16-dic: prueba mitad y mitad de "muestra sin esperar". Grupo fijo por número: último dígito par = prueba.
+// 22-dic: parte de los chats que atiende Claude (CLAUDE_PORCENTAJE, 0 a 100). Va por el antepenúltimo dígito:
+// el último y el penúltimo ya reparten las pruebas de la muestra y de los audios.
+function atiendeClaude(phone) {
+  const v = process.env.CLAUDE_PORCENTAJE;
+  const p = v === undefined || v === '' ? 100 : Number(v);
+  if (!Number.isFinite(p) || p >= 100) return true;
+  return Number(String(phone || '').replace(/\D/g, '').slice(-3, -2) || 0) * 10 < p;
+}
+
+// 22-dic: a 2 clientes les llegó la nota que la IA se escribe a sí misma ("El cliente ya vio las cuentas…, lo mejor es…").
+// Si la respuesta viene entre <mensaje></mensaje> se usa solo eso; además se quitan los párrafos que son nota y no mensaje.
+const NOTA_INTERNA = /^\W*(?:(?:el|la|este|esta) client[ea] (?:ya|no|solo|s[oó]lo|dij[oe]|dice|est[aá]|pregunta|pregunt[oó]|quiere|pide|pidi[oó]|acaba|repite|insiste|parece|respondi[oó]|responde|escribi[oó]|escribe|salud[aó]|envi[oó]|mand[oó]|menciona|confirma|muestra inter[eé]s|se (?:despide|queja|muestra)|tiene (?:dudas|una duda))\b|(?:debo|deber[ií]a|voy a) (?:responder|contestar|ofrecer|preguntarle|explicarle)\b|lo mejor es (?:responder|retomar|preguntarle|no insistir)\b|respuesta (?:breve|corta|c[aá]lida|final|sugerida)\b|respeto su decisi[oó]n\b|seg[uú]n (?:las|mis) (?:reglas|instrucciones)\b|(?:nota|razonamiento|an[aá]lisis|pensamiento)(?: interna?o?)?:|the (?:user|customer|client) |i (?:should|need to|will) )/i;
+function soloMensaje(texto) {
+  let t = String(texto || '').replace(/<(thinking|razonamiento|analisis|nota)>[\s\S]*?(<\/\1>|$)/gi, '');
+  const m = t.match(/<mensaje>([\s\S]*?)(?:<\/mensaje>|$)/i);
+  if (m) t = m[1];
+  t = t.replace(/<\/?mensaje>/gi, '');
+  return t.split(/\n+/).some((x) => NOTA_INTERNA.test(x)) ? t.split('\n').filter((x) => !NOTA_INTERNA.test(x)).join('\n').replace(/\n{3,}/g, '\n\n').trim() : t.trim();
+}
+
 function grupoPrueba(phone) {
   const d = Number(String(phone || '').replace(/\D/g, '').slice(-1));
   return Number.isFinite(d) && d % 2 === 0 ? 'prueba' : 'control';
@@ -1659,7 +1679,7 @@ function esSoporteDescarga(texto) {
 module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  grupoPrueba, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  grupoPrueba, atiendeClaude, soloMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

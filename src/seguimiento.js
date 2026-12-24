@@ -105,7 +105,9 @@ async function _ejecutarSeguimientos() {
 
       // Sanidad: a quien solo saludó, el último seguimiento va en texto normal y no con la plantilla de marketing (587 personas, 1 venta)
       const sinPlantilla = producto === 'sanidad' && store.soloSaludo(store.obtenerConversacion(phone));
-      const templateName = paso === 4 && !sinPlantilla
+      // 22-dic (dueño): la plantilla de marketing salía a las 18 h, cuando todavía se puede escribir normal. Mientras el número
+      // esté en amarillo, el último seguimiento va en texto normal para todos. Para volver a usarla: PLANTILLAS_ACTIVAS=1
+      const templateName = paso === 4 && !sinPlantilla && process.env.PLANTILLAS_ACTIVAS === '1'
         ? (process.env[`META_TEMPLATE_REMARKETING_${String(producto).toUpperCase()}`] || process.env.META_TEMPLATE_REMARKETING || '').trim()
         : '';
       if (paso === 4 && templateName) {

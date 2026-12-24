@@ -298,6 +298,7 @@ const PRODUCTOS = {
       '120250787663380743',
       '120250854440410743', // Sanidad - Ruleta (10-dic)
       '120250926930690743', '120250926931060743', '120250926937340743', '120250926937790743', '120250926938230743', // Sanidad VENTAS compras (16-dic)
+      '120251011263700743', '120251011263830743', '120251011264140743', '120251011264630743', '120251011264960743', '120251011265480743', // Sanidad casos de cocina: nevera, carne, cloro, fumigación (22-dic)
       '120250927309860743', '120250927314400743', '120250927315650743', '120250927316410743', // Sanidad compras por mensajería (16-dic)
       '120250879091530743', '120250879092090743', '120250879094130743', '120250879095270743', // [CO] Sanidad Panaderías - WA (12-dic)
       '120250879431840743', '120250879433780743', '120250879488790743', '120250879490480743', '120250879491490743', '120250879491780743', // Panaderías: Carpeta, Nombre, Asesor
@@ -431,14 +432,20 @@ function identificarProducto(phone, text = '', message = null, lead = null) {
   }
 
   // 2. Coincidencia por palabras clave en el texto del mensaje
+  // 22-dic: "paletas" es la guía de Paletas y Helados Artesanales, no el pack viejo de helados ni los moldes de costura ("moldes para
+  // paletas"). Solo en chats sin producto; "paleta de colores" no cuenta.
+  const paletas = t && !(lead && lead.producto) && /\bpalet(as?|erias?|erías?)\b(?! de color)/.test(t) ? guias.get('helados-paletas') : null;
   if (t) {
     for (const k of ORDEN_PALABRAS) {
+      if (paletas && (k === 'helados' || k === 'moldes')) continue;
       if (PRODUCTOS[k].keywords.test(t)) {
         console.log(`[CATALOG] ✅ Producto detectado por palabras clave: ${k.toUpperCase()}`);
         return { producto: k, metodo: `TEXT_KEYWORD_${k.toUpperCase()}` };
       }
     }
   }
+
+  if (paletas) return { producto: 'guias', guia: paletas.slug, metodo: 'TEXT_KEYWORD_GUIAS' };
 
   // 2b. Una guía nombrada en el texto ("guía de gallinas ponedoras")
   const guiaTexto = t && guias.porTexto(t);

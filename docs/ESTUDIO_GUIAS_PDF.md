@@ -139,3 +139,70 @@ Solo se ven los anuncios activos (Meta no muestra los apagados fuera de Europa),
 - **40-59 días:** procesos industriales, diseño geométrico vial, aceras y ciclovías, contabilidad de clínicas, contabilidad de empresas de transporte, POT y normas urbanísticas, pérdida de capacidad laboral (Juntas), servicios públicos domiciliarios, OSINT, RAS acueductos, plantillas Excel (inspección de Bomberos, estados financieros, raciones).
 - **21-39 días:** avalúo de predios (Excel), ceba de ganado (Excel), ecografía musculoesquelética, técnicas de ventas, papas de la historia, supervisor de seguridad privada, acordeones, tostión de café, teoría del caso y audiencias orales, iluminación escénica.
 - **Su estático:** foto realista de la guía impresa (portada + 2-3 fichas) sobre una mesa con el tema real (la comida en el wok, el equipo en el taller), sellos "50 fichas", titular arriba y la marca. El texto va en el anuncio, no en la imagen.
+
+## Colombia, 22-dic-2026: qué movió AprendIA en un solo día (4:28 a. m. contra 5:18 p. m.)
+Misma búsqueda ("aprendia", Colombia, activos; ~490 resultados, 475 leídos). Red AprendIA: **317 → 351 anuncios** (18 páginas).
+- **Prendió ~90 y apagó ~56 en 13 horas.** Cuadra por fecha de inicio: 317 + 90 − 56 = 351.
+- **Apaga guías completas al día 3-5:** de los 64 anuncios del 19-dic quedan 22; quitó enteras 7 guías de ese día (Física, Evangelio de Marcos, Sistemas Eléctricos de Potencia, una de derechos, Grupo Bíblico, Artesano, Inglés para Primaria) y Entrenamiento de Fútbol, del 17-dic.
+- **No toca las viejas:** los 19 anuncios de octubre siguen iguales y de los de noviembre se fue 1 solo.
+- **Lanza ~6 guías por día con ~7 anuncios cada una.** 22-dic: Arte Latinoamericano, Arte Originario, Equipos de Alojamientos, Corte Láser, Locución y Herrado, más anuncios sueltos.
+- **Refuerza las viejas con 1 anuncio nuevo** y deja el anterior. 22-dic: Baterías de Litio, Alumbrado Público LED, Canteras, Riesgo de Desastres, NB 777, CYPECAD, Investigador Privado, Peritaje Médico, Parques Solares, Acordeones, Revisoría Fiscal, Capacidad Laboral, RAS y Teoría del Caso. 21-dic: Soldadoras Inverter, Audio, Fabricación de Metales, entre otras.
+- La biblioteca ahora muestra impresiones cuando son pocas: 203 de los 248 anuncios de diciembre tienen menos de 1.000. No muestra gasto ni ventas.
+- **Cómo usarlo:** repetir la lectura cada 1-2 días. Tema que refuerzan después de 3 semanas = candidato para la fábrica; tema que apagan al día 3 = descartarlo.
+- **Los 7 anuncios por guía (revisado en Herrado Práctico):** 5 videos y 2 imágenes, con el mismo texto. Los 5 videos son el mismo guion y las mismas páginas con otro marco y color; no son ángulos distintos.
+
+### Cuántos anuncios por guía nos convienen (22-dic, gasto por anuncio del 5 al 22-dic)
+- En 23 campañas nuestras con 3 anuncios o más, los 2 primeros se llevan el **92 % del gasto** (mediana). Los demás casi no se prueban.
+- Arepas: un solo reel se llevó el 93 % del gasto y trajo las 12 ventas. Wok: las 10 ventas salen de 5 anuncios; 4 son de piezas agregadas después de que ya vendía.
+- Con 15.000 de tope y 7 anuncios tocan ~2.100 por anuncio (~3 chats): no alcanza para juzgar ninguno.
+- **Aprobado por el dueño el 22-dic para la tanda t8:** en prueba, 2 anuncios con ideas distintas, cada uno con 9x16 y 1x1 dentro del mismo anuncio (hoy son el mismo reel en dos tamaños). Al llegar a 2 ventas, 3-4 reels nuevos.
+
+## Otras marcas que venden PDF por WhatsApp en Colombia (22-dic-2026, Biblioteca de anuncios)
+Solo se ve qué anuncian y desde cuándo, no cuánto venden. No se le escribió a ninguna.
+| Página | Anuncios activos | Qué vende | Cobro |
+| :-- | :-- | :-- | :-- |
+| Academia Contable (comparte anuncios con "Reforma tributaria") | 111, el más viejo del 27-nov | ~11 productos con nuestro mismo formato de fichas: Ley 675, revisoría fiscal, IPS, nómina 2027, Estatuto Tributario, derecho administrativo y plantilla "Mis Finanzas en Orden 2027" (42 de los 111) | Entrega primero, aporte después |
+| Secretos Naturales | 60, desde el 15-dic | 1 producto (970 recetas naturales) | No visto |
+| Lectoescritura ya | 37, desde el 1-dic | 1 kit de lectura | No visto |
+| Imperio Digital | 30, el más viejo del 10-jun | Excel de inventarios, concurso docente (13, desde el 4-nov), kit del odontólogo | 7.000 a 10.000 pesos fijos |
+| Mi pequeño genio | al menos 38 | 1 producto para niños | No visto |
+| Clara Lawson | al menos 17, desde el 17-dic | 1 guía de Psicopatología (220 fichas), casi un gancho distinto por video | No visto |
+| Vibración Maestra | 16, desde el 7-dic (9 nuevos el 22-dic) | Cápsulas de té y café; otra página (Delicias Creativas) vende lo mismo | Aporte |
+| Doctor Burger | 5, del 21-dic | 3 manuales de comida en uno | 14.900 pesos |
+
+- **"Recibe primero, aporta después" está muy extendido:** unas 35 páginas lo dicen en sus anuncios; algunas tienen anuncios desde septiembre u octubre. Eso no prueba que ganen.
+- **Nuestra prueba de aporte (al 22-dic):** 77.250 pesos gastados, 91 chats, 4 aportes, 55.000 recibidos (0,71). Piscicultura: 27.808 gastados y 45.000 recibidos (3 aportes, ninguno desde el 20-dic). Moldes 18.700 / 10.000; Gallinas 15.141 / 0; Docente 15.601 / 0. No alcanza para cambiar las demás guías.
+- **Ganchos:** Academia Contable no siempre muestra el libro: abre con una persona y su situación ("cómo organizo mi salario siendo cajera", "¿cuánto cuesta tener un carro?").
+- **Temas para mirar:** nómina 2027 (2 páginas, temporada de enero), cápsulas de té y café (2 páginas), Excel de inventarios (13 anuncios de Imperio Digital, desde junio) y concurso docente (sin revisar la fecha del examen).
+
+## Anunciantes grandes con más tiempo (22-dic-2026, segunda búsqueda)
+Pedido del dueño: gente parecida a AprendIA, grande y con más tiempo. Método: Biblioteca de anuncios con filtro de fecha de inicio (activos que arrancaron antes de julio, agosto o septiembre) en Colombia, México, Perú, Argentina, Brasil, EE. UU. y todos los países. La biblioteca solo muestra los anuncios activos, no los que ya apagaron, y no dice cuánto venden.
+**No apareció nadie con el mismo modelo (muchas guías por WhatsApp a ~31.900) que sea más grande o más viejo que AprendIA** (~5.500 anuncios; los activos más viejos son de septiembre).
+
+| Marca | Tamaño | Desde cuándo | Qué hace | Precio y venta |
+| :-- | :-- | :-- | :-- | :-- |
+| Mente Académica (español y portugués) | ~690 anuncios activos | 23-sep-2026 | Guías visuales; 8 productos vistos en 198 anuncios leídos (trastornos mentales, neuroanatomía, anatomía, informática, casos de endocrinología, Office, llaves de carro). Arrancó con una sola guía: 78 de los 78 anuncios leídos de antes del 5-oct son de Trastornos | US$9,99 en página propia, pago por Hotmart |
+| Info Cursos Brasil | ~700 anuncios activos | Dominio de marzo de 2022; anuncios activos desde agosto de 2026 | 16 productos de fichas ilustradas y recetas (ejercicio, cocina, niños). 287 de 309 leídos son de septiembre: los deja quietos 3 meses | 5,90 reales el que se revisó, 3 bonos; paga en página y entrega por WhatsApp y correo |
+| Farmácia Mapeada / Estudia Sencillo (Brasil) | ~420 anuncios activos | Dominio de abril de 2024; anuncios activos desde julio de 2026 | Un nicho: farmacología ilustrada y manual de medicamentos controlados (norma, parecido a nuestro kit de Sanidad). ~80 textos distintos en 119 anuncios leídos. En octubre abrió la versión en español | US$13 en español, videos + PDF + 4 bonos, garantía de 7 días |
+| Praxis Studio (.com.co) | ~180 resultados, 125 suyos leídos | Agosto de 2024; 36 anuncios de agosto de 2025 siguen activos | Medicina estética para médicos: ebooks, cursos y clases | Suscripción desde US$69 al mes |
+| Recetarios de México (6 páginas con el mismo texto: Repostería Creativa, El Rincon del Helado, Recetas con Sazón, Cocina Creativa, Recetas con Sabor, Recetas Deliciosas) | ~98 anuncios | 13-mar-2026 | Un recetario por anuncio: galletas, pasteles, helados, paletas, alitas, pizzas, empanadas, panes, frappés | 49 pesos mexicanos, por WhatsApp |
+
+**Qué se repite en los grandes**
+1. Pocos productos y muchos ganchos por producto. AprendIA es la excepción (cientos de guías).
+2. Mente Académica repite casi la misma escena y cambia la primera frase ("POV: eres estudiante de psicología y…").
+3. Farmácia Mapeada enseña un caso del día a día o una norma que cambió ("la receta pedía 60 tabletas y la caja trae 30, ¿dos cajas?") y al final muestra el manual.
+4. Pasan lo que ya vende a otro idioma.
+5. Casi todos cobran barato en página web, no por WhatsApp con precio como el nuestro: el precio no se copia (los de 7.000-10.000 ya nos dieron mal).
+
+### Aporte voluntario contra precio fijo (las mismas 3 guías: Piscicultura, Gallinas y Docente, por anuncio, al 22-dic)
+| | Precio fijo | Aporte |
+| :-- | :-- | :-- |
+| Gasto | 286.493 | 58.570 |
+| Chats (costo) | 364 (787) | 75 (781) |
+| Pagaron | 11 (3,0 %) | 3 (4,0 %) |
+| Promedio por pago | 27.382 | 15.000 |
+| Entra por chat | 827 | 600 |
+| Retorno | 1,05 | 0,77 |
+- Solo Piscicultura: precio fijo 4 de 124 y retorno 1,23; aporte 3 de 41 y 1,62.
+- Con chats a ~780, el aporte necesita que pague ~5,2 % para empatar; el precio fijo, ~2,9 %.
+- Muestra chica (3 pagos) y el aporte salió después, con el mismo reel ya visto: no es concluyente. Propuesta: dejar Piscicultura a 5.000/día hasta ~100 chats; con 6 pagos o más, probar otra guía.

@@ -42,7 +42,7 @@ function claudeCliente() {
   if (!_claude) {
     const Anthropic = require('@anthropic-ai/sdk');
     const Cls = Anthropic.default || Anthropic;
-    _claude = new Cls({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 60000 });
+    _claude = new Cls({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 25000 });
   }
   return _claude;
 }
@@ -1274,8 +1274,8 @@ class ConversationFlow {
     const proveedores = [];
     // Chat con Claude cuando AI_PROVIDER=claude; Gemini queda detrás como
     // respaldo (y sigue siendo el único para audios y comprobantes).
-    if ((process.env.AI_PROVIDER || '').toLowerCase() === 'claude' && process.env.ANTHROPIC_API_KEY) {
-      proveedores.push({ tipo: 'claude', model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5' });
+    if ((process.env.AI_PROVIDER || '').toLowerCase() === 'claude' && process.env.ANTHROPIC_API_KEY && ventas.atiendeClaude(phone)) {
+      proveedores.push({ tipo: 'claude', model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-6' });
     }
     if (process.env.GEMINI_API_KEY) {
       proveedores.push({
@@ -1318,6 +1318,7 @@ REGLAS:
 - Solo afirma lo que está en el CONTENIDO EXACTO. Si preguntan por algo que no está (una prenda, fotos reales, videos), dilo con honestidad y menciona lo más parecido que sí trae.
 ${opciones.comprador ? '- El único enlace que puedes escribir es su enlace personal. Nunca escribas corchetes como "[Link]". Nunca pidas correos.' : '- Nunca escribas enlaces ni corchetes como "[Link]". Nunca pidas correos.'}
 - No inventes datos de la empresa (ciudad, años, número de clientes) ni digas que hay un "sistema bancario".
+- Si preguntan por devolución de la plata: es un producto digital y no manejamos devoluciones; por eso puede revisar la muestra gratis antes de pagar. Si el archivo no le llega o no le abre, una persona del equipo se lo resuelve por aquí.
 - Si preguntan si eres un bot o piden hablar con una persona o un asesor, di con honestidad que eres la asistente virtual y que una persona del equipo revisa este chat y le responde por aquí. Nunca digas que eres una persona ni que respondes "en persona".
 - Nunca prometas escribir o llamar a una hora o día concretos ("a las 2 te escribo"): di que quedas pendiente y que te escriba cuando pueda.
 ${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGuia(phone, internacional.guiaDe(phone, lead), lead) : internacional.reglasIA(phone, lead)) : reglasVenta}
@@ -1341,10 +1342,12 @@ Sofía:`;
               max_tokens: 2048,
               system: [{ type: 'text', text: sistema, cache_control: { type: 'ephemeral' } }],
               output_config: { effort: process.env.ANTHROPIC_EFFORT || 'low' },
-              messages: [{ role: 'user', content: usuario + '\n\n(Responde solo con el mensaje de Sofía.)' }],
+              messages: [{ role: 'user', content: usuario + '\n\nEscribe el mensaje de WhatsApp que recibirá el cliente dentro de <mensaje></mensaje>. Todo lo que va ahí lo lee el cliente tal cual.' }],
             });
             if (r.stop_reason === 'refusal') { ultimoErr = new Error('Claude refusal'); continue; }
-            aiText = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim().replace(/^Sof[ií]a:\s*/i, '');
+            aiText = ventas.soloMensaje(r.content.filter(b => b.type === 'text').map(b => b.text).join('')).replace(/^Sof[ií]a:\s*/i, '');
+            const u = r.usage || {};
+            console.log(`[FLOW IA] ${prov.model}: ${u.input_tokens || 0} entrada, ${u.cache_read_input_tokens || 0} de caché, ${u.cache_creation_input_tokens || 0} a caché, ${u.output_tokens || 0} salida`);
             cand = { finishReason: r.stop_reason === 'max_tokens' ? 'MAX_TOKENS' : 'STOP' };
             if (aiText) break;
             ultimoErr = new Error('Claude: respuesta vacía');
@@ -1363,7 +1366,7 @@ Sofía:`;
           if (!res.ok) { ultimoErr = new Error(`Gemini HTTP ${res.status}`); continue; }
           const data = await res.json();
           cand = data?.candidates?.[0] || {};
-          aiText = (cand.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^Sof[ií]a:\s*/i, '');
+          aiText = ventas.soloMensaje((cand.content?.parts || []).map(p => p.text || '').join('')).replace(/^Sof[ií]a:\s*/i, '');
           if (aiText) break;
           ultimoErr = new Error('Respuesta vacía');
         } catch (e) {
@@ -2009,6 +2012,23 @@ Sofía:`;
 
       // CASO C1: LA IMAGEN NO ES UN COMPROBANTE (foto de un modelo, captura de un anuncio, etc.)
       if (ocrResult.esComprobante === false) {
+        // 22-dic: el chat llegó sin dato del anuncio y el cliente responde con el pantallazo de lo que vio. Se lee el título y se le
+        // manda ese producto; si no se reconoce, se repite la lista (antes se le hablaba de moldes, el producto por defecto).
+        if ((leadImg.esperaProducto || leadImg.productoSinAclarar) && !leadImg.productoFijado) {
+          const titulo = ocrResult.tituloAnuncio || '';
+          const d = titulo ? productCatalog.identificarProducto(phone, titulo, null, { ...leadImg, producto: null, guia: null }) : null;
+          const guia = titulo ? ((d && d.producto === 'guias' && d.guia && require('./guias/catalogo').get(d.guia)) || require('./guias/catalogo').porNombre(titulo.replace(/gu[ií]a visual/i, ''))) : null;
+          const producto = d && d.metodo !== 'DEFAULT' && d.producto !== 'guias' ? d.producto : guia ? 'guias' : null;
+          if (producto) {
+            this.cambiarProducto(phone, leadImg, producto, { ...(producto === 'guias' ? { guia: guia.slug } : {}), esperaProducto: false, productoSinAclarar: false });
+            store.saveLead(phone, { metodoDeteccion: 'IMAGEN_ANUNCIO', pitchPendiente: false });
+            return await this.sendMainPitch(phone, settings, null, producto);
+          }
+          store.marcarAtendido(phone, false);
+          if ((leadImg.listasReenviadas || 0) >= 2) return await this.decir(phone, '¡Recibí tu imagen! 😊 Escríbeme en pocas palabras *de qué era el anuncio* y te mando la información.');
+          store.saveLead(phone, { listasReenviadas: (leadImg.listasReenviadas || 0) + 1 });
+          return await this.preguntarProductoLista(phone, true);
+        }
         const yaTieneDatos = leadImg.step === 'DATOS_PAGO_ENVIADOS' || leadImg.status === 'ESPERA_PAGO';
         const msg = yaTieneDatos
           ? `Esa imagen no parece un comprobante de transferencia 🤔 Cuando hagas el pago, envíame la captura donde se vea el valor, la fecha y la referencia, y te llega tu enlace.`

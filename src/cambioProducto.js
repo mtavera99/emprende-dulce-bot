@@ -40,6 +40,8 @@ const PACKS = {
   helados: /\b(recetas? de (helados?|postres?)|postres en vaso|helados artesanales|emprende dulce)\b/,
 };
 const VENDIBLES = Object.keys(PACKS);
+// "paletas y helados artesanales" es la guía, no el pack viejo de helados
+const esPack = (k, t) => PACKS[k].test(t) && !(k === 'helados' && /\bpalet(as?|erias?)\b/.test(t));
 // Pide de verdad (no solo menciona)
 const VERBO = /\b(quiero|quisiera|necesito|busco|deseo|me interesa|me gustaria|informacion|info|tienen|tienes|venden|precio|cuanto|por el|es por|vi el)\b/;
 // Estos sí pueden cambiar por una mención con el chat abierto: el cliente cuenta qué negocio tiene ("yo tengo es una droguería")
@@ -94,7 +96,7 @@ function nombrados(trozo) {
   }
   for (const w of palabras) { const s = catalogo.ALIAS[w]; if (s && !/^(aires?|chin[oa]|cafe|tinto|sonido|almuerzos)$/.test(w) && guias.some((g) => g.slug === s)) out.add(`guias:${s}`); }
   if (/\baires? acondicionados?\b/.test(t) && guias.some((g) => g.slug === 'aire-inverter')) out.add('guias:aire-inverter');
-  for (const k of VENDIBLES) if (PACKS[k].test(t)) out.add(k);
+  for (const k of VENDIBLES) if (esPack(k, t)) out.add(k);
   return out;
 }
 
@@ -124,7 +126,7 @@ function decidir({ lead, texto, huecoMs = 0, comprador = false, esperaDatos = fa
   // Con el chat abierto, "también" o "las dos" es un combo: lo arma una persona (lo maneja la IA)
   if (LOS_DOS.test(t) && !comprador) return null;
   // Un pack o kit por su nombre completo ("quiero el plan de emergencias para la visita de Bomberos") no necesita más señales
-  const packs = VERBO.test(t) ? VENDIBLES.filter((k) => PACKS[k].test(t)) : [];
+  const packs = VERBO.test(t) ? VENDIBLES.filter((k) => esPack(k, t)) : [];
   // "¡Hola! Quiero el Mega Pack de Planos de Muebles": es el saludo que trae escrito el anuncio, o sea que acaba de tocar otro
   const saludoDeAnuncio = /^hola (quiero|me interesa|necesito) (el|la|los|las|mi) /.test(t);
   if (packs.length === 1 && packs[0] !== lead.producto) return { accion: otroDia || comprador || saludoDeAnuncio ? 'directo' : 'preguntar', producto: packs[0], guia: null };

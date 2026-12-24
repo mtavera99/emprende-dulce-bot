@@ -46,7 +46,7 @@ check(intl.textoSeguimientoGuia(2, g, lead, '51900000000').includes(T) && intl.t
   const sale = (h) => { Date.now = () => t0 + h * H; const r = store.obtenerCandidatosSeguimiento().some((x) => x.phone === p); Date.now = real; return r; };
   check(sale(19) && !sale(24) && !sale(30), 'sale a las 19 h; pasadas las 24 h, no');
   c.ultimoDelCliente = t0 + 10 * H; check(!sale(26), 'chats guardados con el dato viejo: tampoco');
-  // Último seguimiento de Sanidad: texto a quien solo saludó, plantilla a quien conversó
+  // Último seguimiento de Sanidad: texto a quien solo saludó, y también a quien conversó (la plantilla solo con PLANTILLAS_ACTIVAS=1, ver test_plantillas.js)
   process.env.META_TEMPLATE_REMARKETING_SANIDAD = 'seguimiento_sanidad_2026'; process.env.SILENCIO_DESDE = process.env.SILENCIO_HASTA = '23';
   const wa = require('../src/whatsappService'), env = {};
   wa.sendTextMessage = async (to, t) => { (env[to] = env[to] || []).push('txt'); return {}; }; wa.sendTemplate = async (to) => { (env[to] = env[to] || []).push('plantilla'); return {}; }; wa.sendImage = async () => ({});
@@ -56,6 +56,6 @@ check(intl.textoSeguimientoGuia(2, g, lead, '51900000000').includes(T) && intl.t
   }
   await require('../src/seguimiento').ejecutarSeguimientos();
   check(String(env['573000000007']) === 'txt', 'Sanidad, solo saludó: un texto, sin plantilla');
-  check(String(env['573000000008']) === 'plantilla', 'Sanidad, conversó: plantilla');
+  check(String(env['573000000008']) === 'txt', 'Sanidad, conversó: también texto normal (plantilla apagada desde el 22-dic)');
   console.log(mal ? `❌ ${mal} mal` : '✅ todo bien'); process.exit(mal ? 1 : 0);
 })();

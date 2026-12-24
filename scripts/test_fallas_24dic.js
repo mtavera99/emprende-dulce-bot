@@ -54,5 +54,12 @@ const cuentas = (r) => /Estas son las cuentas/.test(r);
   const b = await nuevo(); IA = 'La muestra gratis en PDF trae la portada y las primeras fichas. Si no te aparece aquí, escribe *MUESTRA*.';
   r = await t(b, 'Cómo está explicado'); check(/doc/.test(r), 'si la IA cree que ya la envió, sale de verdad');
   for (const x of ['Cuántas páginas tiene', 'Pensé que me la enviaran en hojas gracias']) check(!v.esPedidoMuestra(x), 'no pide la muestra: ' + x);
+  // 4. Dijo "pago mañana", pagó y dio las gracias: no se le vuelve a pedir el comprobante
+  const c = await nuevo(); await t(c, 'Quiero comprar'); await t(c, 'Te pago mañana');
+  r = await t(c, 'Listo gracias'); check(!/cuentas para tu/.test(r) && !!store.getLead(c).pagoPospuesto, 'sin pagar, "Listo gracias" no reenvía las cuentas y sigue en pausa');
+  IA = '¡Con gusto! Que disfrutes tu guía 🙌';
+  await flow.enviarEntregaProducto(c, store.getSettings());
+  for (const x of ['Listo don Manuel muchas gracias.', 'Ok', 'Gracias']) { r = await t(c, x); check(r !== '' && !/comprobante|cuentas/.test(r), `ya pagó y dice "${x}": ${r.slice(0, 70)}`); }
+  check(!store.obtenerCandidatosSeguimiento().some((z) => z.phone === c), 'ya pagó: sin seguimientos');
   console.log(mal ? `❌ ${mal} mal` : '✅ todo bien'); process.exit(mal ? 1 : 0);
 })();

@@ -656,7 +656,9 @@ class ConversationFlow {
 
     // 20-dic: quien dijo que paga después y responde "Ok", "Gracias" o "Listo, feliz tarde" sigue sin seguimientos
     // (antes cualquier mensaje suyo borraba la pausa y a los 26 min le llegaba "¿pudiste hacer la transferencia?")
-    if (lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && ventas.esAcuse(text) && !store.comprobantePendiente(phone)) {
+    // 24-dic: si ya pagó, un "muchas gracias" lo atiende como comprador (antes le decía "aquí quedo pendiente de tu comprobante")
+    const yaPago = this.esComprador(phone) && !(aporte.esAporte(lead, phone) && !lead.aporteAt);
+    if (!yaPago && lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && ventas.esAcuse(text) && !store.comprobantePendiente(phone)) {
       store.saveLead(phone, { pagoPospuesto: { ...lead.pagoPospuesto, at: Date.now() } });
       const ultBot = botMessages[botMessages.length - 1];
       if (ultBot && /^¡Con gusto! 🙌/.test(ultBot.text || '')) { store.marcarAtendido(phone, true); return; }

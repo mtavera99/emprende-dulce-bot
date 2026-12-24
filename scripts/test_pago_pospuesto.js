@@ -66,5 +66,26 @@ const sale = (p, horas) => { const real = Date.now; const t0 = real(); for (let 
   // El recordatorio acordado sí sale (una vez)
   const pp = store.getLead(q).pagoPospuesto;
   check(pp.recordarAt && pp.recordarAt > Date.now(), 'queda el recordatorio de mañana');
+
+  // 23-dic: espera que le paguen → no se le mandan seguimientos
+  for (const x of ['Estoy esperando la platica, que caiga la platica.', 'estoy interesado pero estoy esperando el pago amigo', 'Estoy esperando la quincena', 'Estoy esperando que me paguen'])
+    check(v.esPagoPospuesto(x), 'paga después: ' + x);
+  for (const x of ['Estoy esperando la guía', 'Ya hice el pago, estoy esperando el enlace', 'Que caiga bien en el celular'])
+    check(!v.esPagoPospuesto(x), 'no es pago después: ' + x);
+  const e = '573100000803';
+  await t(e, '¡Hola! Quiero más información', '333444');
+  await t(e, 'estoy interesado pero estoy esperando el pago amigo');
+  r = await t(e, 'Listo');
+  check(!/Nequi/.test(r) && !sale(e, 23), '"Listo" después de "estoy esperando el pago" no manda cuentas ni seguimientos');
+
+  // 23-dic: pregunta dentro del primer mensaje → presentación y además la respuesta
+  IA = 'La guía no incluye el esquemático de un equipo específico.';
+  let n1 = llamadasIA;
+  r = await t('573100000804', '¡Hola! Me gustaría conseguir más información sobre esto.,,,, tiene esquemático incluido????', '333444');
+  check(/Lombricultura/.test(r) && /esquemático de un equipo/.test(r) && llamadasIA === n1 + 1, 'presenta la guía y responde la pregunta del primer mensaje');
+  for (const [j, x] of ['¡Hola! Quiero más información', '¿Qué incluye exactamente?', '¿Cómo puedo comprarlo ahora mismo?', '¡Hola! Quiero más información cuanto vale', 'Hello! Can I get more info on this?', '¡Hola! Quiero más información y como es'].entries()) {
+    n1 = llamadasIA; r = await t('57310000081' + j, x, '333444');
+    check(/Lombricultura/.test(r) && llamadasIA === n1, 'solo la presentación: ' + x);
+  }
   console.log(mal ? `❌ ${mal} mal` : '✅ todo bien'); process.exit(mal ? 1 : 0);
 })();

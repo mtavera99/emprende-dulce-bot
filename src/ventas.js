@@ -1627,7 +1627,25 @@ function esPagoPospuesto(texto) {
   // 20-dic: "te escribo mañana", "le confirmo el lunes", "deseo tomarlo la próxima semana"
   const pago = /\b(pag\w*|consign\w*|transfier\w*|transfer\w*|deposit\w*|compr\w*|nequi|daviplata|plata|dinero|saldo|(le|te) (mando|envio|hago|escribo|aviso|confirmo)|escribo|aviso|confirmo|tomarl[oa]|adquirirl[oa]|lo hago)\b/.test(n);
   const fuerte = /\b(cuando (me paguen|me pague|baje|bajo|llegue|salga|vaya|pueda|tenga)|(sin|no tengo|no hay|poca|mala) (senal|cobertura|datos|internet)|zona rural|en el campo|en la finca|en la vereda|no tengo (plata|dinero|saldo)|no me han pagado|ahorita no (tengo|puedo)|ahora no puedo|mientras me pagan|no tengo (el |los )?recursos?|(estoy|vivo) (en la montana|en el monte|lejos|retirad[oa]|en zona rural)|no he podido salir)\b/.test(n);
-  return (cuando && pago) || fuerte;
+  // 23-dic: "Estoy esperando la quincena", "que caiga la platica", "estoy esperando el pago" (4 casos reales)
+  const esperaPlata = /\b(esperando|en espera de)( a)?( que)?( me| nos)?( caiga| entre| llegue| paguen| pague| consignen)?( el| la| mi| un| una)? (pago|platica|plata|quincena|sueldo|prima|dinero|nomina)\b|\besperando( a)? que (me|nos) (paguen|pague|consignen)\b|\bque (me )?(caiga|entre) (el|la|mi) (pago|platica|plata|quincena|sueldo|prima|dinero)\b/.test(n);
+  return (cuando && pago) || fuerte || esperaPlata;
+}
+
+// 23-dic: pregunta concreta dentro del primer mensaje ("¡Hola! Quiero más información, ¿tiene esquemático incluido?").
+// Devuelve la pregunta, o '' si es el saludo del anuncio o algo que la presentación ya contesta (precio, qué trae, cómo se compra).
+function preguntaPrimerMensaje(texto) {
+  const crudo = String(texto || '').trim();
+  if (crudo.length > 400) return '';
+  const resto = crudo.replace(/^[¡!\s]*(hola|buen[oa]s? (d[ií]as|tardes|noches))[\s!¡,.]*/i, '')
+    .replace(/(quiero|me gustar[ií]a (conseguir|tener|recibir)|deseo) m[aá]s informaci[oó]n( sobre (esto|la gu[ií]a))?/i, '').replace(/^[\s!¡,.;:]+/, '').trim();
+  const n = normalizar(resto);
+  if (n.replace(/[^a-z0-9ñ ]/g, '').split(/\s+/).filter(Boolean).length < 2) return '';
+  if (/\b(can i|get more info|kann ich|informationen)\b/.test(n)) return '';
+  const pregunta = /[?¿]/.test(resto) || /^(y |que |me interesa )?(tiene|trae|incluye|sirve|donde|cual|cuales|como|cuando|puedo|se puede|ustedes|hacen|dan|viene)\b/.test(n);
+  if (!pregunta) return '';
+  const yaContestada = /\b(precio|cuanto|valor|cost\w*|vale)\b|\bque (incluye|trae|contiene|viene)( exactamente| la guia| el manual)?[^a-z]*$|^(y )?como (es|seria|puedo (comprar|obtener|adquirir)\w*|l[oa] (compro|adquiero|obtengo|consigo))\b|\b(como|donde) (l[oa] )?(puedo )?(compr|adquir|adquier|obten|octen|consig|conseg)\w*/.test(n);
+  return yaContestada ? '' : resto;
 }
 
 // Hora (ms) del recordatorio que se acordó, o null si no se puede saber o cae fuera de las 24 h de WhatsApp
@@ -1679,7 +1697,7 @@ function esSoporteDescarga(texto) {
 module.exports = {
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  grupoPrueba, atiendeClaude, soloMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

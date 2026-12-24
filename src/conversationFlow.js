@@ -964,7 +964,11 @@ class ConversationFlow {
         const pideAmbos = /\b(precio|precios|cuanto|valor|costo|vale|planes)\b/.test(n0);
         return await this.enviarGanchoKit(phone, producto, pideAmbos);
       }
-      return await this.sendMainPitch(phone, settings, null, producto);
+      const pitch = await this.sendMainPitch(phone, settings, null, producto);
+      // 23-dic: "Quiero más información, ¿tiene esquemático incluido?": la presentación no lo contesta, lo responde la IA
+      const primera = producto === 'guias' && (store.getLead(phone) || {}).guia ? ventas.preguntaPrimerMensaje(text) : '';
+      if (primera) return await this._responderConGemini(phone, primera, settings, producto);
+      return pitch;
     }
 
     // I. Pide fotos, catálogo, ejemplo o la muestra

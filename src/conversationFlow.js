@@ -825,11 +825,21 @@ class ConversationFlow {
         `Si te sale algún error, mándame un pantallazo y te ayudo.`);
     }
 
+    // C2b. 24-dic: "No me abre neki": no puede pagar por ahí. Se le dan las otras formas de pago (antes se le reenviaba la muestra)
+    const fallaMedio = pitchYaEnviado && ventas.esFallaMedioPago(text);
+    if (fallaMedio && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead) && (conv?.messages || []).some((m) => m.from === 'bot' && /Nequi/.test(m.text || ''))) {
+      const link = ventas.linkPago(producto, lead.plan);
+      const monto = ventas.cop(ventas.precioDe(lead));
+      store.saveLead(phone, { status: 'ESPERA_PAGO', ...(link ? { linkTarjetaAt: Date.now() } : {}) });
+      return await this.decir(phone, `Tranquilo, a veces pasa 🙌 Los *${monto}* también los puedes pagar así:\n\n🔑 *Llave (Bre-B)* desde cualquier banco, *Nequi* o *Daviplata*: al mismo número que te dejé arriba.` +
+        `${link ? `\n💳 *Tarjeta o PSE*: ${link}\nAhí escribes el valor *${monto}* (sale como *Carbonata*).` : ''}\n\nO intentas más tarde, sin afán. Cuando pagues, me mandas la captura por aquí.`);
+    }
+
     // C3. Espera la muestra y no la ve ("nada que llega", "no me llegó")
     const contextoMuestra = lead.muestraEnviada || lead.muestraOfrecidaAt || ['MUESTRA_OFRECIDA', 'MUESTRA_ENVIADA', 'BOTONES_ENVIADOS'].includes(lead.step);
     // 19-dic: en guías, "no sale ninguna página" o "no me abre" también reenvía la muestra (antes la IA pedía escribir "no me llegó")
-    const noVeMuestra = ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
-      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text) || ventas.esPideImagenes(text)));
+    const noVeMuestra = !fallaMedio && (ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
+      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text) || ventas.esPideImagenes(text))));
     if (pitchYaEnviado && contextoMuestra && noVeMuestra && !store.comprobantePendiente(phone)) {
       if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
       // 19-dic: si el PDF no le abre (o ya se le reenvió), la muestra va en imágenes
@@ -938,6 +948,11 @@ class ConversationFlow {
     // 20-dic: "sí" a "¿quieres que te cuente qué trae?" pide esa información: la responde la IA (antes salían las cuentas)
     const preg = pitchYaEnviado && ventas.esAfirmacion(text) && !store.comprobantePendiente(phone) ? ventas.preguntaDeContenido((ultBot && ultBot.text) || '') : '';
     if (preg) return await this._responderConGemini(phone, text, settings, producto, { pregunta: preg });
+    // 24-dic: "Vale" u "Ok" después de que el bot se despidió ("aquí lo espero", "no pague todavía"): no es un sí, no salen las cuentas
+    if (pitchYaEnviado && !store.comprobantePendiente(phone) && ventas.esOkDeCierre(text, (ultBot && ultBot.text) || '')) {
+      store.marcarAtendido(phone, true);
+      return;
+    }
     const ofrecioDatos = lead.step === 'DATOS_OFRECIDOS' || (ultBot && ventas.ofreceDatosPago(ultBot.text || ''));
     if (pitchYaEnviado && ofrecioDatos && ventas.aceptaDatosPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
 
@@ -1427,7 +1442,7 @@ Sofía:`;
       }
       if (!opciones.comprador) {
         // La IA no envía archivos: si dice que mandó la muestra, se manda de verdad (o se recuerda dónde está)
-        if (!opciones.aporte && ventas.iaDiceQueEnvio(aiText)) {
+        if (!opciones.aporte && (ventas.iaDiceQueEnvio(aiText) || (producto === 'guias' && !lead.muestraEnviada && ventas.iaCreeMuestraEnviada(aiText)))) {
           console.warn(`[FLOW IA] La IA dijo que envió un archivo a +${phone}; se envía la muestra real.`);
           if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
           // 22-dic: si además le respondió algo útil, se deja esa respuesta y solo se le recuerda dónde está la muestra

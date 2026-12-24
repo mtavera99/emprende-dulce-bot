@@ -1236,6 +1236,18 @@ function esAcuse(texto) {
   return esDespedida(texto) || n.split(' ').filter(Boolean).every((w) => PALABRAS_ACUSE.has(w));
 }
 
+// 24-dic: el bot se despidió o le dijo que no pagara todavía ("aquí lo espero cuando retome su estudio", "no pague todavía"): un "Ok" o "Vale"
+// solo cierra la conversación. Antes salían las cuentas (unas 25 veces en un mes). Si había oferta, pregunta o precio, el "Ok" sigue siendo un sí.
+function esOkDeCierre(texto, ultimoBot) {
+  const n = normalizar(texto), b = normalizar(ultimoBot);
+  if (!n || !b || String(ultimoBot).trim().startsWith('[') || /[?¿]/.test(String(texto) + String(ultimoBot)) || ofreceDatosPago(ultimoBot)) return false;
+  if (!n.split(' ').every((w) => w === 'dale' || PALABRAS_ACUSE.has(w)) || !/[a-z]/.test(n)) return false;
+  const espera = /\bno (me )?pagues?\b|\bcuando (la |lo |te |se |le )?(pueda|puedas|quiera|quieras|guste|gustes|decida|decidas|desee|desees|retome|retomes|anime|animes|necesite|necesites|quede bien)\b/.test(b);
+  if (/\b(comprobante|captura|transferencia|cuentas)\b/.test(b) && !/\bno (me )?pagues?\b/.test(b)) return false;
+  if (/\$ ?\d/.test(String(ultimoBot)) && !espera) return false;
+  return espera || /\b(quedo|quedamos|quedare) (super |muy |bien )?(pendiente|atent[oa])\b|\ba la orden\b|\b(aqui|aca) (te|lo|la) espero\b|\buna persona (de nuestro|del) equipo\b|\bmuchos exitos\b|\btomate tu tiempo\b|\b(feliz|excelente|lindo|buen) (dia|resto de dia|tarde|noche|navidad|fin de ano)\b/.test(b);
+}
+
 function esAfirmacion(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || n.length > 60 || esDespedida(texto)) return false;
@@ -1357,6 +1369,9 @@ function pideEjemploLleno(texto) {
 // Pide ver el producto: fotos, catálogo, ejemplo, muestra
 function esPedidoMuestra(texto) {
   const n = normalizar(texto);
+  // 24-dic: "Si quiero ver una pagina", "me puede regalar otra página para mirar", "una parte del contenido para leer"
+  if (/\b(ver|mirar|leer) (una|unas|otra|otras|alguna|algunas|dos|tres) (paginas?|hojas?|fichas?)\b/.test(n) ||
+    /\b(regal|envi|mand|muestr|pas)\w* (una|unas|otra|otras|alguna|algunas) (paginas?|hojas?|fichas?|parte del (contenido|libro))\b/.test(n)) return true;
   return /\b(foto|fotos|imagen|imagenes|catalogo|ejemplo|muestra|muestrame|mostrar|muestras|video|videos|ver el material|ver los moldes|ver como|como vienen|como viene|como son|como se ven|vista previa|pantallazo|captura)\b/.test(n);
 }
 
@@ -1388,9 +1403,17 @@ function grupoPrueba(phone) {
 }
 
 // Quiere pagar con tarjeta, PSE u otro medio que no sea Nequi/Daviplata
+const MEDIO_PAGO = '(nequi\\w{0,2}|nek[iy]|nequy|niqui|daviplata|bancolombia|bre ?b)';
+// 24-dic: "No me abre neki", "está caído nequi": no puede pagar por ahí (antes se le reenviaba la muestra). "No tengo plata en nequi" no cuenta.
+function esFallaMedioPago(texto) {
+  const n = normalizar(texto);
+  if (n.split(' ').length > 25 || !new RegExp(`\\b${MEDIO_PAGO}\\b`).test(n) || /\b(plata|dinero|saldo|platica|efectivo)\b/.test(n)) return false;
+  return esNoAbre(texto) || /\b(caid[oa]|bloquead[oa]|no (me )?(sirve|entra|deja|quiere abrir)|(esta|anda) (fallando|mal|en mantenimiento)|en mantenimiento)\b/.test(n);
+}
+
 function esPedidoTarjeta(texto) {
   const n = normalizar(texto);
-  return /\b(tarjeta|credito|debito|pse|link de pago|enlace de pago|no tengo (nequi|daviplata|neki)|otro medio de pago|otra forma de pago|bancolombia)\b/.test(n);
+  return /\b(tarjeta|credito|debito|pse|link de pago|enlace de pago|no tengo (cuenta (de |en )?)?(nequi|daviplata|nek[iy]|nequy|niqui)|otro medio de pago|otra forma de pago|bancolombia)\b/.test(n);
 }
 
 function esDesconfianza(texto) {
@@ -1490,6 +1513,12 @@ function iaOfreceMuestra(texto) {
 // 20-dic: frases del mensaje, normalizadas y sin preguntas. Se separan ANTES de normalizar, porque normalizar borra los puntos
 function frasesDe(texto) {
   return String(texto || '').replace(/¿[^?]*\?/g, ' . ').split(/[.!\n]+/).filter((f) => !f.includes('?')).map(normalizar).filter(Boolean);
+}
+
+// 24-dic: la IA describe la muestra como si ya estuviera en el chat ("Si no te aparece aquí, escribe MUESTRA"). Solo se usa si no se ha enviado
+function iaCreeMuestraEnviada(texto) {
+  const n = normalizar(texto);
+  return /\b(muestra|pdf|primeras fichas)\b/.test(n) && /\bsi no (te|le|la|lo) (aparece|aparecio|llega|llego|sale|salio|ves|ve)\b/.test(n);
 }
 
 function iaDiceQueEnvio(texto) {
@@ -1695,6 +1724,7 @@ function esSoporteDescarga(texto) {
 }
 
 module.exports = {
+  esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,

@@ -875,6 +875,19 @@ class ConversationFlow {
       return await this.decir(phone, ventas.textoPagoPospuesto(ventas.precioDe(lead), recordarAt, yaTieneCuentas ? null : ventas.cuentas(settings), ahora));
     }
 
+    // 25-dic: paga en efectivo o consignando (sin Nequi): se le explica cómo, con el número y su precio
+    if (pitchYaEnviado && ventas.pagaEnEfectivo(text) && !(ventas.conPlanes(producto) && !lead.plan) && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead)) {
+      const monto = ventas.precioDe(lead);
+      await this.decir(phone, ventas.textoPagoEfectivo(settings, monto, producto === 'guias' ? 'la guía completa' : 'todo tu material'));
+      return store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', precioOfrecido: monto, precioProducto: lead.producto || null });
+    }
+
+    // 25-dic: pide la muestra y las cuentas a la vez: salen las dos (antes solo le llegaban las cuentas)
+    if (producto === 'guias' && pitchYaEnviado && !lead.muestraEnviada && !store.comprobantePendiente(phone) && ventas.pideMuestraYCuentas(text, (this.ultimoDelBot(phone) || {}).text || '')) {
+      await this.enviarMuestraGuia(phone, { sinTexto: true });
+      return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
+    }
+
     // D. Desconfianza: se le muestra el material gratis en vez de pedirle que confíe
     if (ventas.esDesconfianza(text) && !store.comprobantePendiente(phone)) return await this.responderDesconfianza(phone, producto);
 
@@ -1347,7 +1360,7 @@ ${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGu
 Conversación reciente:
 ${historial}
 
-Cliente: ${userText}${opciones.pregunta ? ` (responde a tu pregunta "${opciones.pregunta}": contéstasela ahora, sin datos de pago)` : ''}
+Cliente: ${userText}${opciones.pregunta ? ` (responde a tu pregunta "${opciones.pregunta}": contéstasela ahora, sin datos de pago)` : ''}${opciones.nota ? ` (${opciones.nota})` : ''}
 Sofía:`;
       let cand = {}, aiText = '', ultimoErr = null;
       for (const prov of proveedores) {
@@ -1443,10 +1456,14 @@ Sofía:`;
         } else store.saveLead(phone, { step: 'DATOS_OFRECIDOS' });
       }
       if (!opciones.comprador) {
+        // 25-dic: la IA le pedía escribir "no me llegó" a quien no podía ver la muestra: se la mandamos en imágenes de una vez
+        if (producto === 'guias' && !opciones.aporte && lead.muestraEnviada && !lead.muestraImagenes && ventas.iaPideFraseNoLlego(aiText) && await this.enviarMuestraImagenes(phone)) return;
         // La IA no envía archivos: si dice que mandó la muestra, se manda de verdad (o se recuerda dónde está)
         if (!opciones.aporte && (ventas.iaDiceQueEnvio(aiText) || (producto === 'guias' && !lead.muestraEnviada && ventas.iaCreeMuestraEnviada(aiText)))) {
           console.warn(`[FLOW IA] La IA dijo que envió un archivo a +${phone}; se envía la muestra real.`);
           if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
+          // 25-dic: pide otra vez la muestra de la guía o no la ve: van las páginas en imágenes
+          if (producto === 'guias' && !lead.muestraImagenes && (ventas.esPedidoMuestra(userText) || ventas.esNoAbre(userText) || ventas.esNoVeMuestra(userText)) && await this.enviarMuestraImagenes(phone)) return;
           // 22-dic: si además le respondió algo útil, se deja esa respuesta y solo se le recuerda dónde está la muestra
           const util = ventas.esPedidoMuestra(userText) ? '' : ventas.sinPromesaDeEnvio(aiText);
           if (util.length >= 40) return await this.decir(phone, `${util}\n\n_La muestra gratis está más arriba en este chat 👆 Si no la ves, escríbeme *no me llegó*._`);
@@ -1666,7 +1683,7 @@ Sofía:`;
   }
 
   // Muestra gratis: PDF con la portada y las primeras fichas
-  async enviarMuestraGuia(phone) {
+  async enviarMuestraGuia(phone, opciones = {}) {
     const cat = require('./guias/catalogo');
     const lead = store.getLead(phone) || {};
     const g = lead.guia && cat.get(lead.guia);
@@ -1675,6 +1692,7 @@ Sofía:`;
     // Solo queda como enviada si de verdad salió (PDF o enlace); si no, el cliente puede volver a pedirla
     if (!ok) return await this.decir(phone, 'No pude enviarte la muestra en este momento 🙏 Escríbeme *Muestra* en un minuto y te la mando.');
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
+    if (opciones.sinTexto) return ok;
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     const rM = await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
     await this.audioMuestra(phone);
@@ -2049,6 +2067,13 @@ Sofía:`;
           if ((leadImg.listasReenviadas || 0) >= 2) return await this.decir(phone, '¡Recibí tu imagen! 😊 Escríbeme en pocas palabras *de qué era el anuncio* y te mando la información.');
           store.saveLead(phone, { listasReenviadas: (leadImg.listasReenviadas || 0) + 1 });
           return await this.preguntarProductoLista(phone, true);
+        }
+        // 25-dic: mandó una foto con una pregunta o contando su caso: se le responde eso (antes "cuéntame en qué te puedo ayudar")
+        const pie = String((imageObj && imageObj.caption) || '').trim();
+        const np = ventas.normalizar(pie);
+        if (np.split(' ').filter(Boolean).length >= 3 && !/\b(pago|pague|pagado|comprobante|transferi\w*|transferencia|consign\w*|recibo|soporte|nequi|daviplata)\b/.test(np)) {
+          store.marcarAtendido(phone, false);
+          return await this._responderConGemini(phone, pie.slice(0, 400), settings, leadImg.producto || 'moldes', { nota: 'el cliente mandó una foto que tú no puedes ver; escribió esto junto con ella. Respóndele a lo que cuenta o pregunta' });
         }
         const yaTieneDatos = leadImg.step === 'DATOS_PAGO_ENVIADOS' || leadImg.status === 'ESPERA_PAGO';
         const msg = yaTieneDatos

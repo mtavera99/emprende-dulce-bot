@@ -1461,9 +1461,41 @@ function esNoLlego(texto) {
   return /\b(no (me )?(ha |han )?(llega|llegado|llego|llegan|llegaron|aparece|aparecen)|nada que (llega|aparece|sale)|no (veo|recibo|recibi|me sale) (nada|el archivo|los archivos|la muestra|el pdf|el patron|el molde|ningun)|todavia nada|aun nada|y la muestra|donde (esta|quedo) la muestra|no ha llegado nada|no me ha llegado nada|sigo esperando)\b/.test(n);
 }
 
+// 25-dic: palabras pegadas y errores de dedo al decir que no puede ver ("Nopude ber nada", "Perono. Abre", "nose abre")
+function sinPegar(n) {
+  return n.replace(/\b(pero|si|nono)(no|si)\b/g, '$1 $2').replace(/\bno(me|se|pude|puedo|abre|abrio|carga|sale)\b/g, 'no $1')
+    .replace(/\bnono\b/g, 'no').replace(/\bber\b/g, 'ver').replace(/\bh?abr(e|en|ir|io)\b/g, 'abr$1').replace(/\bpud[oe]\b/g, 'pude');
+}
+
+// 25-dic: la IA le pide al cliente escribir "no me llegó" y no le respondió nada más: es mejor mandarle la muestra en imágenes de una vez
+function iaPideFraseNoLlego(texto) {
+  if (!/\bno me llego\b/.test(normalizar(texto))) return false;
+  const util = String(texto).split(/(?<=[.!?…👆🙏😊🐝📂])\s+|\n+/).filter((f) => !/\b(no me llego|arrib\w*|muestra|(no|si) (te|le|se|la|lo) |aparece|abre|abrirl[oa]|descarg\w*|tranquil\w*|preocup\w*|pendiente|atent[ao]|que pena|archiv\w*|documento|cuentas? que tal|sin afan)\b/.test(normalizar(f)));
+  return normalizar(util.join(' ')).length < 25;
+}
+
+// 25-dic: quiere pagar en efectivo o consignando, sin Nequi en el celular ("yo retiro del banco y consigno, estamos en vereda")
+function pagaEnEfectivo(texto) {
+  const n = normalizar(texto);
+  if (n.split(' ').length > 40 || /\b(ya|le|les|te) (lo |la )?(consigne|pague|transferi|deposite|hice)\b|\befectivo en (el )?(nequi|daviplata)\b/.test(n)) return false;
+  if (/\b(efecty|corresponsal\w*|baloto|super ?giros|(en|el|tengo|por|con) efectivo)\b/.test(n)) return true;
+  return /\bconsign\w*\b/.test(n) && /\b(retiro (del|en el) banco|vereda|todo cerrado|cerrados?|no (manejo|tengo|uso) (nequi|neki|neky|daviplata))\b/.test(n);
+}
+function textoPagoEfectivo(settings, monto, que) {
+  return `¡Claro! También puedes pagar en efectivo, sin tener Nequi 🙌\n\n1️⃣ Ve a un *corresponsal Bancolombia* o a un punto de recarga Nequi.\n2️⃣ Pide una *recarga a Nequi* a este número: \`${settings.nequiNumero || '3058742138'}\` (a nombre de ${settings.nequiTitular || 'Manuel Tavera'}).\n3️⃣ El valor es *${cop(monto)}*.\n4️⃣ Mándame por aquí la foto del recibo y te llega ${que}.\n\nSin afán: te guardo ese precio 😊`;
+}
+
+// 25-dic: "Ambos me sirven" a "¿una muestra gratis o los datos de pago?", o "mándame la muestra y los datos"
+function pideMuestraYCuentas(texto, ultimoBot = '') {
+  const n = normalizar(texto), b = normalizar(ultimoBot);
+  if (/\b(sin|no (quiero|necesito)|ya vi) (la )?muestra\b/.test(n)) return false;
+  if (/^(si |ok |bueno |claro |dale |listo )*(quiero |me sirven |envi\w+ |mand\w+ |pas\w+ |las |los )*(ambos|ambas|los dos|las dos|las 2|los 2)( (me sirven|cosas|por favor|porfa|gracias|estan bien|si))*$/.test(n)) return /\bmuestra\b/.test(b) && /\b(datos|cuentas?|pago)\b/.test(b);
+  return n.split(' ').length <= 20 && /\bmuestra\b.{0,30}\by\b.{0,30}\b(datos|cuentas?|numero|nequi)\b|\b(datos|cuentas?|numero)\b.{0,30}\by\b.{0,20}\bmuestra\b/.test(n);
+}
+
 // 19-dic: no ve la muestra ("No sale ninguna página", "No vi nada")
 function esNoVeMuestra(texto) {
-  const n = normalizar(texto);
+  const n = sinPegar(normalizar(texto));
   return /\bno (me )?(sale|salen|salio|aparece|aparecen|vi|veo|pude ver|puedo ver|se ve|se ven|muestra|trae) (nada|ni ?guna?|ningun[ao]?|las? (paginas?|muestra|guia)|el (archivo|pdf|documento))\b/.test(n)
     // 19-dic: "¿podrías reenviarlo?", "qué pasó con la lección de muestra"
     || /(?<!\bno )\b(reenvi\w+|(envi|mand)\w+ (de nuevo|otra vez|nuevamente))\b/.test(n) || /\bque paso con (la|las|mi) (\w+ de )?(muestra|paginas)\b/.test(n);
@@ -1713,8 +1745,8 @@ function textoRecordatorioPago(precio, cuentasTexto) {
 
 // "No abre", "no me abre el enlace", "no puedo abrir"
 function esNoAbre(texto) {
-  const n = normalizar(texto);
-  return /\b(no (me )?(abre|abren|carga|cargan|funciona|funcionan|sale|salen|descarga|descargan|deja|abrio|cargo)|no (puedo|pude|logro) (abrir|ver|descargar|entrar|bajar)|no (se )?(abre|abren|descarga|descargan))\b/.test(n);
+  const n = sinPegar(normalizar(texto));
+  return /\b(no (me )?(abre|abren|carga|cargan|funciona|funcionan|sale|salen|descarga|descargan|deja|abrio|cargo)|no (puedo|pude|logro) ((abrir|ver|descargar|bajar)(l[oa]s?)?|entrar)|no (se )?(abre|abren|descarga|descargan))\b/.test(n);
 }
 
 // Problemas del comprador con la descarga
@@ -1729,5 +1761,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

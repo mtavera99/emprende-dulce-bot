@@ -63,7 +63,7 @@ const nuevo = async (p) => t(p, '¡Hola! Quiero más información', SAN);
     const r2 = await t(p, 'Sí, esa'); check(store.getLead(p).producto === 'drogueria' || /1403/.test(r2), 'y con "sí" pasa al kit'); }
 
   console.log('3) Despedida mientras se espera el nombre');
-  for (const [i, f] of ['OK muchas gracias por su honestidad\nMuchos exitos', 'Muchas gracias por la información, hasta luego', 'Gracias que Dios los bendiga', 'Muchas gracias feliz navidad'].entries()) {
+  for (const [i, f] of ['OK muchas gracias por su honestidad\nMuchos exitos', 'Muchas gracias por la información, hasta luego', 'Gracias que Dios los bendiga', 'Muchas gracias feliz navidad', 'Bueno grasias me estare comunicando con ustedes', 'Listo, les aviso mas tarde', 'Muchas grasias, hasta luego', 'Me comunico con ustedes luego'].entries()) {
     const p = `57310000914${i}`; await nuevo(p); await t(p, 'Sí, la quiero'); const r = await t(p, f);
     check(!/No alcanc|Ejemplo:|prueba\//.test(r) && !cuentas(r) && !/doc /.test(r) && /gusto/.test(r), `"${f.slice(0, 34)}…" se responde con cortesía`);
     const r2 = await t(p, 'Restaurante Doña Rosa'); if (!i) check(/doc Planilla_Recepcion/.test(r2), 'si después manda el nombre, sale la planilla');

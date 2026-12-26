@@ -1227,10 +1227,22 @@ function pideAudio(texto) {
 
 // 25-dic: "Ok muchas gracias por su honestidad, muchos éxitos": se despide. Con el bot esperando el nombre del negocio salía "No alcancé a leer
 // bien los datos". Todas las palabras tienen que ser de cortesía, para no confundir el nombre de un negocio con una despedida.
+// 26-dic: "Bueno grasias me estare comunicando con ustedes" salió como nombre del negocio en la planilla
+function avisaDespues(texto) {
+  const n = normalizar(texto);
+  if (!n || n.includes('?') || n.length > 140) return false;
+  return /\b(me|nos) (estare|estaremos|voy a estar) comunicando\b/.test(n) ||
+    /\b(me|nos) (comunico|comunicare|comunicaremos|contacto|contactare) (con (ustedes|usted|vos|uds)|luego|despues|mas tarde|mas adelante|pronto)\b/.test(n) ||
+    /\b(yo )?(te|le|les|los) (escribo|escribire|aviso|avisare|llamo|contacto|estare (escribiendo|avisando)) (luego|despues|mas tarde|mas adelante|pronto|cuando)\b/.test(n) ||
+    /^((bueno|ok|listo|gracias|yo) )*aviso (luego|despues|mas tarde|mas adelante|cualquier cosa)\b/.test(n) ||
+    /\b(luego|despues|mas tarde|mas adelante) (yo )?(te|le|les|los|me) (escribo|aviso|comunico|contacto|hablo)\b/.test(n) ||
+    /\b(estamos|estaremos|quedamos) en contacto\b/.test(n);
+}
 const PALABRAS_CIERRE = new Set(('muchos mucho mucha por su tu la el honestidad sinceridad informacion info atencion ayuda aclaracion aclararme decirme explicarme tiempo respuesta exitos exito suerte ' +
   'que dios lo la los le les te bendiga pase pasen tenga tengan este esta linda lindo excelente chao adios hasta luego pronto en sus su ventas negocio todo mejor lo deseo y navidad ano nuevo prospero').split(' '));
 function esCierreCortes(texto) {
-  const n = normalizar(texto).replace(/[^a-z0-9? ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const n = normalizar(texto).replace(/[^a-z0-9? ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\bgra(s|z|cc)ias\b/g, 'gracias');
+  if (avisaDespues(texto)) return true;
   if (!n || n.includes('?') || n.length > 140 || !/\b(gracias|exitos?|bendiga|chao|adios|hasta luego)\b/.test(n) || n === 'gracias') return false;
   return n.split(' ').every((w) => PALABRAS_ACUSE.has(w) || PALABRAS_CIERRE.has(w));
 }
@@ -1603,7 +1615,7 @@ function esFraseNoNombre(texto) {
     /^como (lo|la|los|las) (hago|pago|obtengo|octengo|consigo|adquiero|compro|recibo|descargo|pido|lleno|cancelo)\b/.test(n) ||
     /^donde (es|esta|estan|queda|quedan|pago|consigno|transfiero|envio|puedo)\b/.test(n) ||
     /^((el|los|la) )?(precios?|valor|costo|pago|pagos|forma de pago|formas de pago|medios? de pago)( por favor| porfa)?$/.test(n) ||
-    /^listo (muchas )?gracias\b/.test(n) ||
+    /^(listo )?(muchas |mil )?gra(c|s|z|cc)ias\b/.test(n) || avisaDespues(texto) ||
     /\b(ya|ahora|luego|ahorita|despues) (te|le|les|lo|la) (envio|mando|paso|escribo|confirmo|aviso|digo)\b/.test(n) ||
     /^(lo|la|los|las|se|me|te|le) (puedo|puede|puedes|podria|quiero|van|va)\b/.test(n);
 }
@@ -1771,5 +1783,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

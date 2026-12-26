@@ -45,3 +45,44 @@ sin API oficial, con riesgo alto de bloqueo según su propia página: no usarla.
 - https://leonapay.com.br/taxas · https://docs.leonapay.com.br/docs · https://legal.leonapay.com.br/
 - https://leonaflow.com/pt-BR/planos/ · https://leonaflow.com/pt-BR/api-oficial-vs-nao-oficial/
 - https://dlocalgo.com/wp-content/uploads/2024/09/pricinglist.pdf
+
+## AprendIA en otros países y cuentas para arrancar (26-dic-2026)
+
+Biblioteca de anuncios, búsqueda exacta "aprendia.shop". El total por país es el aproximado que da Meta; puede faltar algún anuncio que no escriba la tienda.
+
+| País | Anuncios activos | Precio publicado | Whop |
+| :-- | --: | :-- | :-- |
+| México | ~1.600 | MXN 149 (tachado 289) ≈ 25.700 pesos | OXXO, SPEI, tarjeta |
+| Perú | ~1.500 | S/ 22,90 (tachado 39) ≈ 22.500 pesos | Yape, tarjeta |
+| Venezuela | ~800 | no visto | **bloqueado** |
+| Bolivia | ~700 | no visto | sin medios locales |
+| Colombia | ~340 | 31.900 pesos | (nosotros cobramos por Nequi) |
+| Argentina | ~64 | no visto | MODO, Rapipago |
+
+Total mundial ~5.000. Con la búsqueda exacta no aparecen en Chile, Ecuador, Estados Unidos, España ni Alemania.
+
+- **Precios de México y Perú:** del catálogo público (15-dic; Perú revisado el 26-dic). La página desde Colombia muestra pesos colombianos.
+- **Cada país lleva su mezcla:** Perú minería, energía y salud; México peritajes, seguridad, derecho y oficios técnicos; Venezuela técnica y salud; Bolivia trámites y minería. Las de base técnica sí se repiten con edición por país.
+- **De las nuestras NO tienen Wok, Arepas ni Jugos en ningún país**, ni en anuncios ni en el catálogo. Mastercam está en el catálogo pero sin anuncios.
+- **Sí tienen (todos los países):** DJ ~22 anuncios (Perú 13, México 2), Soldadoras ~13, Bambú y guadua ~5 (México 4), Motores fuera de borda ~5, Apicultura 4 (México 2), Ingeniería Económica 3 o más, Acordeones 3, Electrónica Práctica (México 3, Perú 6 o más). Varias tienen un anuncio nuevo del 21 al 23-dic.
+
+### Nuestras pruebas afuera (5 al 7-dic, cobro en dólares)
+~143.000 pesos, 122 chats, **0 ventas**. Moldes México 60.810 (52 chats), Moldes Ecuador 44.064 (37), Calderería 25.976 (29: Perú 1.413 por chat, México 1.048, Ecuador 748, Chile 574), Laboratorio 12.097 (4).
+De 126 chats con precio en dólares, 46 respondieron y 19 recibieron el link. Unos 8 pidieron OXXO, Yape, Pichincha, transferencia o un número de cuenta.
+
+### Cuentas por venta (cálculo; 1 dólar = 3.428 pesos, 19,87 MXN, 3,49 soles)
+| | México MXN 149 por OXXO | Perú S/ 22,90 por Yape |
+| :-- | --: | --: |
+| Entra después de la comisión de Whop y 1 % de conversión | ~23.200 pesos | ~20.400 pesos |
+| Chat en Calderería (muestra pequeña) | ~1.050 | ~1.400 |
+| Cierre necesario para empatar | ~4,5 % | ~7 % |
+
+Falta sumar el costo de retirar a Colombia (Whop no lo publica; mínimo 10 dólares).
+
+### Whop, confirmado el 26-dic
+- Los medios locales salen solo si el link está **en la moneda del país** y el cliente está allá. Hoy `src/internacional.js` crea los links en `usd`.
+- OXXO, SPEI y Yape no figuran como "requiere habilitación"; PagoEfectivo sí. No dice cuánto tarda en confirmar un pago en OXXO.
+- Alternativa: precio en dólares con "adaptive pricing", que muestra moneda local. No está claro que habilite OXXO o Yape.
+
+### Propuesta (sin aprobar)
+México primero, con 3 guías a 7.500 pesos diarios y tope de 30.000 cada una (~90.000 en total); Perú después si México vende. Antes: verificación de Whop, link en MXN probado, edición México de cada guía y reels con precio en MXN.

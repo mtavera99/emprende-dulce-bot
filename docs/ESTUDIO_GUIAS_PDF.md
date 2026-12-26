@@ -151,6 +151,17 @@ Misma búsqueda ("aprendia", Colombia, activos; ~490 resultados, 475 leídos). R
 - **Cómo usarlo:** repetir la lectura cada 1-2 días. Tema que refuerzan después de 3 semanas = candidato para la fábrica; tema que apagan al día 3 = descartarlo.
 - **Los 7 anuncios por guía (revisado en Herrado Práctico):** 5 videos y 2 imágenes, con el mismo texto. Los 5 videos son el mismo guion y las mismas páginas con otro marco y color; no son ángulos distintos.
 
+## Colombia, 26-dic-2026: AprendIA contra el 22-dic, y vigilancia de 7 días
+Misma búsqueda, 3 p. m., 492 anuncios leídos de ~500: **343 anuncios activos de la red** (22-dic: 351). En Colombia: 246 el 14-dic, 291 el 16, 317 y 351 el 22 (mañana y tarde), 343 el 26. En todos los países la búsqueda marca ~7.500 resultados (~5.500 a comienzos de diciembre; incluye anuncios de otros).
+- **El total casi no cambia, pero rotan mucho:** de los 351 del 22-dic siguen ~200; ~150 se apagaron y ~134 son nuevos (23 al 26-dic).
+- **Unas 4 guías nuevas por día, con 7 anuncios cada una:** 16 en 4 días que siguen vivas (6 el 23, 2 el 24, 8 el 25 y ninguna el 26 a las 3 p. m.). Pudo haber otras que prendieron y apagaron entre lecturas.
+- **Apagan rápido:** de las 22 guías que estrenaron el 21 y 22-dic quedan 6.
+- **Esta vez también limpiaron viejas:** los anuncios de noviembre pasaron de 84 a 56; los de octubre siguen casi todos (19 → 18). Apagaron, entre otras, Campanas Extractoras, Iluminación Escénica, Canteras, Riesgo de Desastres, NB 777, Revisoría Fiscal, Pinturas, Pulpas y Contabilidad de Clínicas.
+- **Siguen y son temas nuestros:** Soldadoras (6 anuncios), Potabilización (5), Baterías de Litio (4), Alumbrado LED (4), Capacidad Laboral, Acordeones, Investigador Privado, Audio y Contabilidad Pyme.
+- **Buscados uno por uno y sin anuncios en Colombia:** Campanas Extractoras, Iluminación Escénica, PLC y Transformadores. Parques Solares volvió el 24-dic como guía nueva con 7 anuncios.
+- Meta no muestra gasto ni ventas.
+- **Vigilancia:** tarea programada `aprendia-vigilancia-7-dias`, 8 a. m. y 6 p. m. hasta el 2-ene (necesita el Mac prendido y la app abierta). Lector y comparador en `guias-privadas/herramientas/aprendia/`; lecturas y bitácora en `guias-privadas/fabrica/aprendia/diario/` (fuera de Git).
+
 ### Cuántos anuncios por guía nos convienen (22-dic, gasto por anuncio del 5 al 22-dic)
 - En 23 campañas nuestras con 3 anuncios o más, los 2 primeros se llevan el **92 % del gasto** (mediana). Los demás casi no se prueban.
 - Arepas: un solo reel se llevó el 93 % del gasto y trajo las 12 ventas. Wok: las 10 ventas salen de 5 anuncios; 4 son de piezas agregadas después de que ya vendía.

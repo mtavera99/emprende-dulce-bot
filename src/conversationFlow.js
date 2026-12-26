@@ -379,8 +379,9 @@ class ConversationFlow {
       const enGuia = lead.producto === 'guias' && !!lead.guia;
       const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado || enGuia;
       let pide = bloqueaTexto ? null : productCatalog.productoPedido(text);
-      // 25-dic: una droguería que llegó por Sanidad y lo cuenta cuando se le pide el nombre del negocio: pasa al kit de droguerías
-      if (dandoDatosMuestra && lead.producto === 'sanidad' && !lead.productoFijado && !lead.esperaRespuestaUpsell && !lead.esperaUpsell && !negando && lead.status !== 'PAGADO' && cambio.esDrogueria(text)) pide = 'drogueria';
+      // 25-dic: una droguería (26-dic: también peluquería, barbería, estética u odontología) que llegó por Sanidad y lo cuenta cuando se le
+      // pide el nombre del negocio: pasa a su kit
+      if (dandoDatosMuestra && lead.producto === 'sanidad' && !lead.productoFijado && !lead.esperaRespuestaUpsell && !lead.esperaUpsell && !negando && lead.status !== 'PAGADO') pide = cambio.otroNegocio(text);
       // 20-dic: con la presentación ya enviada, nombrar otro producto no cambia el chat ("estoy pagando los arriendos"): si lo pide
       // de verdad lo resuelve atenderCambio (src/cambioProducto.js), que cambia si es otro día y pregunta si es la misma charla.
       const empezado = !lead.pitchPendiente && !!lead.step && lead.step !== 'INICIO';

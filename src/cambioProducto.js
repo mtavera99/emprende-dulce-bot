@@ -49,9 +49,17 @@ const VERBO = /\b(quiero|quisiera|necesito|busco|deseo|me interesa|me gustaria|i
 const POR_MENCION = ['bioseguridad', 'drogueria', 'odontologia', 'turismo'];
 // 25-dic: en Sanidad, mientras el bot espera el nombre del negocio, "es una droguería pequeña" o "Droguería San José" es otro tipo de negocio:
 // ese plan no le sirve y sí hay un kit para droguerías. "Restaurante al lado de la droguería" no cuenta.
-function esDrogueria(texto) {
+// 26-dic: lo mismo con peluquerías, barberías y estética ("Es peluqueria" salió como nombre del negocio) y con consultorios odontológicos.
+const OTRO_NEGOCIO = {
+  drogueria: /\b(droguerias?|farmacias?)\b/,
+  bioseguridad: /\b(peluqueri\w*|peluquer[oa]s?|barberi\w*|barber ?shop|barberos?|salon(es)? de belleza|sala de belleza|centros? de estetica|centros? estetico|esteticas?|manicur\w*|pedicur\w*|spa|unas (acrilicas|semi\w*)|spa de unas)\b/,
+  odontologia: /\b(odontolog\w*|consultorios? dentales?|clinicas? dentales?)\b/,
+};
+const DE_COMIDA = /\b(restaurantes?|panaderias?|pasteleria|reposteria|cafeterias?|cafe|carniceria|pizzeria|comidas?|asadero|heladeria|gastro\w*|burger|parrilla|cocina|fruteria|arepas?|pollos?|al lado|frente|cerca|diagonal|no (es|tengo|soy)|caninas?|mascotas?|veterinaria)\b/;
+function otroNegocio(texto) {
   const t = normal(texto);
-  return /\b(droguerias?|farmacias?)\b/.test(t) && !/\b(restaurante|panaderia|cafeteria|cafe|carniceria|pizzeria|comidas?|asadero|heladeria|al lado|frente|cerca|diagonal|no (es|tengo|soy))\b/.test(t);
+  if (!t || DE_COMIDA.test(t)) return null;
+  return Object.keys(OTRO_NEGOCIO).find((k) => OTRO_NEGOCIO[k].test(t)) || null;
 }
 function permiteMencion(producto, texto) {
   if (POR_MENCION.includes(producto)) return true;
@@ -174,4 +182,4 @@ function leerMarca(texto) {
   return VENDIBLES.includes(id) || POR_MENCION.includes(id) ? { producto: id, guia: null } : null;
 }
 
-module.exports = { OTRO_DIA_MS, VENDIBLES, permiteMencion, esDrogueria, decidir, nombrados, nombre, leerMarca, claveDe };
+module.exports = { OTRO_DIA_MS, VENDIBLES, permiteMencion, otroNegocio, decidir, nombrados, nombre, leerMarca, claveDe };

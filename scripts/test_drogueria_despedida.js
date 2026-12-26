@@ -49,6 +49,12 @@ const nuevo = async (p) => t(p, '¡Hola! Quiero más información', SAN);
   }
   { const p = '573100009131'; await nuevo(p); await t(p, 'Sí, la quiero'); const r = await t(p, 'Restaurante La Farmacia'); check(store.getLead(p).producto === 'sanidad' && /doc Planilla_Recepcion/.test(r), 'Restaurante La Farmacia sigue en Sanidad'); }
   { const p = '573100009133'; await nuevo(p); await t(p, 'Sí, la quiero'); const r = await t(p, 'Panadería El Trigal'); check(/doc Planilla_Recepcion/.test(r), 'una panadería recibe su planilla'); }
+  // 26-dic: peluquerías, barberías, estética y odontología
+  for (const [i, [f, prod]] of [['Es peluqueria', 'bioseguridad'], ['Barbería El Patrón', 'bioseguridad'], ['Buenos días yo tengo peluquería infantil', 'bioseguridad'], ['Es para un spa de uñas', 'bioseguridad'], ['Consultorio odontológico Sonríe', 'odontologia']].entries()) {
+    const p = `57310000915${i}`; await nuevo(p); await t(p, 'Sí, la quiero'); const r = await t(p, f);
+    check(store.getLead(p).producto === prod && !/doc Planilla_Recepcion/.test(r) && !cuentas(r) && env.length > 0, `"${f}" pasa al kit de ${prod}`);
+  }
+  for (const f of ['Barber Burger', 'Restaurante La Peluquería', 'Asadero al lado de la barbería', 'Peluquería canina Firulais', 'Pollos El Barbero', 'Restaurante Don Pelo', 'Panadería Spazio']) check(cambio.otroNegocio(f) === null, `"${f}" no cambia de kit`);
   const lista = flow._otrosProductos('sanidad', {});
   check(['drogueria', 'bioseguridad', 'odontologia', 'turismo'].every((k) => lista.includes(`[${k}]`)) && lista.includes('$59.900'), 'la IA conoce los kits con su precio');
   check(!flow._otrosProductos('drogueria', {}).includes('[drogueria]'), 'no se ofrece el mismo que está viendo');

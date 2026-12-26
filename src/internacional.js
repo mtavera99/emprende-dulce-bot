@@ -16,6 +16,7 @@
 //
 // Guías en pesos mexicanos (26-dic): info.json con "mxn" (149), "mxnDescuento" (119), "mxnAntes" (289), "pais":"MX" y "base".
 // ============================================================================
+const { fetchReintento } = require('./reintento');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -290,7 +291,7 @@ async function linkPago(phone, planId, lead = {}) {
     body.variant = { product_id: process.env.WHOP_PRODUCT_ID, initial_price: precio, currency: 'usd', billing_type: 'one_time',
       title: `Patrones PDF ${pl.nombre}`.slice(0, 30), visibility: 'hidden' };
   }
-  const res = await fetch(`${API()}/checkout_configurations`, {
+  const res = await fetchReintento(`${API()}/checkout_configurations`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.WHOP_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `${phone}-${pl.id}-${precio}-${Math.floor(Date.now() / 60000)}` },
     body: JSON.stringify(body)
@@ -325,7 +326,7 @@ async function linkPagoGuia(phone, lead = {}) {
     ...(wa ? { redirect_url: `https://wa.me/${wa}?text=${encodeURIComponent('Ya pagué ✅')}` } : {}),
     variant: { product_id: producto, initial_price: precio, currency: mxn ? 'mxn' : 'usd', billing_type: 'one_time', title: `Guía ${g.titulo}`.slice(0, 30), visibility: 'hidden' }
   };
-  const res = await fetch(`${API()}/checkout_configurations`, {
+  const res = await fetchReintento(`${API()}/checkout_configurations`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.WHOP_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `${phone}-guia-${g.slug}-${precio}-${Math.floor(Date.now() / 60000)}` },
     body: JSON.stringify(body)

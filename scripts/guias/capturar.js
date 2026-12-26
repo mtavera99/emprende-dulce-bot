@@ -43,7 +43,9 @@ const archivos = fs.readdirSync(dir).filter((f) => /^f_\d+\.html$/.test(f)).sort
     fs.writeFileSync(path.join(dir, `${f}.png`), Buffer.from(r.result.data, 'base64'));
   }
   ws.close();
-  await new Promise((r) => { ch.once('exit', r); ch.kill(); });
+  // Si Chrome ya se cerró solo, el evento 'exit' no vuelve a llegar: no quedarse esperando
+  if (ch.exitCode === null && ch.signalCode === null) await new Promise((r) => { ch.once('exit', r); ch.kill(); setTimeout(r, 10000); });
   try { fs.rmSync(perfil, { recursive: true, force: true }); } catch { /* Chrome puede tardar en soltar el perfil */ }
   console.log(`${archivos.length} capturas`);
+  process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

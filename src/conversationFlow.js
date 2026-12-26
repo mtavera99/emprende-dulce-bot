@@ -261,8 +261,11 @@ class ConversationFlow {
   }
 
   // 16-dic: productos con anuncios gastando hoy (los que más gastan primero), para la lista de "¿qué anuncio viste?"
-  async opcionesProducto() {
+  async opcionesProducto(phone = '') {
     const cat = require('./guias/catalogo');
+    const pg = internacional.paisConGuias(phone);
+    if (pg) return [...cat.lista(pg).slice(0, 9).map((g) => ({ id: `elige_guia_${g.slug}`, title: `${g.icono || '📘'} ${tituloCorto(g.titulo || g.slug, 21)}`, description: `Guía PDF: ${g.titulo || g.slug}`.slice(0, 72) })),
+      { id: 'elige_otro', title: '✍️ Otro tema', description: 'Escríbeme qué estás buscando' }];
     const puntaje = new Map();
     try {
       const pm = require('./pautaMeta');
@@ -272,6 +275,7 @@ class ConversationFlow {
         for (const f of (d && d.filas) || []) {
           if (!(f.spend > 0)) continue;
           const g = cat.porAnuncio(f.ad_id) || cat.porAnuncio(f.adset_id) || cat.porAnuncio(f.campaign_id);
+          if (g && g.pais) continue; // edición de otro país: no sale en la lista de Colombia
           let k = g ? `guia_${g.slug}` : null;
           if (!k) for (const id of ['sanidad', 'bomberos', 'asambleas']) {
             const ids = (productCatalog.PRODUCTOS[id]?.metaIds || []).map(String);
@@ -298,7 +302,7 @@ class ConversationFlow {
     const texto = otraVez
       ? '¡Con gusto! 🙌 Solo me falta saber qué te interesó. Toca *Ver opciones* y elige el tema, o escríbeme en una palabra de qué era el anuncio.'
       : '¡Hola! 👋 Gracias por escribirnos. Toca *Ver opciones* y elige lo que viste en el anuncio, así te mando la información correcta 🙌';
-    const filas = await this.opcionesProducto();
+    const filas = await this.opcionesProducto(phone);
     await waService.sendList(phone, texto, 'Ver opciones', filas);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Lista: ${filas.map((f) => f.title).join(' | ')}]`, type: 'interactive' });
   }
@@ -344,7 +348,7 @@ class ConversationFlow {
       const d = productCatalog.identificarProducto(phone, text, message, { ...lead, producto: null });
       if (d.metodo === 'DEFAULT') {
         // 16-dic: "Arepas", "Wok", "cerdos": nombre corto de una guía (sus keywords son más específicas)
-        const g = require('./guias/catalogo').porNombre(text);
+        const g = require('./guias/catalogo').porNombre(text, internacional.paisConGuias(phone));
         if (g) {
           store.saveLead(phone, { esperaProducto: false, pitchPendiente: true, step: 'INICIO', producto: 'guias', guia: g.slug, sector: null, metodoDeteccion: 'TEXT_NOMBRE_GUIA' });
           return 'guias';
@@ -356,13 +360,14 @@ class ConversationFlow {
     }
     const detection = productCatalog.identificarProducto(phone, text, message, lead);
     // Afuera de Colombia solo se vende Moldes: un número extranjero sin producto claro entra por Moldes
+    const paisGuias = internacional.paisConGuias(phone); // 26-dic: México tiene guías propias
     if (detection.metodo === 'DEFAULT' && internacional.activo() && internacional.pais(phone)) detection.producto = 'moldes';
     // 18-dic: reels orgánicos de la página ("escríbenos WOK al WhatsApp"). Sin anuncio, un mensaje que nombra una guía por su
     // nombre corto ("wok", "arepas", "jugos", "aire") va directo a esa guía en vez de la lista "Ver opciones". Solo si el chat
     // todavía no tenía producto (o lo tenía por defecto) y no ha comprado. metodoDeteccion ORGANICO_PALABRA mide estos chats.
     if (detection.metodo === 'DEFAULT' && !(message && message.referral) && (!lead || !lead.producto || lead.metodoDeteccion === 'DEFAULT')
-      && !(lead && (lead.productoFijado || lead.status === 'PAGADO')) && !(internacional.activo() && internacional.pais(phone))) {
-      const g = require('./guias/catalogo').porNombre(text);
+      && !(lead && (lead.productoFijado || lead.status === 'PAGADO')) && (paisGuias || !(internacional.activo() && internacional.pais(phone)))) {
+      const g = require('./guias/catalogo').porNombre(text, paisGuias);
       if (g) {
         detection.producto = 'guias'; detection.guia = g.slug; detection.metodo = 'ORGANICO_PALABRA';
         // Marca fija (metodoDeteccion cambia a LEAD_HISTORY desde el segundo mensaje)
@@ -634,7 +639,7 @@ class ConversationFlow {
     // (después del primer mensaje el método pasa a LEAD_HISTORY: se reconoce por Moldes sin ningún anuncio registrado)
     const moldesSinAnuncio = lead.producto === 'moldes' && !lead.adId && !lead.referral;
     if ((lead.metodoDeteccion === 'DEFAULT' || (vuelveGenerico && moldesSinAnuncio)) && !lead.productoFijado && lead.status !== 'PAGADO' && !this.esComprador(phone)
-      && (lead.esperaProducto || botMessages.length === 0 || vuelveGenerico) && !(internacional.activo() && internacional.pais(phone))) {
+      && (lead.esperaProducto || botMessages.length === 0 || vuelveGenerico) && (internacional.paisConGuias(phone) || !(internacional.activo() && internacional.pais(phone)))) {
       if (vuelveGenerico) { lead.preguntasProducto = 0; lead.listasReenviadas = 0; store.saveLead(phone, { preguntasProducto: 0, listasReenviadas: 0, productoSinAclarar: false }); }
       const veces = lead.preguntasProducto || 0;
       // 19-dic: "Buenas tardes", "Me interesa" o "." no son un intento fallido de aclarar: se repite la lista (máx. 2 veces)
@@ -646,7 +651,7 @@ class ConversationFlow {
       if (veces < 2) {
         store.saveLead(phone, { esperaProducto: true, preguntasProducto: veces + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
         if (veces === 0) return await this.preguntarProductoLista(phone);
-        return await this.decir(phone, 'Para no mandarte algo que no es 🙏, escríbeme en pocas palabras *de qué era el anuncio* (por ejemplo: saneamiento, bomberos, wok, arepas, aire acondicionado, cerdos, bloques…).');
+        return await this.decir(phone, 'Para no mandarte algo que no es 🙏, escríbeme en pocas palabras *de qué era el anuncio* (por ejemplo: ' + (internacional.paisConGuias(phone) ? require('./guias/catalogo').lista(internacional.paisConGuias(phone)).map((g) => String(g.corto || g.titulo).toLowerCase()).slice(0, 5).join(', ') : 'saneamiento, bomberos, wok, arepas, aire acondicionado, cerdos, bloques…') + ').');
       }
       // Tercera vez sin aclarar: no se adivina el producto; el chat queda en pausa para que lo atienda una persona desde el panel
       store.saveLead(phone, { esperaProducto: false, productoSinAclarar: true });
@@ -1165,9 +1170,11 @@ class ConversationFlow {
 
   async responderDesconfianza(phone, producto) {
     const lead = store.getLead(phone) || {};
+    const gFuera = producto === 'guias' && internacional.esInternacional(phone, 'guias', lead) ? internacional.guiaDe(phone, lead) : null;
+    const confianzaFuera = (extra) => internacional.textoConfianzaGuia(phone, gFuera, { lineaCompras: ventas.lineaCompras(store.contarCompras()), ...extra });
     if (!lead.muestraEnviada) {
       const conTarjetas = process.env.TARJETAS_ACTIVAS !== '0';
-      await this.decir(phone, ventas.textoConfianza(producto, store.contarCompras()));
+      await this.decir(phone, gFuera ? confianzaFuera() : ventas.textoConfianza(producto, store.contarCompras()));
       const salieron = conTarjetas ? await this.enviarTarjetasEntrega(phone, 2) : 0;
       if (!salieron) { const t = entregas.texto(3); if (t) await this.decir(phone, t); }
       this._sinAudioMuestra = this._sinAudioMuestra || new Set();
@@ -1180,12 +1187,13 @@ class ConversationFlow {
     // 21-dic: ya vio la muestra → cómo funciona el pago, compras reales, tarjeta/PSE y las últimas entregas reales
     const intl = internacional.esInternacional(phone, producto, lead);
     const salieron = process.env.TARJETAS_ACTIVAS !== '0' ? await this.enviarTarjetasEntrega(phone, 2) : 0;
-    const r = await this.decir(phone, ventas.textoConfianzaPago({
+    const txEntregas = salieron ? `📦 Arriba te dejé ${salieron === 1 ? 'una entrega real' : `${salieron} entregas reales`} de estos días, tomada${salieron === 1 ? '' : 's'} de nuestro chat (sin datos de los clientes) 👆` : entregas.texto();
+    const r = await this.decir(phone, gFuera ? confianzaFuera({ vioMuestra: true, entregas: txEntregas }) : ventas.textoConfianzaPago({
       titular: this.getSettings().nequiTitular || 'Manuel Tavera',
       compras: store.contarCompras(),
       link: intl ? '' : ventas.linkPago(producto, lead.plan),
       monto: ventas.precioDe(lead),
-      entregas: salieron ? `📦 Arriba te dejé ${salieron === 1 ? 'una entrega real' : `${salieron} entregas reales`} de estos días, tomada${salieron === 1 ? '' : 's'} de nuestro chat (sin datos de los clientes) 👆` : entregas.texto()
+      entregas: txEntregas
     }));
     await audiosDueno.enviar(waService, phone, 'desconfianza');
     return r;
@@ -1355,7 +1363,7 @@ ${lead.muestraEnviada
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) ? 'una planilla de muestra con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
 - Tú NO puedes enviar archivos, PDF ni imágenes. Nunca digas que enviaste, adjuntaste o reenviaste algo: el sistema los envía cuando el cliente acepta.`;
       const prompt = `${intl ? 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales para toda Latinoamérica. Tono cálido, neutro, sencillo y honesto.' : 'Eres Sofía, asesora por WhatsApp de una tienda de productos digitales en Colombia. Tono cálido, colombiano, sencillo y honesto.'}
-${opciones.aporte ? (producto === 'guias' ? ventas.conocimiento(producto, lead).replace(/^PRECIO: .*$/m, 'PRECIO: no tiene; ya se le entregó completa (aporte voluntario).').replace(/^MUESTRA GRATIS: .*$/m, '') : ventas.conocimiento(producto, lead).replace(/se entrega por este chat con un enlace personal\. Precio \$[\d.]+ pago único\.?/, 'ya se le entregó completo por Google Drive. No tiene precio: es aporte voluntario.')) : intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo, en dólares (pago único con tarjeta).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
+${opciones.aporte ? (producto === 'guias' ? ventas.conocimiento(producto, lead).replace(/^PRECIO: .*$/m, 'PRECIO: no tiene; ya se le entregó completa (aporte voluntario).').replace(/^MUESTRA GRATIS: .*$/m, '') : ventas.conocimiento(producto, lead).replace(/se entrega por este chat con un enlace personal\. Precio \$[\d.]+ pago único\.?/, 'ya se le entregó completo por Google Drive. No tiene precio: es aporte voluntario.')) : intl ? ventas.conocimiento(producto, lead).replace(/Precio \$[\d.]+ pago único\.?/, 'Precio: el de las reglas de abajo, en dólares.').replace(/PRECIO: .*$/m, 'PRECIO: el de las reglas de abajo (pago único).') : ventas.conocimiento(producto, store.getLead(phone) || {})}
 
 ${intl || opciones.aporte ? '' : this._otrosProductos(producto, lead)}
 REGLAS:
@@ -1609,7 +1617,7 @@ Sofía:`;
     }
     const n = ventas.normalizar(text);
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
-    if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago());
+    if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
     if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');
   }
@@ -1630,7 +1638,7 @@ Sofía:`;
     await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url));
     if (lead.capiIcProducto !== 'guias') {
       store.saveLead(phone, { capiIcProducto: 'guias' });
-      metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: 'USD', lead, producto: 'guias' }).catch(() => {});
+      metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: link.moneda || 'USD', lead, producto: 'guias' }).catch(() => {});
     }
   }
 
@@ -1655,7 +1663,7 @@ Sofía:`;
     if (internacional.esInternacional(phone, 'guias', lead)) {
       const pa = internacional.pais(phone);
       const lf = store.getLead(phone) || lead;
-      const ti = internacional.textoPitchGuia(phone, g, lf), bi = internacional.botonesGuia(g, lf);
+      const ti = internacional.textoPitchGuia(phone, g, lf), bi = internacional.botonesGuia(g, lf, phone);
       await waService.sendButtons(phone, ti, bi);
       store.agregarMensaje(phone, { from: 'bot', text: `${ti}\n[Botones: ${bi.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
       return store.saveLead(phone, { status: 'INTERESADO', step: 'BOTONES_ENVIADOS', producto: 'guias', pitchPendiente: false, intl: true, pais: pa && pa.codigo });
@@ -1902,9 +1910,9 @@ Sofía:`;
       return await this.atenderComprador(phone, 'enlace');
     }
 
-    if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell) {
+    if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell && !leadImg.esperaProducto) {
       store.marcarAtendido(phone, false);
-      return await this.decir(phone, internacional.textoImagen());
+      return await this.decir(phone, internacional.textoImagen(phone, internacional.guiaDe(phone, leadImg)));
     }
 
     await this.decir(phone, `🔍 Recibí tu imagen, dame unos segundos para revisarla...`);
@@ -2067,7 +2075,7 @@ Sofía:`;
         if ((leadImg.esperaProducto || leadImg.productoSinAclarar) && !leadImg.productoFijado) {
           const titulo = ocrResult.tituloAnuncio || '';
           const d = titulo ? productCatalog.identificarProducto(phone, titulo, null, { ...leadImg, producto: null, guia: null }) : null;
-          const guia = titulo ? ((d && d.producto === 'guias' && d.guia && require('./guias/catalogo').get(d.guia)) || require('./guias/catalogo').porNombre(titulo.replace(/gu[ií]a visual/i, ''))) : null;
+          const guia = titulo ? ((d && d.producto === 'guias' && d.guia && require('./guias/catalogo').get(d.guia)) || require('./guias/catalogo').porNombre(titulo.replace(/gu[ií]a visual/i, ''), internacional.paisConGuias(phone))) : null;
           const producto = d && d.metodo !== 'DEFAULT' && d.producto !== 'guias' ? d.producto : guia ? 'guias' : null;
           if (producto) {
             this.cambiarProducto(phone, leadImg, producto, { ...(producto === 'guias' ? { guia: guia.slug } : {}), esperaProducto: false, productoSinAclarar: false });

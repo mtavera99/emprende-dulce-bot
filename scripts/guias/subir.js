@@ -33,6 +33,9 @@ const info = {
 const usdArg = arg('usd', guia.usd ?? previo.usd ?? null);
 if (Number(usdArg) > 0) { info.usd = Number(usdArg); info.usdDescuento = Number(arg('usd-descuento', guia.usdDescuento ?? previo.usdDescuento ?? (info.usd - 2).toFixed(2))); }
 
+// Edición de otro país (México): precio en su moneda y "base" = slug de la guía colombiana. El bot solo se la muestra a números de ese país
+for (const k of ['pais', 'base', 'mxn', 'mxnDescuento', 'mxnAntes', 'usdAntes']) { const v = guia[k] ?? previo[k]; if (v) info[k] = v; }
+
 function subir(archivo, origen) {
   const r = execFileSync('curl', ['-sS', '-X', 'POST', '-H', `x-panel-token: ${TOKEN}`, '-H', 'Content-Type: application/octet-stream',
     '--data-binary', `@${origen}`, `${HOST}/api/guias/${slug}/${archivo}`]).toString();
@@ -57,4 +60,4 @@ if (!process.argv.includes('--solo-info')) {
     subir('portada.jpg', jpg);
   }
 }
-console.log(`Listo: ${info.titulo} · ${info.precio} · ${info.metaIds.length} anuncios · palabras: ${info.keywords || '(ninguna)'}`);
+console.log(`Listo: ${info.titulo} · ${info.mxn ? `${info.mxn} MXN` : info.precio} · ${info.metaIds.length} anuncios · palabras: ${info.keywords || '(ninguna)'}`);

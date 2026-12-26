@@ -393,7 +393,17 @@ const ORDEN_PALABRAS = ['fotomultas', 'arriendos', 'asambleas', 'bomberos', 'odo
  * @param {object|null} lead - Registro actual del lead en el store
  * @returns {{ producto: string, metodo: string, adId?: string, referral?: object }}
  */
+// 26-dic: la guía sale en la edición del país del número (México tiene las suyas, en pesos mexicanos)
 function identificarProducto(phone, text = '', message = null, lead = null) {
+  const d = identificar(phone, text, message, lead);
+  if (d && d.guia) {
+    const p = require('./internacional').pais(phone);
+    const g = guias.edicion(d.guia, p ? p.codigo : null);
+    if (g && g.slug !== d.guia) d.guia = g.slug;
+  }
+  return d;
+}
+function identificar(phone, text = '', message = null, lead = null) {
   const t = (text || '').toLowerCase().trim();
 
   // 1. REGLA SUPREMA: REFERRAL DE META ADS. Primero el ID exacto en todos los productos;
@@ -417,7 +427,7 @@ function identificarProducto(phone, text = '', message = null, lead = null) {
       return { producto: porUrl.id, metodo: 'META_AD_URL', adId: sourceId, referral: ref };
     }
     // Guías PDF: cada guía tiene sus anuncios y palabras clave en el disco
-    const guiaAd = guias.porAnuncio(sourceId) || (sourceUrl && guias.lista().find((g) => (g.metaIds || []).some((id) => sourceUrl.includes(String(id)))));
+    const guiaAd = guias.porAnuncio(sourceId) || (sourceUrl && guias.listaTodas().find((g) => (g.metaIds || []).some((id) => sourceUrl.includes(String(id)))));
     const guiaTit = !guiaAd && guias.porTexto(`${headline} ${body}`);
     if (guiaAd || guiaTit) {
       const g = guiaAd || guiaTit;

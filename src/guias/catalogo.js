@@ -15,9 +15,13 @@ const store = require('../store');
 const DIR = path.join(store.dataDir(), 'guias');
 const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'];
 
+// Ediciones de otro país (26-dic): info.json con "pais":"MX" y "base":"<slug de la guía colombiana>". Solo se llega a ellas por su
+// anuncio o desde un número de ese país: lista() no las trae, así un cliente de Colombia nunca las ve (ni en textos, ni en la lista
+// "Ver opciones", ni en lo que la IA ofrece). listaTodas() sí las trae.
 let cache = null;
 let cacheAt = 0;
-function lista() {
+function lista(pais = null) { return listaTodas().filter((g) => (g.pais || null) === pais); }
+function listaTodas() {
   if (cache && Date.now() - cacheAt < 60 * 1000) return cache;
   const out = [];
   try {
@@ -37,12 +41,24 @@ function lista() {
 }
 function limpiarCache() { cache = null; }
 
-function get(slug) { return lista().find((g) => g.slug === slug) || null; }
+function get(slug) { return listaTodas().find((g) => g.slug === slug) || null; }
+
+// La misma guía en la edición del país del cliente: un número de México que llega por Apicultura recibe apicultura-mx, y un número
+// de Colombia que llega por el anuncio de México recibe la colombiana. Si no hay edición de su país, se queda la que era.
+function edicion(slug, pais = null) {
+  const g = get(slug);
+  if (!g || (g.pais || null) === (pais || null)) return g;
+  const base = g.base || g.slug;
+  const propia = pais && lista(pais).find((x) => x.base === base);
+  if (propia) return propia;
+  if (g.pais && !pais) return get(base) || g;
+  return g;
+}
 
 // Guía de un anuncio de Meta (ID del anuncio, conjunto o campaña)
 function porAnuncio(id) {
   const s = String(id || '').trim();
-  return s ? lista().find((g) => (g.metaIds || []).map(String).includes(s)) || null : null;
+  return s ? listaTodas().find((g) => (g.metaIds || []).map(String).includes(s)) || null : null;
 }
 
 // Guía que nombra un texto (mensaje del cliente o titular del anuncio)
@@ -67,11 +83,11 @@ const ALIAS = { wok: 'comida-wok', pizza: 'pizzeria-negocio', pizzas: 'pizzeria-
   amplificadores: 'reparacion-sonido', sonido: 'reparacion-sonido', scooter: 'electricos', scooters: 'electricos', apu: 'presupuestos-obra', dj: 'dj-desde-cero', djs: 'dj-desde-cero' };
 const normal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter(Boolean);
 const raiz = (w) => w.replace(/(es|s)$/, '');
-function porNombre(texto) {
+function porNombre(texto, pais = null) {
   const palabras = normal(texto).filter((w) => w.length >= 3 && !NO_CUENTA.has(w));
   if (palabras.length > 8) return null;
-  const guias = lista();
-  for (const w of normal(texto)) if (ALIAS[w]) { const g = guias.find((x) => x.slug === ALIAS[w]); if (g) return g; }
+  const guias = lista(pais);
+  for (const w of normal(texto)) if (ALIAS[w]) { const g = guias.find((x) => (x.base || x.slug) === ALIAS[w]); if (g) return g; }
   if (!palabras.length) return null;
   let mejor = null, max = 0, empate = false;
   for (const g of guias) {
@@ -110,4 +126,4 @@ function tamano(g) {
   return p && f ? `${p} con ${f}` : p || f;
 }
 
-module.exports = { ALIAS, DIR, ARCHIVOS, lista, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };
+module.exports = { ALIAS, DIR, ARCHIVOS, lista, listaTodas, edicion, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };

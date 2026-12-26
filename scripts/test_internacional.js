@@ -117,7 +117,7 @@ function firmar(cuerpo, id = 'msg_' + Math.random().toString(36).slice(2), ts = 
   const ped = await intl.procesarPago(pago.data, flow);
   o = enviados.slice(n); log(MX, '[webhook Whop payment.succeeded]', o);
   check(ped && ped.status === 'VERIFICADO' && ped.paymentMethod === 'WHOP' && ped.montoUsd === 9.99 && ped.moneda === 'USD', 'pedido VERIFICADO por Whop con 9.99 USD');
-  check(ped && ped.amount === Math.round(9.99 * 3900), 'en el panel queda en pesos de referencia (USD × 3.900)');
+  check(ped && ped.amount === Math.round(9.99 * 3430), 'en el panel queda en pesos de referencia (USD × 3.430)');
   check(/\/acceso\//.test(todo(o)) && /Plan Taller Master/.test(todo(o)), 'entrega el enlace personal del plan Master');
   check(!/mejorar mi plan/.test(todo(o)), 'no ofrece "mejorar mi plan" (se paga por Nequi)');
   const pur = llamadas.slice(antesP).find((l) => /graph\.facebook/.test(l.url) && l.body.data[0].event_name === 'Purchase');
@@ -182,7 +182,7 @@ function firmar(cuerpo, id = 'msg_' + Math.random().toString(36).slice(2), ts = 
   // 13. Elección de plan como la escriben los clientes (casos reales del 6-dic)
   const el = (t) => intl.elegido(t, '5215511112222', {});
   check(el('El plan uno') === 'completo', '"El plan uno" → Completo');
-  check(el('Al rato lo pago quiero el de $185') === 'completo', '"el de $185" (precio en MXN) → Completo');
+  check(el('Al rato lo pago quiero el de $199') === 'completo', '"el de $199" (precio en MXN) → Completo');
   check(el('plan dos') === 'basico', '"plan dos" → Básico');
   check(el('tengo 15 años') === null, 'un número cualquiera no elige plan');
   const MX5 = '5215533334444';

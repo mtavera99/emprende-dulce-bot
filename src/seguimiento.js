@@ -43,6 +43,7 @@ async function _ejecutarSeguimientos() {
 
   for (const { phone, paso, lead } of candidatos) {
     try {
+      if (String(phone).startsWith('52') && ventas.enHorarioSilencio(Date.now() - 3600e3)) continue; // México va una hora atrás
       // Doble verificación justo antes de enviar
       const actual = store.getLead(phone) || {};
       // Ya se envió este paso (otra ronda o un reinicio): no se repite
@@ -261,6 +262,7 @@ async function _ejecutarRescate15(ahora = Date.now()) {
     const r = lead.rescate;
     if (!r || r.enviado) continue;
     const phone = lead.phone;
+    if (String(phone).startsWith('52') && ventas.enHorarioSilencio(ahora - 3600e3)) continue; // México va una hora atrás
     const espera = ahora - r.at;
     if (espera < 15 * 60 * 1000 || espera > 90 * 60 * 1000) continue;
     const conv = convs[phone];
@@ -283,7 +285,7 @@ async function _ejecutarRescate15(ahora = Date.now()) {
         continue;
       }
       if (r.tipo === 'pide_datos' && ik && ik.soloNombre && !lead.abNombre) store.saveLead(phone, { abNombre: 'control' });
-      const texto = ventas.textoRescate(r.tipo, lead.producto, lead);
+      const texto = ventas.textoRescate(r.tipo, lead.producto, { ...lead, phone });
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RESCATE 15 MIN] ${texto}`, type: 'text' });
       store.saveLead(phone, { rescate: { ...r, enviado: true }, rescateEnviadoAt: ahora });

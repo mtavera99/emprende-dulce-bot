@@ -750,6 +750,9 @@ function textoRescate(tipo, producto, lead = {}) {
   if (lead && lead.intl && producto === 'moldes') return require('./internacional').textoRescate(tipo, lead);
   if (producto === 'guias') {
     const usd = lead && lead.intl;
+    const intl = usd && lead.phone ? require('./internacional') : null;
+    const gi = intl && intl.guiaDe(lead.phone, lead);
+    if (gi) return intl.textoRescateGuia(tipo, gi, lead.phone);
     if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y ${usd ? 'te envío tu link de pago' : 'te paso los datos de pago'} para que te llegue la guía completa en PDF.`;
     return usd
       ? `¿Pudiste abrir tu link de pago? 🙌 Se paga con tarjeta de débito o crédito, Apple Pay o Google Pay, y la guía te llega al instante. Si tuviste algún problema, cuéntame y te ayudo por aquí.`

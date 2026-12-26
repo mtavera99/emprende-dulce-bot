@@ -616,8 +616,12 @@ app.post('/api/guias/:slug/:archivo', authPanel, express.raw({ type: () => true,
 });
 app.get('/api/guias', authPanel, (req, res) => {
   const cat = require('./guias/catalogo');
-  res.json(cat.lista().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
+  res.json(cat.listaTodas().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), pais: g.pais || null, mxn: g.mxn || null, usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
     archivos: cat.ARCHIVOS.filter((a) => cat.existe(g.slug, a)) })));
+});
+// Prueba del link de pago de una guía para afuera (no le escribe a nadie)
+app.post('/api/guias-link-prueba/:slug', authPanel, async (req, res) => {
+  try { res.json({ ok: true, ...(await require('./internacional').linkPrueba(req.params.slug)) }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
 app.get('/guias/:slug/:archivo', (req, res) => {

@@ -452,7 +452,7 @@ const store = {
 
     for (const [phone, lead] of Object.entries(leads)) {
       if (lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto)) continue;
-      if (lead.paused || lead.optOut) continue;
+      if (lead.paused || lead.optOut || lead.noLeSirve) continue;
       if (store.comprobantePendiente(phone)) continue;
       const conv = conversations[phone];
       if (!conv || !conv.ultimoDelCliente || conv.pausado) continue;

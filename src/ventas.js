@@ -1768,6 +1768,25 @@ function textoRecordatorioPago(precio, cuentasTexto) {
     `Cuando hagas la transferencia, mándame la captura del comprobante por aquí y te llega tu enlace al instante.`;
 }
 
+// 26-dic: la IA le dijo con honestidad que este producto no es para él ("este plan es para negocios de alimentos, no te sirve"). El bot lo
+// recuerda (lead.noLeSirve): antes, a un "Gracias" o "Ok" le volvía a ofrecer los planes o le mandaba las cuentas (5 de 10 casos).
+function iaDiceNoSirve(texto) {
+  const n = normalizar(texto);
+  if (/\bsi (te|le|les) (sirve|serviria|funciona|aplica)\b|\b(sin ver|hasta (que|ver)|antes de ver|todavia)\b|\bsi (ves|sientes|crees|consideras|al final|despues)\b/.test(n)) return false;
+  // "No te serviría para el motor, pero te ayudaría con frenos": le sirve en parte, puede seguir interesado; "no pague si no le sirve" tampoco es un rechazo
+  if (/\bsi (la guia |el plan |el kit )?no (te|le) sirve\b/.test(n) || /\b(te|le) (sirve|serviria|ayudaria|ayuda)\b/.test(n.replace(/\bno (te|le) (sirve|serviria|ayudaria|ayuda)\b/g, ' '))) return false;
+  return /\b(plan|paquete|kit|guia|manual|pack|material)\b/.test(n) &&
+    /\bno (te|le|les) (sirve|serviria|va a (servir|funcionar))\b|\bno (te|le) recomiendo (comprar|pagar)(lo|la)?\b|\bno aplica para\b/.test(n);
+}
+// Después aclaró su caso y la IA le confirma que sí le sirve
+function iaDiceSiSirve(texto) { return /\b(si|perfecto|claro)\b.{0,25}\b(te|le) (sirve|funciona|aplica)\b/.test(normalizar(texto)) && !/\bno (te|le) (sirve|funciona|aplica)\b/.test(normalizar(texto)); }
+// 26-dic, Sanidad: negocios que no manejan alimentos y para los que no hay kit ("soy un consultorio médico"): lo aclara la IA, no se arma la planilla
+function negocioSinAlimentos(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9 ]+/g, ' ');
+  if (/\b(restaurante|panaderia|cafeteria|cocina|comidas?|alimentos?|carniceria|pizzeria|asadero|heladeria|casino|almuerzos?|refrigerios?|tienda|cerca|frente|al lado|no (es|soy|tengo))\b/.test(n)) return false;
+  return /\b(consultorios? medicos?|ips|centro medico|puesto de salud|veterinari[ao]|laboratorio (dental|clinico)|lavadero de (carros|autos|motos|vehiculos)|autolavado|empresa de fumigacion(es)?)\b/.test(n);
+}
+
 // "No abre", "no me abre el enlace", "no puedo abrir"
 function esNoAbre(texto) {
   const n = sinPegar(normalizar(texto));
@@ -1781,7 +1800,7 @@ function esSoporteDescarga(texto) {
 }
 
 module.exports = {
-  esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
+  iaDiceNoSirve, iaDiceSiSirve, negocioSinAlimentos, esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,

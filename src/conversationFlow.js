@@ -85,7 +85,7 @@ class ConversationFlow {
       ...(extra.esperaProducto === undefined ? { esperaProducto: false } : {}), productoSinAclarar: false, listasReenviadas: 0,
       status: yaLoTiene ? 'PAGADO' : 'INTERESADO', step: yaLoTiene ? 'ENTREGADO' : 'INICIO', pitchPendiente: !yaLoTiene,
       seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, muestraOfrecidaAt: null,
-      rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false, esperaUpgrade: null,
+      noLeSirve: null, rescate: null, pagoPospuesto: null, precioOfrecido: null, plan: null, descuentoPlanes: false, enfoqueMaster: false, capturaSanidad: null, precioProducto: null, esperaUpsell: false, esperaRespuestaUpsell: false, esperaUpgrade: null,
     });
     return nuevo;
   }
@@ -118,7 +118,24 @@ class ConversationFlow {
       await this.decir(phone, '¡Perdona! 🙏 Se me enredó tu mensaje. ¿Me lo repites, por favor?');
     } catch (e) {
       console.error(`[FLOW ERROR] Tampoco salió el aviso a ${phone}:`, e.message);
+      this._alVolverLaRed(phone, () => this.decir(phone, '¡Perdona! 🙏 Se me enredó tu mensaje. ¿Me lo repites, por favor?'));
     }
+  }
+
+  // 26-dic: si la red está caída, ni la respuesta ni el aviso de falla salen y el cliente quedaba en silencio.
+  // Se vuelve a intentar a los 1, 3 y 10 minutos (en memoria), salvo que ya se le haya respondido o el chat esté en pausa.
+  _alVolverLaRed(phone, accion, pausas = this.pausasRed || [60e3, 180e3, 600e3]) {
+    const desde = Date.now();
+    const intentar = (i) => {
+      if (i >= pausas.length) { store.marcarAtendido(phone, false); return; }
+      const t = setTimeout(async () => {
+        const msgs = (store.obtenerConversacion(phone) || {}).messages || [];
+        if (store.isPaused(phone) || msgs.some((m) => m.from !== 'cliente' && (m.timestamp || 0) >= desde)) return;
+        try { await accion(); } catch (e) { console.error(`[FLOW ERROR] Reintento ${i + 1} con ${phone}:`, e.message); intentar(i + 1); }
+      }, pausas[i]);
+      if (t.unref) t.unref();
+    };
+    intentar(0);
   }
 
   async _handleIncomingMessage(phone, message) {
@@ -409,7 +426,7 @@ class ConversationFlow {
       const yaLaTiene = !!accesos.completoDe(phone, 'guias', detection.guia);
       store.saveLead(phone, yaLaTiene ? { guia: detection.guia } : {
         guia: detection.guia, pitchPendiente: true, precioOfrecido: null, precioProducto: null, status: 'INTERESADO', step: 'INICIO',
-        seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, productoFijado: false,
+        seguimientosEnviados: 0, ultimoSeguimiento: 0, muestraEnviada: false, muestraReenviada: false, muestraImagenes: false, productoFijado: false, noLeSirve: null,
       });
     }
     // 17-dic: con una guía ya asignada, las palabras del cliente nunca la cambian por otra (solo un anuncio nuevo
@@ -662,6 +679,24 @@ class ConversationFlow {
 
     // 20-dic: pide que le expliquen por audio o dice que no sabe leer → aviso a una persona y botones (no se le pide escribir)
     if (pitchYaEnviado && ventas.pideAudio(text) && !store.comprobantePendiente(phone)) return await this.atenderSinLeer(phone);
+
+    // 26-dic: la IA ya le dijo que este producto no es para él: no se le vuelve a vender (ni muestra, ni planes, ni cuentas)
+    if (lead.noLeSirve && pitchYaEnviado && !this.esComprador(phone)) {
+      const vuelve = (message && message.referral) || (previo && Date.now() - (previo.timestamp || 0) > 12 * 3600e3);
+      const pideDeVerdad = ventas.esPedidoPago(text) || (ventas.esPedidoMuestra(text) && !/\bno\b/.test(ventas.normalizar(text)));
+      if (vuelve || pideDeVerdad) { store.saveLead(phone, { noLeSirve: null }); lead.noLeSirve = null; }
+      else {
+        const ult = this.ultimoDelBot(phone);
+        const cierre = '¡Con mucho gusto! 🙌 Si más adelante necesitas algo de lo nuestro, me escribes por aquí. ¡Que te vaya muy bien!';
+        const cortesia = ventas.esAcuse(text) || ventas.esCierreCortes(text) || ventas.esRechazo(text) || (ventas.esAfirmacion(text) && !(ult && /\?/.test(ult.text || '')));
+        if (cortesia) { if (ult && ult.text === cierre) { store.marcarAtendido(phone, true); return; } return await this.decir(phone, cierre); }
+        return await this._responderConGemini(phone, text, settings, producto, { nota: 'ya le dijiste que este producto no es para su negocio o necesidad. No le ofrezcas planes, muestra ni pago; solo si ahora aclara que es para algo a lo que sí le sirve, dile "sí te sirve" y por qué' });
+      }
+    }
+    // 26-dic: en Sanidad, cuando se le pide el nombre del negocio, cuenta que es un consultorio médico, una IPS, un lavadero…: lo aclara la IA
+    if (producto === 'sanidad' && lead.step === 'ESPERA_DATOS_MUESTRA' && !this.esComprador(phone) && ventas.negocioSinAlimentos(text)) {
+      return await this._responderConGemini(phone, text, settings, producto, { nota: 'el cliente cuenta qué negocio tiene. Este plan es solo para negocios que manejan alimentos: si el suyo no los maneja, dile con honestidad que este plan no le sirve y que no lo compre' });
+    }
 
     // 20-dic: quien dijo que paga después y responde "Ok", "Gracias" o "Listo, feliz tarde" sigue sin seguimientos
     // (antes cualquier mensaje suyo borraba la pausa y a los 26 min le llegaba "¿pudiste hacer la transferencia?")
@@ -1439,7 +1474,7 @@ Sofía:`;
         return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), lead));
       }
       // 21-dic: si el cliente pregunta, reclama o cuenta su caso, no se le mandan las cuentas aunque la IA lo pida
-      const sinCuentas = ventas.noEsMomentoDeCuentas(userText);
+      const sinCuentas = !!lead.noLeSirve || ventas.noEsMomentoDeCuentas(userText);
       const respuestaSinCuentas = () => `Te explico 🙌 Lo que vendemos es material digital en PDF (*${cambio.nombre(lead.producto, lead.guia)}*) que te llega por este chat; no es una asesoría personalizada.\n\n¿Qué duda tienes? Con gusto te la resuelvo antes de que decidas.`;
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
         if (sinCuentas) {
@@ -1517,6 +1552,11 @@ Sofía:`;
         if (!lead.muestraEnviada && store.getLead(phone)?.step !== 'ESPERA_DATOS_MUESTRA' && ventas.iaOfreceMuestra(aiText)) store.saveLead(phone, { step: 'MUESTRA_OFRECIDA', muestraOfrecidaAt: Date.now() });
       }
       await this.decir(phone, aiText);
+      // 26-dic: si le dijo que el producto no le sirve, el bot lo recuerda; si luego aclara y sí le sirve, se quita
+      if (!opciones.comprador && !opciones.aporte) {
+        if (ventas.iaDiceNoSirve(aiText)) store.saveLead(phone, { noLeSirve: { at: Date.now(), producto: cambio.claveDe(lead) }, rescate: null });
+        else if (lead.noLeSirve && ventas.iaDiceSiSirve(aiText)) store.saveLead(phone, { noLeSirve: null });
+      }
       // 19-dic: si se despidió con "no te escribo más", se cumple: sin seguimientos
       if (!opciones.comprador && ventas.prometeNoEscribir(aiText)) store.saveLead(phone, { optOut: true, optOutAt: Date.now() });
       // 16-dic: si la IA prometió que una persona arma un combo, queda a la vista en el panel.
@@ -1797,7 +1837,7 @@ Sofía:`;
       // Si WhatsApp no aceptó el documento, la vista previa web de siempre
       return await this.enviarMuestra(phone, producto, { web: true, reenvio: true });
     }
-    store.saveLead(phone, { muestraDatos: datos, muestraChat: true, muestraChatAt: Date.now(), muestraEnviada: true, step: 'MUESTRA_ENVIADA',
+    store.saveLead(phone, { ...(opciones.reenvio ? {} : { noLeSirve: null }), muestraDatos: datos, muestraChat: true, muestraChatAt: Date.now(), muestraEnviada: true, step: 'MUESTRA_ENVIADA',
       status: lead.status === 'ESPERA_PAGO' ? lead.status : 'INTERESADO', rescate: { tipo: 'muestra', at: Date.now(), enviado: false } });
     if (opciones.reenvio) return await this.decir(phone, `Te la reenvío 👆 Si te gusta, responde *1* o *2* y te armo el paquete completo con estos mismos datos.`);
     const conDescuento = ventas.precioDe(lead) < ventas.precioNormal(producto, lead.plan);
@@ -2091,6 +2131,21 @@ Sofía:`;
           if ((leadImg.listasReenviadas || 0) >= 2) return await this.decir(phone, '¡Recibí tu imagen! 😊 Escríbeme en pocas palabras *de qué era el anuncio* y te mando la información.');
           store.saveLead(phone, { listasReenviadas: (leadImg.listasReenviadas || 0) + 1 });
           return await this.preguntarProductoLista(phone, true);
+        }
+        // 26-dic: en los kits, la foto puede ser la tarjeta, el aviso o el RUT del negocio (el bot le dijo "me los pasas por aquí"):
+        // se le confirma que llegó en vez de decirle que no parece un pago
+        const dn = ocrResult.datosNegocio;
+        if (dn && (dn.nombre || dn.nit) && kits.esKit(leadImg.producto)) {
+          const de = dn.nombre ? `los datos de *${dn.nombre}*` : `los datos de tu negocio (NIT ${dn.nit})`;
+          store.saveLead(phone, { datosNegocioFoto: { ...dn, at: Date.now() } });
+          if (dn.nombre && !leadImg.muestraEnviada && kits.info(leadImg.producto, leadImg).soloNombre) {
+            await this.decir(phone, `¡Recibido! 🙌 Ya vi ${de}. Te armo tu muestra gratis con esos datos 👇`);
+            return await this.enviarMuestraChat(phone, leadImg.producto, { nombre: dn.nombre, nit: dn.nit || '__________' });
+          }
+          const conDesc = ventas.precioDe(leadImg) < ventas.precioNormal(leadImg.producto, leadImg.plan);
+          const pago = leadImg.plan ? `Para empezar solo falta la transferencia de *${ventas.cop(ventas.precioDe(leadImg))}*: mándame la captura por aquí`
+            : `Para empezar solo falta el pago del plan que prefieras:\n${ventas.preciosPlanes(conDesc, leadImg.producto).map((x) => `${x.emoji} ${x.nombre}: *${ventas.cop(x.valor)}*`).join('\n')}\n\nResponde *1* o *2* y te paso las cuentas, o si ya pagaste mándame la captura`;
+          return await this.decir(phone, `¡Recibido! 🙌 Ya vi ${de}: nos sirven para armar tus documentos.\n\n${pago}. Después completamos lo que falte.`);
         }
         // 25-dic: mandó una foto con una pregunta o contando su caso: se le responde eso (antes "cuéntame en qué te puedo ayudar")
         const pie = String((imageObj && imageObj.caption) || '').trim();
@@ -2650,6 +2705,7 @@ Sofía:`;
   async handleButtonReply(phone, btnId, btnTitle) {
     const settings = this.getSettings();
     const lead = store.getLead(phone) || {};
+    if (lead.noLeSirve) { store.saveLead(phone, { noLeSirve: null }); lead.noLeSirve = null; } // tocó un botón: vuelve a estar interesado
 
     // Botones del flujo Upsell
     if (btnId.startsWith('elige_')) return await this.elegirDeLista(phone, btnId);
@@ -2739,7 +2795,7 @@ Sofía:`;
         } catch (e) {
           console.error(`[FLOW ERROR] Audio de +${phone} transcrito, pero falló al responder "${text.slice(0, 60)}":`, e && e.stack || e);
           store.marcarAtendido(phone, false);
-          return;
+          return await this._respaldoError(phone, null, e); // 26-dic: antes el cliente quedaba sin ninguna respuesta
         }
       }
 
@@ -2764,6 +2820,18 @@ Sofía:`;
         store.agregarMensaje(phone, { from: 'bot', text: msgFallo, type: 'text' });
       } catch (sendErr) {
         console.error('[FLOW ERROR] No se pudo enviar mensaje de fallback:', sendErr.message);
+        // 26-dic: era un corte de red. Cuando vuelva se intenta oír el mismo audio; si no se puede, sale el aviso
+        this._alVolverLaRed(phone, async () => {
+          let texto = '';
+          try {
+            const m = await waService.downloadMedia(mediaId);
+            const r = await audioService.transcribe(m.buffer, m.mimeType);
+            if (r.ok && r.text && !(audioService.esRespuestaSinAudio && audioService.esRespuestaSinAudio(r.text))) texto = r.text.trim();
+          } catch (e) { /* sigue sin poderse oír */ }
+          if (!texto) return await this.decir(phone, msgFallo);
+          store.agregarMensaje(phone, { from: 'cliente', text: `🎙️ "${texto}"`, type: 'audio', mediaId });
+          return await this.handleTextMessage(phone, texto);
+        });
       }
     }
   }

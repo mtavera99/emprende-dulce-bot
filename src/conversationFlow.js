@@ -379,6 +379,8 @@ class ConversationFlow {
       const enGuia = lead.producto === 'guias' && !!lead.guia;
       const bloqueaTexto = lead.esperaRespuestaUpsell || lead.esperaUpsell || negando || dandoDatosMuestra || lead.productoFijado || enGuia;
       let pide = bloqueaTexto ? null : productCatalog.productoPedido(text);
+      // 25-dic: una droguería que llegó por Sanidad y lo cuenta cuando se le pide el nombre del negocio: pasa al kit de droguerías
+      if (dandoDatosMuestra && lead.producto === 'sanidad' && !lead.productoFijado && !lead.esperaRespuestaUpsell && !lead.esperaUpsell && !negando && lead.status !== 'PAGADO' && cambio.esDrogueria(text)) pide = 'drogueria';
       // 20-dic: con la presentación ya enviada, nombrar otro producto no cambia el chat ("estoy pagando los arriendos"): si lo pide
       // de verdad lo resuelve atenderCambio (src/cambioProducto.js), que cambia si es otro día y pregunta si es la misma charla.
       const empezado = !lead.pitchPendiente && !!lead.step && lead.step !== 'INICIO';
@@ -742,6 +744,8 @@ class ConversationFlow {
           return await this.enviarMuestraChat(phone, producto, { nombre: nombrePrevio, nit: '__________' });
         }
         const esAfirmacion = /^(si+|me gustaria|me interesa|se ve bien|muy bien|bien|ok|okay|listo|dale|claro|bueno|perfecto|genial|excelente|de una|quiero|lo quiero|la quiero|gracias)( (mucho|por favor|porfa|gracias))?$/.test(nk);
+        // 25-dic: "Ok muchas gracias por su honestidad, muchos éxitos" es una despedida, no el nombre mal escrito
+        if (!previo && !esAfirmacion && ventas.esCierreCortes(text)) return await this.decir(phone, '¡Con mucho gusto! 🙌 Si más adelante quieres tu muestra gratis, me escribes el *nombre de tu negocio* y te la mando. ¡Muchos éxitos!');
         // Solo el nombre del negocio, sin NIT ("Kao coffe gastrobar", "Mazuren 15"): se le pide únicamente el NIT, sin decirle que no se leyó.
         // Se admiten números cortos en el nombre (torre, etapa, número del conjunto), no uno largo que parezca NIT o cédula.
         const diceSinNit = /\b(sin (el )?(nit|numero|cedula)|no (lo )?tengo( el)? (nit|numero|cedula)|(aun |todavia )?no (lo |la )?(he|e|hemos|emos|ha|a) (registrado|sacado|tramitado)|no (estoy|esta|estamos) registrad\w*|no (tiene|tenemos|tengo) (nit|rut|registro)|sin (rut|registro))\b/.test(nk);
@@ -808,7 +812,8 @@ class ConversationFlow {
     }
 
     // C. HONESTIDAD: acceso de prueba primero
-    if (/\b(honestidad|honesto|acceso\s+primero|env[ií]alo\s+primero|verificar\s+primero|p[aá]salo\s+primero|mu[eé]stramelo\s+primero)\b/i.test(text)) {
+    // 25-dic: "gracias por su honestidad" es una despedida, no pide el acceso de prueba
+    if (!ventas.esCierreCortes(text) && /\b(honestidad|honesto|acceso\s+primero|env[ií]alo\s+primero|verificar\s+primero|p[aá]salo\s+primero|mu[eé]stramelo\s+primero)\b/i.test(text)) {
       // Sanidad / Bioseguridad / Turismo / Droguería / Odontología / Fotomultas / Arriendos: la prueba primero es la vista previa interactiva (con el precio de descuento guardado)
       if (['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto)) {
         if (ventas.precioDe(lead) >= ventas.precioNormal(producto, lead.plan)) store.setLeadPrecio(phone, ventas.precioDescuento(producto, lead.plan));
@@ -1287,7 +1292,11 @@ class ConversationFlow {
         .map((g) => `${g.titulo} (${ventas.cop(g.precio || 31900)}) [${g.slug}]`);
       const kits = [['sanidad', 'Plan de Saneamiento Básico para restaurantes y negocios de comida ($49.900 / $79.900) [sanidad]'],
         ['bomberos', 'Kit Visita de Bomberos / Plan de Emergencias ($49.900 / $79.900) [bomberos]'],
-        ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900) [asambleas]']]
+        ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900) [asambleas]'],
+        // 25-dic: faltaban en la lista y la IA le dijo a una droguería que no teníamos nada para ella
+        ...[['drogueria', 'Manual de Procesos Res. 1403 y planillas para droguerías y farmacias'], ['bioseguridad', 'Kit de bioseguridad para peluquerías, barberías y spa'],
+          ['odontologia', 'Manual de bioseguridad (Res. 3100) para consultorios odontológicos'], ['turismo', 'Kit RNT y sostenibilidad para hoteles y alojamientos']]
+          .map(([id, t]) => [id, `${t} (desde ${ventas.cop(ventas.precioNormal(id))}) [${id}]`])]
         .filter(([id]) => id !== producto).map(([, t]) => t);
       if (!guias.length && !kits.length) return '';
       return `OTROS PRODUCTOS QUE TAMBIÉN VENDEMOS (solo para responder si el cliente pregunta por ellos; no los ofrezcas por tu cuenta):
@@ -1295,6 +1304,7 @@ class ConversationFlow {
 - Guías visuales en PDF (60 páginas): ${guias.join('; ')}.
 - Si el cliente PIDE uno de estos en vez del que está viendo (quiere información, comprarlo o dice que su anuncio era de ese), responde SOLO con [OTRO:id], usando el id que va entre corchetes en la lista, y nada más: el sistema le pregunta cuál quiere. Nunca digas que no lo tenemos.
 - NO uses [OTRO:id] si solo lo menciona, cuenta qué negocio tiene, pregunta si el producto que está viendo trae ese tema, o dice que quiere uno de los productos físicos o animales: ahí responde sobre el producto que está viendo.
+- EXCEPCIÓN: si cuenta que su negocio es una droguería, peluquería, barbería, spa, consultorio odontológico o alojamiento y lo que está viendo no es para ese tipo de negocio, responde SOLO con [OTRO:id] del kit que sí es para su negocio. No le digas que no tenemos nada para él.
 - Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat.
 - Si pregunta por un tema que no está en esta lista ni en tu producto, dilo con honestidad.
 `;

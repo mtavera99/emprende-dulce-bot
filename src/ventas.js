@@ -1207,7 +1207,7 @@ function normalizar(t) {
 const PALABRAS_SI = new Set(('si sii siii claro dale de una bueno listo ok oka okey okay okis vale hagale perfecto excelente super va yes ' +
   'por favor porfa porfavor gracias muchas quiero lo la los me interesa deseo nequi daviplata pasame pasa mandame enviame envia manda ' +
   'el los dato datos cuenta numero senora senor amor reina linda corazon bendiciones amen y a mi una ya hagamosle de una vez ' +
-  'regalame regala dame muestra pues entonces obvio seguro').split(' '));
+  'regalame regala dame muestra pues entonces obvio seguro yo').split(' '));
 
 // "sí", "si por favor", "dale de una", "ok mándame los datos"
 // 17-dic: "Ok gracias", "listo, muchas gracias" cierran la conversación; no son un "sí" (mandaban las cuentas)
@@ -1223,6 +1223,16 @@ function pideAudio(texto) {
   if (!/\b(un|una|con un|con una|en|por|por medio de un) (audio|audios|nota de voz|notas de voz|video hablado|videito hablado)\b/.test(n)) return false;
   if (/\b(te|le|les) (mando|envio|envie|mande|grabo|dejo|deje|paso) (un |una |el |este )?(audio|nota)|\bmi (audio|nota)|\bel audio que|\bescuch/.test(n)) return false;
   return /\b(mand|envi|hag|hac|explic|necesit|regal|dig|habl|grab|quier|prefier|mejor|pued|podri|contest|respond)\w*/.test(n);
+}
+
+// 25-dic: "Ok muchas gracias por su honestidad, muchos éxitos": se despide. Con el bot esperando el nombre del negocio salía "No alcancé a leer
+// bien los datos". Todas las palabras tienen que ser de cortesía, para no confundir el nombre de un negocio con una despedida.
+const PALABRAS_CIERRE = new Set(('muchos mucho mucha por su tu la el honestidad sinceridad informacion info atencion ayuda aclaracion aclararme decirme explicarme tiempo respuesta exitos exito suerte ' +
+  'que dios lo la los le les te bendiga pase pasen tenga tengan este esta linda lindo excelente chao adios hasta luego pronto en sus su ventas negocio todo mejor lo deseo y navidad ano nuevo prospero').split(' '));
+function esCierreCortes(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9? ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.includes('?') || n.length > 140 || !/\b(gracias|exitos?|bendiga|chao|adios|hasta luego)\b/.test(n) || n === 'gracias') return false;
+  return n.split(' ').every((w) => PALABRAS_ACUSE.has(w) || PALABRAS_CIERRE.has(w));
 }
 
 // 20-dic: "Ok", "Gracias", "Listo don Manuel, feliz tarde", "Atento", "Así quedamos": cortesía sin pedir nada
@@ -1761,5 +1771,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

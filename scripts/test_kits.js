@@ -207,14 +207,21 @@ const todo = (o) => o.map((e) => e.t).join(' \n ');
   o = await txt(M, 'Hola, quiero los +2.000 Moldes de Costura en PDF por $10.000 🧵', { source_id: '120250542591850743', headline: '+2.000 Moldes' });
   check(/2\.420 moldes/.test(todo(o)), 'moldes: pitch de siempre');
 
+  // 25-dic: una droguería que llega por Sanidad pasa a su kit (antes seguía en Sanidad)
+  const N0 = '573100000093';
+  await txt(N0, '¡Hola! Quiero mi plan de saneamiento!');
+  await txt(N0, 'si');
+  o = await txt(N0, 'Yo tengo es una Drogueria');
+  check(!o.some((e) => e.tipo === 'doc') && /1403/.test(todo(o)), '"Yo tengo es una Drogueria" pasa al kit de droguerías');
+
   // 14-dic: saludos y frases no son el nombre del negocio; "Ok" tras "no me interesa" no reactiva
   const N1 = '573100000091';
   await txt(N1, '¡Hola! Quiero mi plan de saneamiento!');
   await txt(N1, 'si');
   o = await txt(N1, 'Buenas');
   check(!o.some((e) => e.tipo === 'doc'), '"Buenas" no se toma como nombre del negocio');
-  o = await txt(N1, 'Yo tengo es una Drogueria');
-  check(!o.some((e) => e.tipo === 'doc'), '"Yo tengo es una Drogueria" no se toma como nombre');
+  o = await txt(N1, 'Yo tengo es un restaurante');
+  check(!o.some((e) => e.tipo === 'doc'), '"Yo tengo es un restaurante" no se toma como nombre');
   o = await txt(N1, 'Carnes Don Pepe');
   check(o.some((e) => e.tipo === 'doc') && /Don Pepe/.test((store.getLead(N1).muestraDatos || {}).nombre || ''), 'después sí toma el nombre real');
   const N2 = '573100000092';

@@ -47,6 +47,12 @@ const VERBO = /\b(quiero|quisiera|necesito|busco|deseo|me interesa|me gustaria|i
 // Estos sí pueden cambiar por una mención con el chat abierto: el cliente cuenta qué negocio tiene ("yo tengo es una droguería")
 // y el kit que le sirve es otro. Los demás pasan por decidir().
 const POR_MENCION = ['bioseguridad', 'drogueria', 'odontologia', 'turismo'];
+// 25-dic: en Sanidad, mientras el bot espera el nombre del negocio, "es una droguería pequeña" o "Droguería San José" es otro tipo de negocio:
+// ese plan no le sirve y sí hay un kit para droguerías. "Restaurante al lado de la droguería" no cuenta.
+function esDrogueria(texto) {
+  const t = normal(texto);
+  return /\b(droguerias?|farmacias?)\b/.test(t) && !/\b(restaurante|panaderia|cafeteria|cafe|carniceria|pizzeria|comidas?|asadero|heladeria|al lado|frente|cerca|diagonal|no (es|tengo|soy))\b/.test(t);
+}
 function permiteMencion(producto, texto) {
   if (POR_MENCION.includes(producto)) return true;
   if (producto === 'arriendos' || producto === 'fotomultas') { const t = normal(texto); return VERBO.test(t) && !/\b(pagar|pago|pagando|debo)\b/.test(t); }
@@ -151,7 +157,8 @@ function decidir({ lead, texto, huecoMs = 0, comprador = false, esperaDatos = fa
 }
 
 // Nombre corto para escribirle al cliente
-const NOMBRES = { sanidad: 'Plan de Saneamiento Básico', bomberos: 'Kit Visita de Bomberos', asambleas: 'Kit Asamblea de Propiedad Horizontal', moldes: 'Pack de Moldes de Costura',
+const NOMBRES = { sanidad: 'Plan de Saneamiento Básico', bomberos: 'Kit Visita de Bomberos', drogueria: 'Manual de Procesos para Droguerías (Res. 1403)', bioseguridad: 'Kit de Bioseguridad para Peluquerías, Barberías y Spa',
+  odontologia: 'Manual de Bioseguridad para Consultorios Odontológicos', turismo: 'Kit RNT para Alojamientos', asambleas: 'Kit Asamblea de Propiedad Horizontal', moldes: 'Pack de Moldes de Costura',
   muebles: 'Planos de Muebles en Melamina', helados: 'Recetario de Helados y Postres' };
 function nombre(producto, guia) {
   if (producto === 'guias') { const g = catalogo.get(guia); return g ? `guía ${String(g.titulo).split(':')[0].trim()}` : 'guía'; }
@@ -164,7 +171,7 @@ function leerMarca(texto) {
   if (!m) return null;
   const id = m[1].toLowerCase();
   if (catalogo.get(id)) return { producto: 'guias', guia: id };
-  return VENDIBLES.includes(id) ? { producto: id, guia: null } : null;
+  return VENDIBLES.includes(id) || POR_MENCION.includes(id) ? { producto: id, guia: null } : null;
 }
 
-module.exports = { OTRO_DIA_MS, VENDIBLES, permiteMencion, decidir, nombrados, nombre, leerMarca, claveDe };
+module.exports = { OTRO_DIA_MS, VENDIBLES, permiteMencion, esDrogueria, decidir, nombrados, nombre, leerMarca, claveDe };

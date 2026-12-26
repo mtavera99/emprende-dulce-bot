@@ -86,3 +86,10 @@ Falta sumar el costo de retirar a Colombia (Whop no lo publica; mínimo 10 dóla
 
 ### Propuesta (sin aprobar)
 México primero, con 3 guías a 7.500 pesos diarios y tope de 30.000 cada una (~90.000 en total); Perú después si México vende. Antes: verificación de Whop, link en MXN probado, edición México de cada guía y reels con precio en MXN.
+
+## México: lo que se montó el 26-dic-2026
+- **Whop pide verificar la identidad del dueño para activar OXXO, SPEI, Mercado Pago, Yape y demás medios locales, y también para retirar.** Sin eso solo funcionan tarjeta, Apple Pay y Google Pay. **El dueño la completó el 26-dic y se activaron en minutos.**
+- `WHOP_METODOS_MX=oxxo,spei` ya está en Render. Si esa variable está vacía, el bot solo ofrece tarjeta y dice con honestidad que OXXO y SPEI no están disponibles.
+- Precio: 149 MXN (tachado 289), último seguimiento 119 MXN. El bot cobra en MXN a números +52; el CAPI y el panel usan el valor convertido.
+- Probar que Whop cree el link sin escribirle a nadie: `POST /api/guias-link-prueba/<slug>`. Verificado el 26-dic con las 3 guías: "MXN 149". Falta un pago real.
+- Cada edición es una guía aparte (`<slug>-mx`, con `pais`, `base` y `mxn` en su JSON) y solo se les muestra a números de México. Se arma con `guias-privadas/herramientas/mexico/armar_mx.js <base> pdf|reel` y la campaña con `campana.js <slug>-mx --paises MX`.

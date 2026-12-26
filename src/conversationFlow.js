@@ -579,7 +579,8 @@ class ConversationFlow {
     store.saveLead(phone, { propuestaCambio: { producto: d.producto, guia: d.guia || null, at: Date.now(), respuesta: null, repetida } });
     const g = d.guia && require('./guias/catalogo').get(d.guia);
     const nuevo = cambio.nombre(d.producto, d.guia), actual = cambio.nombre(lead.producto, lead.guia);
-    const precio = g ? ` (${ventas.cop(g.precio || 31900)})` : '';
+    const oferta = g && require('./guias/nichos').precioOferta(lead, g.slug); // la 2.ª guía que ya se le ofreció con descuento
+    const precio = !g ? '' : oferta ? ` (tu precio especial: ${ventas.cop(oferta)})` : ` (${ventas.cop(g.precio || 31900)})`;
     const texto = repetida ? `Para pasarte bien los datos 🙌 ${MARCA_CAMBIO}: *${nuevo}*${precio} o *${actual}*?`
       : `¡Sí, también lo tenemos! 🙌 *${nuevo.charAt(0).toUpperCase()}${nuevo.slice(1)}*${precio}.\n\n${MARCA_CAMBIO}: esa, o seguimos con *${actual}*?`;
     await waService.sendButtons(phone, texto, [{ id: 'cambio_si', title: '👉 Sí, esa' }, { id: 'cambio_no', title: 'Sigo con la primera' }]);
@@ -1298,7 +1299,10 @@ class ConversationFlow {
     try {
       const guias = require('./guias/catalogo').lista()
         .filter((g) => !(producto === 'guias' && g.slug === lead.guia))
-        .map((g) => `${g.titulo} (${ventas.cop(g.precio || 31900)}) [${g.slug}]`);
+        .map((g) => {
+          const oferta = require('./guias/nichos').precioOferta(lead, g.slug);
+          return `${g.titulo} (${oferta ? `a este cliente ya se le ofreció en ${ventas.cop(oferta)}: respeta ese precio` : ventas.cop(g.precio || 31900)}) [${g.slug}]`;
+        });
       const kits = [['sanidad', 'Plan de Saneamiento Básico para restaurantes y negocios de comida ($49.900 / $79.900) [sanidad]'],
         ['bomberos', 'Kit Visita de Bomberos / Plan de Emergencias ($49.900 / $79.900) [bomberos]'],
         ['asambleas', 'Kit Asamblea de Propiedad Horizontal ($49.900 / $79.900) [asambleas]'],
@@ -1652,7 +1656,10 @@ Sofía:`;
       store.saveLead(phone, { pitchPendiente: false, step: 'INICIO', status: 'INTERESADO', paused: false });
       return await this.decir(phone, '¡Hola! 🙌 ¿Qué guía te interesa? Escríbeme el tema y te cuento qué trae y el precio.');
     }
-    const precio = cat.precio(g);
+    const oferta = require('./guias/nichos').precioOferta(lead, g.slug);
+    const precio = oferta || cat.precio(g);
+    const tachado = oferta ? cat.precio(g) : Number(g.precioAntes) || 49900; // precio tachado de la tarjeta
+    const nota = oferta ? ' 🎁 Es tu precio especial por ya ser cliente.' : '';
     store.setLeadPrecio(phone, precio);
     store.saveLead(phone, { precioProducto: 'guias' });
     if (cat.existe(g.slug, 'portada.jpg')) await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/portada.jpg`, `${g.icono || '📘'} ${g.titulo}`);
@@ -1675,10 +1682,9 @@ Sofía:`;
       if (ok) {
         store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), muestraAuto: true });
         const un = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
-        const ant = Number(g.precioAntes) || 49900;
         const tx = `¡Hola! 🙌 Arriba te dejé *gratis* una muestra de la guía *${g.titulo}*${cat.tamano(g) ? ` (${cat.tamano(g)})` : ''} 👆 ábrela y mira cómo viene.\n\n` +
           (un ? `📚 *La guía completa trae:*\n${un}\n\n` : '') +
-          `💰 ${ant > precio ? `~${ventas.cop(ant)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n¿La quieres completa? ${g.icono || '📘'}`;
+          `💰 ${tachado > precio ? `~${ventas.cop(tachado)}~ ` : ''}*${ventas.cop(precio)}* pago único.${nota} Te llega al instante en PDF por este chat.\n\n¿La quieres completa? ${g.icono || '📘'}`;
         const bt = [{ id: 'comprar', title: '✅ Sí, la quiero' }];
         await waService.sendButtons(phone, tx, bt);
         store.agregarMensaje(phone, { from: 'bot', text: `${tx}\n[Botones: ${bt.map((b) => b.title).join(' | ')}]`, type: 'interactive' });
@@ -1687,11 +1693,10 @@ Sofía:`;
       }
     } else if (!paginas.length && !lead.abMuestra) store.saveLead(phone, { abMuestra: 'control' });
     const unidades = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
-    const antes = Number(g.precioAntes) || 49900; // precio tachado de la tarjeta
     const texto = `¡Hola! 🙌 Esta es la guía *${g.titulo}*${cat.tamano(g) ? ` (${cat.tamano(g)})` : ''}.\n\n` +
       `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
       (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
-      `💰 ${antes > precio ? `~${ventas.cop(antes)}~ ` : ''}*${ventas.cop(precio)}* pago único. Te llega al instante en PDF por este chat.\n\n` +
+      `💰 ${tachado > precio ? `~${ventas.cop(tachado)}~ ` : ''}*${ventas.cop(precio)}* pago único.${nota} Te llega al instante en PDF por este chat.\n\n` +
       (paginas.length ? `👆 Así vienen ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'}. ¿La quieres?` : '¿Quieres ver primero una muestra gratis? 🎁');
     const botones = paginas.length
       ? [{ id: 'comprar', title: '✅ Sí, la quiero' }, { id: 'muestra', title: '📄 Ver más páginas' }]

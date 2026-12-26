@@ -30,4 +30,13 @@ function segundaGuia(slug, yaTiene = () => false) {
   return null;
 }
 
-module.exports = { NICHOS, nichoDe, segundaGuia, PRECIO_SEGUNDA };
+// 26-dic: la oferta vale 7 días para ESA guía, pregunte como pregunte (antes, si el cliente preguntaba algo de la guía ofrecida
+// en vez de tocar el botón, el bot se la presentaba de nuevo a precio normal). Devuelve el precio ofrecido o null.
+const OFERTA_VALE_MS = 7 * 24 * 3600e3;
+function precioOferta(lead, slug) {
+  const of = lead && lead.oferta2;
+  if (!of || !slug || of.slug !== slug || !(Number(of.precio) > 0) || Date.now() - (of.at || 0) >= OFERTA_VALE_MS) return null;
+  return Number(of.precio) < cat.precio(cat.get(slug)) ? Number(of.precio) : null;
+}
+
+module.exports = { NICHOS, nichoDe, segundaGuia, PRECIO_SEGUNDA, precioOferta };

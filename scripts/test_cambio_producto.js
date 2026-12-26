@@ -89,6 +89,17 @@ const compra = (p, g) => { accesos.crear(p, 'guias', 'completo', { guia: g }); s
   pasan(p, 30); r = await di(p, 'quiero la guía de apicultura'); check(guia(p) === 'apicultura' && /acceso\//.test(r) && !/Nequi/.test(r), 'pide la que ya compró: le manda su enlace, no le cobra');
   p = await llega('1'); compra(p, 'apicultura'); store.saveLead(p, { oferta2: { slug: 'arepas-negocio', de: 'apicultura', at: Date.now(), precio: 19900, respuesta: null } });
   r = await di(p, 'quiero la de arepas'); check(/19\.900/.test(r) && /Nequi/.test(r), 'pide la 2.ª guía que se le ofreció: respeta los $19.900');
+  // 26-dic, caso real: preguntó por el contenido de la guía ofrecida; la IA detecta el cambio y se le volvía a cobrar el precio normal
+  const oferta = (extra = {}) => ({ oferta2: { slug: 'arepas-negocio', de: 'apicultura', at: Date.now(), precio: 19900, respuesta: null, ...extra } });
+  p = await llega('1'); compra(p, 'apicultura'); store.saveLead(p, oferta()); IA = '[OTRO:arepas-negocio]';
+  r = await di(p, 'Guia de arepas enseña como conservar masas'); check(/¿Cuál te muestro/.test(r) && /19\.900/.test(r) && !/31\.900/.test(r), 'pregunta por el contenido de la ofrecida: la pregunta sale a $19.900');
+  check(/ya se le ofreció en \$19\.900/.test(ultimoPrompt), 'la IA sabe que esa guía se le ofreció en $19.900'); IA = 'Con gusto te ayudo con eso.';
+  r = await toca(p, 'cambio_si'); check(guia(p) === 'arepas-negocio' && /~\$31\.900~ \*\$19\.900\*/.test(r) && !/49\.900/.test(r) && /precio especial/.test(r), 'al decir "sí, esa" se la presenta a $19.900');
+  r = await di(p, 'cuántas recetas trae para vender en la calle?'); check(/PRECIO: \$19\.900/.test(JSON.parse(ultimoPrompt).contents[0].parts[0].text) && !/PRECIO: \$31\.900/.test(ultimoPrompt), 'la IA ya no recibe dos precios distintos');
+  r = await di(p, 'como pago'); check(/19\.900/.test(r) && !/31\.900/.test(r) && /Nequi/.test(r) && /Arepas/.test(r), 'y las cuentas salen por $19.900');
+  p = await llega('1'); compra(p, 'apicultura'); store.saveLead(p, oferta({ respuesta: 'no' })); pasan(p, 30); r = await di(p, 'quiero la guía de arepas'); check(/19\.900/.test(r) && !/49\.900/.test(r), 'dijo que no y vuelve al otro día: se le respeta');
+  p = await llega('1'); compra(p, 'apicultura'); store.saveLead(p, oferta({ at: Date.now() - 8 * 24 * H })); r = await di(p, 'quiero la guía de arepas'); check(/31\.900/.test(r) && !/19\.900/.test(r), 'a los 8 días la oferta ya venció: precio normal');
+  p = await llega('1'); compra(p, 'apicultura'); store.saveLead(p, oferta()); r = await di(p, 'quiero la guía de ingeniería forestal'); check(guia(p) === 'ingenieria-forestal' && /31\.900/.test(r) && !/19\.900/.test(r), 'pide otra guía distinta a la ofrecida: precio normal');
   p = await llega('1'); compra(p, 'apicultura'); r = await di(p, 'no me abre el pdf de la guía'); check(guia(p) === 'apicultura', 'soporte de su guía: no cambia');
 
   p = await llega('1'); compra(p, 'apicultura'); await di(p, 'ahora quiero la guía de arepas'); r = await di(p, 'la de apicultura no me abre'); check(guia(p) === 'apicultura' && /acceso\//.test(r) && !/Nequi/.test(r) && accesos.deTelefono(p).every((a) => a.guia === 'apicultura'), 'mirando Arepas pide ayuda con la que compró: le manda su enlace');

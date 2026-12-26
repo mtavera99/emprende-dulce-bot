@@ -320,7 +320,7 @@ function conocimiento(producto, lead = {}) {
     return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Si preguntan cuánto trae, di siempre "${cat.tamano(g)}": son la misma guía, no dos cosas. Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
 PARA QUIÉN: ${g.publico || 'quien quiere aprender el tema desde cero'}.
 CONTENIDO (unidades): ${(g.unidades || []).join(' · ')}.
-${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(cat.precio(g))} pago único (no es suscripción). Pago por Nequi, Daviplata o Bre-B.
+${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(Math.min(precioDe(lead), cat.precio(g)))} pago único (no es suscripción)${precioDe(lead) < cat.precio(g) ? `. Es el precio especial que ya se le ofreció a este cliente (el normal es ${cop(cat.precio(g))}): respétalo y nunca le digas que cuesta ${cop(cat.precio(g))}` : ''}. Pago por Nequi, Daviplata o Bre-B.
 MUESTRA GRATIS: hay una muestra en PDF con la portada y las primeras fichas; ofrécela si duda.
 NO INCLUYE (dilo con honestidad): asesoría personalizada, curso en video ni soporte técnico de un profesional; es material educativo.`;
   }

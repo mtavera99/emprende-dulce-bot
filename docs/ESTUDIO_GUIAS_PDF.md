@@ -159,6 +159,9 @@ Misma búsqueda, 3 p. m., 492 anuncios leídos de ~500: **343 anuncios activos d
 - **Esta vez también limpiaron viejas:** los anuncios de noviembre pasaron de 84 a 56; los de octubre siguen casi todos (19 → 18). Apagaron, entre otras, Campanas Extractoras, Iluminación Escénica, Canteras, Riesgo de Desastres, NB 777, Revisoría Fiscal, Pinturas, Pulpas y Contabilidad de Clínicas.
 - **Siguen y son temas nuestros:** Soldadoras (6 anuncios), Potabilización (5), Baterías de Litio (4), Alumbrado LED (4), Capacidad Laboral, Acordeones, Investigador Privado, Audio y Contabilidad Pyme.
 - **Buscados uno por uno y sin anuncios en Colombia:** Campanas Extractoras, Iluminación Escénica, PLC y Transformadores. Parques Solares volvió el 24-dic como guía nueva con 7 anuncios.
+- **Novedad: curso en video.** "Claude Amigo Fiel" (página Aprendiacolombia, 4 anuncios del 24 y 25-dic): 23 clases y manual de 114 páginas a 9,99 dólares, para usar IA con facturas en PDF y Excel. Se paga en su propia página (tarjeta, Nequi o efectivo), con 7 días de garantía y 3 niveles más que se compran aparte. Recién salido: no hay señal de que venda.
+- **Serie "100 ejercicios resueltos":** Ingeniería Sísmica pasó de 2 a 7 anuncios el 22-dic; después sacaron Acero Estructural y Álgebra Lineal con 7 cada una.
+- **Las que sobreviven quedan con ~3 anuncios:** casi todas las lanzadas del 1 al 15-dic que siguen vivas tienen 2 de salida y 1 agregado entre 3 y 19 días después. Los 7 anuncios por guía se ven desde el 17-dic.
 - Meta no muestra gasto ni ventas.
 - **Vigilancia:** tarea programada `aprendia-vigilancia-7-dias`, 8 a. m. y 6 p. m. hasta el 2-ene (necesita el Mac prendido y la app abierta). Lector y comparador en `guias-privadas/herramientas/aprendia/`; lecturas y bitácora en `guias-privadas/fabrica/aprendia/diario/` (fuera de Git).
 

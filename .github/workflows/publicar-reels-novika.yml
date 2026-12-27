@@ -1,15 +1,16 @@
 name: Publicar Reels Novika
 
-# Publica a las 6:00 p. m. (Colombia) el reel orgánico del día en IG y FB de Novika.
+# Publica 2 reels orgánicos al día en IG y FB de Novika: 12:00 m. y 6:30 p. m. (Colombia).
 # Corre en GitHub: no depende del Mac. Cola, videos y estado viven en la rama `reels-novika`
 # (así las publicaciones diarias no tocan `main` ni reinician el bot en Render).
-# El cron de GitHub se atrasa: arranca antes y cola.js espera hasta las 6:00. Publica 1 por día.
+# El cron de GitHub se atrasa: arranca antes y cola.js espera la hora de cada franja.
 on:
   schedule:
-    # UTC; Colombia = UTC-5 (22:10 UTC = 5:10 p. m.)
-    - cron: "10,25,40,55 21,22 * * *"
-    - cron: "10,40 23 * * *"
-    - cron: "10,40 0,1,2 * * *"
+    # UTC; Colombia = UTC-5. GitHub arranca 3-5 h tarde: por eso se pide desde las 6:40 a. m. y cola.js espera la hora exacta.
+    - cron: "40 11 * * *"
+    - cron: "10,40 12-16 * * *"
+    - cron: "10,40 17-22 * * *"
+    - cron: "20,50 23,0,1,2 * * *"
   workflow_dispatch:
     inputs:
       prueba:
@@ -27,7 +28,7 @@ concurrency:
 jobs:
   publicar:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 355
     env:
       TZ: America/Bogota
       META_NOVIKA_PAGE_ID: "1394511833743138"

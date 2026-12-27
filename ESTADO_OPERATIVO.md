@@ -370,6 +370,11 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   - Código: `src/comprobanteMx.js`, `cuentaMx` y `recibirComprobanteMx` en `src/internacional.js`. Prueba: `node scripts/test_spei.js`. Falta el primer pago real.
 - **27-dic tarde (aprobado por el dueño, idea de AprendIA): el índice completo de la guía sale como imagen con la muestra**, en Colombia y México, una vez por cliente. También si pregunta "¿qué trae?", "el temario" o si trae un tema. La IA ahora conoce los 49 temas (`indice.json`). Archivos `indice.jpg` e `indice.json` por guía en Render, los genera `scripts/guias/indice.py` y los sube `subir.js`; están en las 45 guías que tienen PDF en el Mac. Prueba: `node scripts/test_indice.js`. **Revisar el 3-ene:** cierre antes y después del 27-dic.
   - **27-dic ~2:40 p. m. (pedido del dueño): índice con diseño nuevo** (encabezado, portada pequeña, unidades a color, puntos hasta el número de página). `indice.py` ahora lo dibuja con Chrome y recibe varias guías a la vez; las 45 están en Render.
+- **27-dic ~3 p. m. (aprobado por el dueño): 4 fallas de los chats corregidas.** Prueba: `node scripts/test_fallas_27dic_b.js`; repasado contra 4.716 mensajes reales.
+  - "Estoy donde no hay como enviar plata" guarda el precio y pausa los seguimientos; antes mandaba las cuentas (`SIN_COMO_PAGAR` en `src/ventas.js`).
+  - "Voy a mirar si descarga", "ya la reviso" no aceptan los datos de pago.
+  - "Esperaba un dinero y no llegó" ya no reenvía la muestra (`PLATA_NO_LLEGO`).
+  - "Lo quiero, ¿y qué herramientas necesito?": primero se responde y después salen las cuentas. En Sanidad, preguntar por los datos que se escriben en las planillas no pide las cuentas.
 - **27-dic: Estados Unidos investigado, nada encendido.** AprendIA tiene 0 anuncios allá; la cuenta Littio de EE. UU. no sirve para cobrarle al cliente (US$2,99 por pago y 1-3 días). Detalle y propuesta en `docs/COBROS_INTERNACIONALES.md`.
 - **27-dic tarde (pedido del dueño): PayPal en todos los pagos** (`src/paypal.js`). Usa el botón clásico con el ID de comercio de la cuenta, sin llaves de API: el bot manda un enlace corto `/pp/<token>` con el valor exacto y PayPal avisa a `POST /webhooks/paypal`; si cuadran cuenta, moneda y valor, la entrega sale sola.
   - **Se enciende o apaga en el panel** (Más → Configuración → "PayPal: ID de comercio"). Vacío = apagado.

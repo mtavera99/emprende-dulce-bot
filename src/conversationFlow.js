@@ -1448,7 +1448,7 @@ class ConversationFlow {
       const reglasVenta = opciones.aporte ? aporte.reglasIA(!!lead.aporteCuentasAt, lead).replace('[ENVIAR_CUENTAS]', MARCA_PAGO) : opciones.comprador
         ? `- ESTE CLIENTE YA COMPRÓ. Nunca le pidas pago ni le des datos de cuenta. Ayúdalo con la descarga, la impresión o dudas del contenido. Su enlace personal es: ${opciones.enlace}`
         : `- Precio que se le ofreció a este cliente: ${ventas.cop(precio)} pago único.
-- NO escribas números de cuenta. Si el cliente quiere comprar o pagar, dice "lo quiero", "quiero mi plan/manual/pack", pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. NUNCA respondas "¡De una! Te lo dejo en..." sin enviar ${MARCA_PAGO}. No le preguntes otra vez si se los envías.
+- NO escribas números de cuenta. Si el cliente quiere comprar o pagar, dice "lo quiero", "quiero mi plan/manual/pack", pide el número, la cuenta o cómo pagar, o ya aceptó que le pases los datos, responde SOLO con la palabra ${MARCA_PAGO} y nada más: el sistema le envía las cuentas reales. NUNCA respondas "¡De una! Te lo dejo en..." sin enviar ${MARCA_PAGO}. No le preguntes otra vez si se los envías. Única excepción: si en el mismo mensaje pide comprar Y hace una pregunta ("lo quiero, ¿qué herramientas necesito?"), respóndela en una o dos frases y pon ${MARCA_PAGO} al final. Los "datos" que se escriben en las planillas o fichas NO son datos de pago: esa pregunta se responde, sin ${MARCA_PAGO}.
 ${lead.muestraEnviada
     ? `- La muestra gratis (${ventas.descripcionMuestra(producto)}) ya se le envió más arriba en el chat. No la vuelvas a ofrecer; si no la ve, dile que escriba "no me llegó".`
     : `- Si pide fotos, ejemplos o desconfía, ofrécele la muestra gratis ("¿Te envío gratis ${['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto) ? 'una planilla de muestra con el nombre de tu negocio' : producto === 'muebles' ? 'un plano completo' : producto === 'moldes' ? 'un patrón completo' : '5 recetas de muestra'} para que lo revises?").`}
@@ -1535,6 +1535,9 @@ Sofía:`;
           if (!limpiarRespuestaIA(aiText, cand.finishReason)) return await this.decir(phone, respuestaSinCuentas());
         } else {
           console.log(`[FLOW IA] La IA pidió enviar los datos de pago a +${phone}`);
+          // 27-dic: pidió comprar y además preguntó algo ("lo quiero y cuáles son las herramientas"): primero se le responde
+          const respuesta = userText.trim().split(/\s+/).length > 5 ? ventas.quitarOfertaDatos(limpiarRespuestaIA(aiText.split(MARCA_PAGO).join(' ').trim(), cand.finishReason) || '') : '';
+          if (respuesta.length >= 40 && !ventas.iaDiceQueEnvio(respuesta)) await this.decir(phone, respuesta);
           return await this.sendPaymentDetails(phone, settings, ventas.precioDe(store.getLead(phone)));
         }
       }

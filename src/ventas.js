@@ -1314,10 +1314,15 @@ function preguntaNoEsPago(texto) {
   return false;
 }
 
+// 27-dic: "estoy donde no hay como enviar plata", "por acá no hay transferencia" (vereda): paga después, no pide las cuentas
+const SIN_COMO_PAGAR = /\bno (hay|tengo|encuentro) (como|forma de|manera de|donde|por donde) (\w+ )?(envi\w*|embi\w*|mand\w*|pag\w*|transfer\w*|consign\w*|gir\w*)\b|\b(ando|estoy|vivo|aca|aqui)\b.{0,20}\bno hay (transferencia\w*|nequi|corresponsal\w*|banco\w*)\b/;
+// 27-dic: "estaba esperando un dinero y no llegó": lo que no llegó es la plata, no la muestra
+const PLATA_NO_LLEGO = /\b(dinero|plata|platica|pago|sueldo|quincena|prima|giro)\b.{0,15}\bno (me |nos )?(ha |han )?(llego|llegado|llega|entro|entrado|cayo|caido)\b|\bno (me |nos )?(ha |han )?(llego|llegado|llega|entro|entrado|cayo|caido)\b (el |la |mi |un |una |ese |esa )?(dinero|plata|platica|pago|sueldo|quincena|prima|giro)\b/;
+
 // Pide expresamente cómo pagar
 function esPedidoPago(texto) {
   const n = normalizar(texto);
-  if (preguntaNoEsPago(texto)) return false;
+  if (preguntaNoEsPago(texto) || SIN_COMO_PAGAR.test(n)) return false;
   // 21-dic: las palabras tienen que ir cerca ("él ya sabe los datos míos… apenas me trae los documentos le pago" no pide las cuentas)
   return /\b(datos|dato|numero|cuenta|llave)\b.{0,40}\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
     /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.{0,40}\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
@@ -1392,6 +1397,8 @@ function aceptaDatosPago(texto) {
   if (!n || esRechazo(texto) || esDesconfianza(texto) || esDespedida(texto) || /^no\b/.test(n)) return false;
   if (n.split(' ').length > 8 || /[?¿]/.test(String(texto)) || preguntaNoEsPago(texto)) return false;
   if (esAfirmacion(texto) || esPedidoPago(texto)) return true;
+  // 27-dic: "Vale, voy a mirar si descarga" es ver la muestra, no aceptar los datos
+  if (/\b(voy a|dejeme|dejame|deje|ya la?|apenas|ahora la?|ahorita la?) (mirar\w*|miro|ver\w*|veo|revis\w*|descarg\w*|abrir\w*|leer\w*|leo|analizar\w*|estudiar\w*)\b/.test(n)) return false;
   // 21-dic: una pregunta sin signo ("Y todo el plan como es", "que trae") no acepta los datos; "o cómo" sí
   if (/^(o |y )?como$/.test(n)) return true;
   if (/^(y |pero |entonces )?(como|que|cual|cuales|cuanto|cuantos|cuando|donde|por que|porque)\b/.test(n)) return false;
@@ -1411,6 +1418,8 @@ function noEsMomentoDeCuentas(texto, soloFuerte = false) {
   // El saludo "¿cómo están?" no cuenta como pregunta
   const sinSaludo = String(texto).replace(/¿?\s*(c[oó]mo (est[aá]s|est[aá]n|est[aá]|vas|va|le va|te va)|qu[eé] tal)\s*\??/gi, ' ');
   if (/[?¿]/.test(sinSaludo)) return true;
+  // 27-dic (Sanidad): "en las diez planillas me dan los datos que debo llenar": pregunta por el contenido, no por los datos de pago
+  if (/\b(planillas?|formatos?|documentos?|plan|kit|guia)\b.{0,30}\b(me dan|dan|trae|traen|viene|vienen|incluye|incluyen)\b.{0,25}\b(datos|valores|temperaturas)\b.{0,30}\b(llen\w*|anotar|escribir|diligenci\w*|poner)\b/.test(n)) return true;
   // 22-dic: preguntas sin signo ("Eso como lo envian", "Que es la llave", "cuál es la diferencia…")
   if (preguntaPorPlanes(texto) || /\bcomo (me )?(lo |la |los |las )?(envian|mandan|entregan|llega|llegan|recibo)\b/.test(n)) return true;
   return n.split(' ').length > 30;
@@ -1531,6 +1540,7 @@ function esAvisoPago(texto) {
 // "No me llegó", "nada que llega": espera algo (la muestra) que no ve en el chat
 function esNoLlego(texto) {
   const n = normalizar(texto);
+  if (PLATA_NO_LLEGO.test(n)) return false;
   return /\b(no (me )?(ha |han )?(llega|llegado|llego|llegan|llegaron|aparece|aparecen)|nada que (llega|aparece|sale)|no (veo|recibo|recibi|me sale) (nada|el archivo|los archivos|la muestra|el pdf|el patron|el molde|ningun)|todavia nada|aun nada|y la muestra|donde (esta|quedo) la muestra|no ha llegado nada|no me ha llegado nada|sigo esperando)\b/.test(n);
 }
 
@@ -1834,7 +1844,7 @@ function esPagoPospuesto(texto) {
   const fuerte = /\b(cuando (me paguen|me pague|baje|bajo|llegue|salga|vaya|pueda|tenga)|(sin|no tengo|no hay|poca|mala) (senal|cobertura|datos|internet)|zona rural|en el campo|en la finca|en la vereda|no tengo (plata|dinero|saldo)|no me han pagado|ahorita no (tengo|puedo)|ahora no puedo|mientras me pagan|no tengo (el |los )?recursos?|(estoy|vivo) (en la montana|en el monte|lejos|retirad[oa]|en zona rural)|no he podido salir)\b/.test(n);
   // 23-dic: "Estoy esperando la quincena", "que caiga la platica", "estoy esperando el pago" (4 casos reales)
   const esperaPlata = /\b(esperando|en espera de)( a)?( que)?( me| nos)?( caiga| entre| llegue| paguen| pague| consignen)?( el| la| mi| un| una)? (pago|platica|plata|quincena|sueldo|prima|dinero|nomina)\b|\besperando( a)? que (me|nos) (paguen|pague|consignen)\b|\bque (me )?(caiga|entre) (el|la|mi) (pago|platica|plata|quincena|sueldo|prima|dinero)\b/.test(n);
-  return (cuando && pago) || fuerte || esperaPlata;
+  return (cuando && pago) || fuerte || esperaPlata || SIN_COMO_PAGAR.test(n) || PLATA_NO_LLEGO.test(n);
 }
 
 // 23-dic: pregunta concreta dentro del primer mensaje ("¡Hola! Quiero más información, ¿tiene esquemático incluido?").

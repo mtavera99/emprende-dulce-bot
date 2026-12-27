@@ -78,6 +78,34 @@ const sale = (p, horas) => { const real = Date.now; const t0 = real(); for (let 
   r = await t(e, 'Listo');
   check(!/Nequi/.test(r) && !sale(e, 23), '"Listo" después de "estoy esperando el pago" no manda cuentas ni seguimientos');
 
+  // 26-dic: "mañana le hago la consignación" → "Sí estoy interesada" → antes: cuentas otra vez, "¿pudiste hacer la transferencia?" y link de tarjeta
+  const seg = require(R + 'seguimiento');
+  const en = async (ms, f) => { const real = Date.now; Date.now = () => ms; env = []; try { await f(); } finally { Date.now = real; } return env.join('\n'); };
+  const nuevo = async (tel) => { await t(tel, '¡Hola! Quiero más información', '333444'); await t(tel, 'Donde se paga?'); return t(tel, 'Buenas noches mañana en la mañana le hago la consignación vale gracias.'); };
+  let k = 20;
+  for (const x of ['Sí estoy interesada', 'Me interesa', 'Si claro', 'Si la quiero']) {
+    const m = '5731000009' + (k++); await nuevo(m); r = await t(m, x);
+    check(!/Nequi/.test(r) && !sale(m, 23) && store.getLead(m).pagoPospuesto.recordarAt, `"${x}": sin cuentas ni seguimientos, sigue el recordatorio`);
+    check(!(await en(Date.now() + 20 * 60e3, () => seg.ejecutarRescate15())), `"${x}": sin "¿pudiste hacer la transferencia?"`);
+  }
+  const m1 = '573100000930'; await nuevo(m1);
+  r = await t(m1, 'Yo le hago las transferencia mañana hoy no puedo no tengo nequi.');
+  check(/Te guardo el precio/.test(r) && /corresponsal/.test(r) && !/bold/i.test(r), '"mañana, no tengo Nequi": guarda el precio y explica cómo pagar sin Nequi');
+  check(store.getLead(m1).pagoPospuesto.recordarAt > Date.now() + 3600e3, 'el recordatorio queda para mañana, no para hoy');
+  for (const l of store.getAllLeads()) if (l.phone !== m1 && l.pagoPospuesto) store.saveLead(l.phone, { pagoPospuesto: { ...l.pagoPospuesto, enviado: true } }); // solo este cliente
+  r = await en(store.getLead(m1).pagoPospuesto.recordarAt + 60e3, () => seg.ejecutarRecordatorioPago());
+  check(/Como quedamos/.test(r) && env.length === 1, 'mañana le llega un solo recordatorio');
+  // Escribió otra vez "mañana" después de la pausa (caso ya guardado): igual recibe el recordatorio
+  const m5 = '573100000934'; await nuevo(m5); const l5 = store.getLead(m5).pagoPospuesto; store.saveLead(m5, { pagoPospuesto: { ...l5, at: l5.at - 60e3 } });
+  r = await en(l5.recordarAt + 60e3, () => seg.ejecutarRecordatorioPago()); check(/Como quedamos/.test(r), 'si repite "mañana", también le llega');
+  const m2 = '573100000931'; await nuevo(m2);
+  r = await t(m2, 'Me regala el número de cuenta por favor'); check(/Nequi/.test(r), 'si pide el número, se le manda');
+  check(!(await en(Date.now() + 20 * 60e3, () => seg.ejecutarRescate15())) && !sale(m2, 20), 'y tampoco se le insiste después');
+  const m3 = '573100000932'; await nuevo(m3);
+  r = await t(m3, 'Puedo pagar con tarjeta?'); check(/tarjeta o PSE aquí/.test(r), 'si pide tarjeta, recibe el link');
+  const m4 = '573100000933'; await t(m4, '¡Hola! Quiero más información', '333444');
+  r = await t(m4, 'No tengo nequi'); check(/tarjeta o PSE aquí/.test(r), '"no tengo Nequi" sin aplazar: link de tarjeta como antes');
+
   // 23-dic: pregunta dentro del primer mensaje → presentación y además la respuesta
   IA = 'La guía no incluye el esquemático de un equipo específico.';
   let n1 = llamadasIA;

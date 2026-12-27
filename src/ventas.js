@@ -1254,6 +1254,20 @@ function esCierreCortes(texto) {
 const PALABRAS_ACUSE = new Set(('ok oka okey okay okis listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
   'feliz dia tarde noche buen buena buenas igualmente igual bendiciones bendicion amen asi aso quedamos quedo con gusto muy amable ' +
   'don dona senor senora manuel sofia amigo amiga y a usted ti tambien que este bien le lo te pues').split(' '));
+// 26-dic: ya dijo que paga después y solo confirma interés ("Sí estoy interesada", "Me interesa", "Si la quiero"): no está pidiendo las cuentas
+function soloConfirmaInteres(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || /[?¿]/.test(String(texto)) || n.split(' ').length > 9) return false;
+  if (/\b(datos?|cuentas?|numero|nequi|daviplata|llave|tarjeta|pse|link|enlace|muestra|pasa\w*|manda\w*|envia\w*|envie\w*|regala\w*|ya|ahora|ahorita|pag\w*|compr\w*|no|pero)\b/.test(n)) return false;
+  return esAfirmacion(texto) || /^((si+|claro|ok|bueno|listo|vale|que|pues|yo|la verdad) )*((estoy|quedo|sigo) (muy )?interesad[oa]|(si )?(me|mi) interesa( mucho)?|la quiero|lo quiero)( (gracias|muchas|la guia|el plan|el kit|en la guia|en el plan|en el kit))*$/.test(n);
+}
+// Sigue vigente el "pago mañana": no han pasado 48 h y no salió el recordatorio
+function pagoPospuestoActivo(lead, ahora = Date.now()) {
+  const pp = lead && lead.pagoPospuesto;
+  return !!(pp && !pp.enviado && ahora - (pp.at || 0) < 48 * 3600e3);
+}
+// "Mañana, no tengo Nequi": pide tarjeta solo si la nombra; si no, manda el "mañana"
+function sinNequi(texto) { return /\b(no tengo|sin)\b.{0,20}\b(nequi|daviplata|nek[iy]|nequy|niqui)\b/.test(normalizar(texto)); }
 function esAcuse(texto) {
   const n = normalizar(texto);
   if (n.includes('?') || n.length > 80) return false;
@@ -1760,7 +1774,7 @@ function momentoRecordatorio(texto, ahora = Date.now()) {
   let hora = hm ? Number(hm[1]) : null;
   if (hora !== null && hora >= 1 && hora <= 7) hora += 12; // "a las 3" = 3 p. m.
   if (/\bpasado manana\b/.test(n)) t = null;
-  else if (/\bmanana\b/.test(n) && !/\bhoy\b/.test(n)) {
+  else if (/\bmanana\b/.test(n) && (!/\bhoy\b/.test(n) || /\bhoy (ya )?no\b/.test(n))) {
     if (hora === null) hora = /\b(mediodia|medio dia)\b/.test(n) ? 12 : /\b(tarde)\b/.test(n) ? 15 : /\bnoche\b/.test(n) ? 19 : /\b(temprano|en la manana|por la manana)\b/.test(n) ? 9 : 10;
     t = enCol(horaColombia(ahora) < 5 ? 0 : 1, hora); // a la madrugada, "mañana" es el mismo día
   } else if (/\b(mas tarde|en un rato|al rato|ratico)\b/.test(n)) t = ahora + 3 * H;
@@ -1770,12 +1784,13 @@ function momentoRecordatorio(texto, ahora = Date.now()) {
   return t;
 }
 
-function textoPagoPospuesto(precio, recordarAt, cuentasTexto, ahora = Date.now()) {
+function textoPagoPospuesto(precio, recordarAt, cuentasTexto, ahora = Date.now(), sinNequiTx = false) {
   const dia = (ms) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
   const cuando = recordarAt ? (dia(recordarAt) === dia(ahora) ? 'más tarde' : 'mañana') : null;
   return `¡Con gusto! 🙌 Te guardo el precio de *${cop(precio)}*${cuando ? ` para ${cuando}` : ' para cuando puedas'}.\n\n` +
     (cuentasTexto ? `Te dejo las cuentas para que las tengas a mano:\n\n${cuentasTexto}\n\n` : '') +
-    `Cuando hagas la transferencia, mándame la captura del comprobante por aquí y te llega tu enlace al instante.` +
+    (sinNequiTx ? `Si no tienes Nequi, puedes pagar en efectivo en un *corresponsal Bancolombia* (recarga a Nequi al mismo número), o con *tarjeta o PSE*: me dices y te paso el link.\n\n` : '') +
+    `Cuando hagas ${sinNequiTx ? 'el pago' : 'la transferencia'}, mándame la captura del comprobante por aquí y te llega tu enlace al instante.` +
     (recordarAt ? ` Te escribo ${cuando} para recordarte 😊` : ' 😊');
 }
 
@@ -1816,6 +1831,7 @@ function esSoporteDescarga(texto) {
 }
 
 module.exports = {
+  soloConfirmaInteres, pagoPospuestoActivo, sinNequi,
   ofrecioMuestraGratis, aceptaMuestra,
   iaDiceNoSirve, iaDiceSiSirve, negocioSinAlimentos, esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,

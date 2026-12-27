@@ -702,7 +702,8 @@ class ConversationFlow {
     // (antes cualquier mensaje suyo borraba la pausa y a los 26 min le llegaba "¿pudiste hacer la transferencia?")
     // 24-dic: si ya pagó, un "muchas gracias" lo atiende como comprador (antes le decía "aquí quedo pendiente de tu comprobante")
     const yaPago = this.esComprador(phone) && !(aporte.esAporte(lead, phone) && !lead.aporteAt);
-    if (!yaPago && lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && ventas.esAcuse(text) && !store.comprobantePendiente(phone)) {
+    if (!yaPago && lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && !store.comprobantePendiente(phone)
+      && (ventas.esAcuse(text) || (ventas.pagoPospuestoActivo(lead) && ventas.soloConfirmaInteres(text) && !/\?|muestra|escr[ií]be(me)?|SEGUIMIENTO/i.test((this.ultimoDelBot(phone) || {}).text || '')))) {
       store.saveLead(phone, { pagoPospuesto: { ...lead.pagoPospuesto, at: Date.now() } });
       const ultBot = botMessages[botMessages.length - 1];
       if (ultBot && /^¡Con gusto! 🙌/.test(ultBot.text || '')) { store.marcarAtendido(phone, true); return; }
@@ -904,7 +905,9 @@ class ConversationFlow {
     }
 
     // C3b. Pide pagar con tarjeta / PSE: se le manda el link de Bold con el valor exacto
-    if (pitchYaEnviado && ventas.esPedidoTarjeta(text) && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead)) {
+    // 26-dic: "mañana, hoy no puedo, no tengo Nequi" es pagar después (C4), no pedir el link de la tarjeta
+    const aplazaSinNequi = ventas.sinNequi(text) && ventas.esPagoPospuesto(text) && !/\b(tarjeta|credito|debito|pse|link|enlace)\b/.test(ventas.normalizar(text));
+    if (pitchYaEnviado && ventas.esPedidoTarjeta(text) && !aplazaSinNequi && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead)) {
       const link = ventas.linkPago(producto, lead.plan);
       if (link) {
         const monto = ventas.precioDe(lead);
@@ -919,7 +922,7 @@ class ConversationFlow {
       const recordarAt = ventas.momentoRecordatorio(text, ahora);
       const yaTieneCuentas = (conv?.messages || []).some((m) => m.from === 'bot' && /Nequi/.test(m.text || ''));
       store.saveLead(phone, { pagoPospuesto: { at: ahora, recordarAt, enviado: false, texto: text.slice(0, 120) } });
-      return await this.decir(phone, ventas.textoPagoPospuesto(ventas.precioDe(lead), recordarAt, yaTieneCuentas ? null : ventas.cuentas(settings), ahora));
+      return await this.decir(phone, ventas.textoPagoPospuesto(ventas.precioDe(lead), recordarAt, yaTieneCuentas ? null : ventas.cuentas(settings), ahora, aplazaSinNequi && !internacional.esInternacional(phone, producto, lead)));
     }
 
     // 25-dic: paga en efectivo o consignando (sin Nequi): se le explica cómo, con el número y su precio

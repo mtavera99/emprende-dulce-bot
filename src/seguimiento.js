@@ -268,6 +268,8 @@ async function _ejecutarRescate15(ahora = Date.now()) {
     const conv = convs[phone];
     if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > r.at) continue; // ya respondió
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
+    // 26-dic: dijo que paga mañana y volvió a pedir las cuentas: solo recibe el recordatorio acordado, no "¿pudiste hacer la transferencia?"
+    if (r.tipo === 'datos' && ventas.pagoPospuestoActivo(lead, ahora)) { store.saveLead(phone, { rescate: { ...r, enviado: true }, pagoPospuesto: { ...lead.pagoPospuesto, at: ahora } }); continue; }
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
     try {
       // 16-dic, prueba mitad y mitad: si pidió la muestra de un kit y no mandó el nombre, se la mandamos con "Tu Negocio"
@@ -308,7 +310,9 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
     if (!pp || pp.enviado || !pp.recordarAt || ahora < pp.recordarAt) continue;
     const phone = lead.phone;
     const conv = convs[phone];
-    if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > pp.at) continue; // ya volvió a escribir
+    const ultC = conv && [...(conv.messages || [])].reverse().find((m) => m.from !== 'bot' && m.from !== 'operador');
+    // ya volvió a escribir (salvo que lo último que dijo fue otra vez "mañana")
+    if (!conv || conv.pausado || ((conv.ultimoDelCliente || 0) > pp.at && !(ultC && ventas.esPagoPospuesto(ultC.text || '')))) continue;
     if (ahora - store.ultimoDelCliente(conv) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     try {

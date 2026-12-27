@@ -10,6 +10,7 @@ const planes = require('./planes');
 const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
+const temas = require('./guias/temas');
 const audiosDueno = require('./audiosDueno');
 const entregas = require('./entregas');
 const aporte = require('./aporte');
@@ -322,6 +323,11 @@ class ConversationFlow {
     const filas = await this.opcionesProducto(phone);
     await waService.sendList(phone, texto, 'Ver opciones', filas);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Lista: ${filas.map((f) => f.title).join(' | ')}]`, type: 'interactive' });
+  }
+
+  async enviarCatalogo(phone) {
+    store.saveLead(phone, { catalogoEnviado: Date.now(), esperaProducto: true, productoSinAclarar: false, productoFijado: false, metodoDeteccion: 'DEFAULT', preguntasProducto: 1, listasReenviadas: 0, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
+    return await this.decir(phone, temas.textoCatalogo(internacional.paisConGuias(phone)));
   }
 
   // Respuesta a la lista de "¿qué anuncio viste?"
@@ -662,6 +668,8 @@ class ConversationFlow {
       const veces = lead.preguntasProducto || 0;
       // 19-dic: "Buenas tardes", "Me interesa" o "." no son un intento fallido de aclarar: se repite la lista (máx. 2 veces)
       const reenvios = lead.listasReenviadas || 0;
+      // 27-dic: "mándame todos los cursos" o "no recuerdo el anuncio": recibe la lista completa (una vez) y se espera cuál elige
+      if (!lead.catalogoEnviado && temas.pideCatalogo(text)) return await this.enviarCatalogo(phone);
       if (veces > 0 && reenvios < 2 && ventas.esTextoSinTema(text)) {
         store.saveLead(phone, { esperaProducto: true, listasReenviadas: reenvios + 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
         return await this.preguntarProductoLista(phone, true);
@@ -800,6 +808,11 @@ class ConversationFlow {
           nombreLimpio.split(/\s+/).length <= 8 && nombreLimpio.length >= 3;
         // 14-dic: "Buenas", "Yo tengo es una droguería" o "Prueba" no son el nombre del negocio
         const noEsNombre = /^((aun|todavia) no\b|no (le |lo )?tengo\b|no se\b|espere?\b|un momento)|^(hola|holi|buenas|buenos|buen dia|saludos|que tal|gracias|bendicion\w*|amen|ok\w*|prueba\w*|precio\w*|info\w*|yo\b|tengo\b|tenemos\b|soy\b|es (un|una|el|la)\b|mi negocio es|el plan|plan de|quiero|necesito|me interesa|(la|el) (primera?|segunda?|uno|dos|1|2)\b|(la )?opcion\b|perfecto\b|de acuerdo\b|esta bien\b)|\bme parece (bien|perfect\w*|buen\w*)\b|\b(una pregunta|pregunta|yo tengo|tengo (un|una)|quisiera|me (puede|puedes|podria|podrias)|cuanto (vale|cuesta|sale))\b/.test(nk);
+        // 27-dic: "¿ahí explican cómo llenar eso?": va el ejemplo ya lleno (antes salía como nombre del negocio) y se sigue esperando el nombre
+        if (producto === 'sanidad' && !previo && ventas.pideEjemploLleno(text) && !ventas.esPedidoPago(text)) {
+          const e = await this.enviarEjemploLleno(phone, { faltaNombre: true });
+          if (e) return e;
+        }
         // 21-dic: "muestre para ver" salía como nombre del negocio en la planilla. Se le pide el nombre una vez; si insiste, va un ejemplo con "Tu Negocio"
         if (sinNitAplica && !previo && ventas.pideVerMuestra(text)) {
           if (lead.muestraPideVer && kits.info(producto, lead).soloNombre) return await this.enviarMuestraChat(phone, producto, { nombre: 'Tu Negocio', nit: '__________' });
@@ -1686,6 +1699,11 @@ Sofía:`;
     }
     const n = ventas.normalizar(text);
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
+    // 27-dic: "Las dos cosas" a "¿la quieres ya o prefieres ver la muestra?": salen la muestra y el link (antes solo el link)
+    if (!lead.muestraEnviada && ventas.pideMuestraYCuentas(text, (this.ultimoDelBot(phone) || {}).text || '')) {
+      await this.enviarMuestraGuia(phone, { sinTexto: true });
+      return await this.enviarLinkGuiaIntl(phone);
+    }
     // 27-dic: México. Se enredó con el link, o pide por segunda vez una cuenta: lo ayuda una persona (aviso 🙋 en el panel).
     // Si solo pregunta por OXXO, SPEI o "la cuenta", recibe su link con los pasos de ese medio.
     const gi = internacional.guiaDe(phone, lead);
@@ -1885,7 +1903,7 @@ Sofía:`;
   }
 
   // Planillas de Sanidad ya llenas, de ejemplo, con el nombre del negocio si ya lo dio. comprador = sin precios.
-  async enviarEjemploLleno(phone, { comprador = false } = {}) {
+  async enviarEjemploLleno(phone, { comprador = false, faltaNombre = false } = {}) {
     const lead = store.getLead(phone) || {};
     const m = lead.muestraDatos || {};
     const { url, nombre } = kits.crearEnlace(ventas.host(), 'sanidad', { nombre: m.nombre || 'Tu Negocio', nit: m.nit, ejemplo: true });
@@ -1893,6 +1911,7 @@ Sofía:`;
     if (!ok) return null;
     const como = 'Mira 👆 Así se llenan: cada día escribes la fecha, lo que mediste o recibiste y tu firma. En la hoja de temperaturas, por ejemplo, anotas lo que marca el termómetro en la mañana y en la tarde, y si algo sale mal escribes qué hiciste. Los datos de ese PDF son inventados, es solo para que veas cómo queda.';
     if (comprador) return await this.decir(phone, `${como}\n\nSi te queda duda con alguna planilla, dime cuál y te explico 🙌`);
+    if (faltaNombre) return await this.decir(phone, `${como}\n\nSi quieres la tuya gratis, con los datos de tu negocio, escríbeme solo el *nombre de tu negocio* 🙌`);
     const pp = ventas.preciosPlanes(ventas.precioDe(lead) < ventas.precioNormal('sanidad', lead.plan), 'sanidad');
     const vale = (id) => ventas.cop((pp.find((x) => x.id === id) || {}).valor || ventas.precioNormal('sanidad', id));
     return await this.decir(phone, `${como}\n\n📋 *Plan Personalizado* (*${vale('personalizado')}*): las 10 planillas con los datos de tu negocio, para que tú las llenes día a día.\n🔑 *Plan Llave en Mano* (*${vale('llave')}*): además te las dejamos armadas por 4 meses.\n\n¿Te quedó alguna duda?`);
@@ -1914,7 +1933,7 @@ Sofía:`;
     const ofrecioMenos = lead.precioOfrecido && (!lead.precioProducto || lead.precioProducto === producto) && lead.precioOfrecido < ventas.precioNormal(producto, lead.plan);
     const precio = lead.descuentoPlanes || ofrecioMenos ? ventas.precioDescuento(producto, plan) : ventas.precioNormal(producto, plan);
     store.saveLead(phone, { plan, precioOfrecido: precio, precioProducto: producto });
-    return await this.sendPaymentDetails(phone, this.getSettings(), precio);
+    return await this.sendPaymentDetails(phone, this.getSettings(), precio, { planElegido: true });
   }
 
   // Comprador de moldes que pide un plan mayor: se le cobra la diferencia y se sube su acceso
@@ -1933,9 +1952,15 @@ Sofía:`;
     return true;
   }
 
-  async sendPaymentDetails(phone, settings, precio) {
+  async sendPaymentDetails(phone, settings, precio, { planElegido = false } = {}) {
     if (this.esComprador(phone)) return await this.atenderComprador(phone, 'enlace');
-    const lead = store.getLead(phone) || {};
+    let lead = store.getLead(phone) || {};
+    // 27-dic: si en el chat ya quedaron en un plan, las cuentas salen de ese plan y con el precio que se le dijo
+    const acordado = !planElegido && kits.esKit(lead.producto) ? ventas.planAcordado(store.obtenerConversacion(phone).messages, lead.producto) : null;
+    if (acordado && acordado.plan !== lead.plan) {
+      store.saveLead(phone, { plan: acordado.plan, precioOfrecido: acordado.valor, precioProducto: lead.producto });
+      lead = store.getLead(phone); precio = acordado.valor;
+    }
     if (lead.producto === 'guias' && internacional.esInternacional(phone, 'guias', lead)) return await this.enviarLinkGuiaIntl(phone);
     if (lead.intl && internacional.esInternacional(phone, lead.producto)) return await this.enviarLinkIntl(phone, lead.intlPlan || null);
     const monto = Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);

@@ -695,6 +695,12 @@ app.post('/api/chats/:id/producto', authPanel, (req, res) => {
 app.post('/api/chats/:id/preguntar-producto', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');
   if (!store.getLead(phone)) return res.status(404).json({ ok: false, error: 'Chat no encontrado' });
+  // 27-dic: ?catalogo=1 manda la lista completa de guías en vez de las opciones
+  if (String(req.query.catalogo || '') === '1') {
+    store.setPaused(phone, false);
+    store.saveLead(phone, { pidePersona: null });
+    return conversationFlow.enviarCatalogo(phone).then(() => res.json({ ok: true, enviado: true })).catch((e) => res.status(500).json({ ok: false, error: e.message }));
+  }
   conversationFlow.preguntarProductoLista(phone, true)
     .then(() => {
       store.setPaused(phone, false);

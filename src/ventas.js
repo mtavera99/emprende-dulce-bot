@@ -1544,7 +1544,9 @@ function textoPagoEfectivo(settings, monto, que) {
 function pideMuestraYCuentas(texto, ultimoBot = '') {
   const n = normalizar(texto), b = normalizar(ultimoBot);
   if (/\b(sin|no (quiero|necesito)|ya vi) (la )?muestra\b/.test(n)) return false;
-  if (/^(si |ok |bueno |claro |dale |listo )*(quiero |me sirven |envi\w+ |mand\w+ |pas\w+ |las |los )*(ambos|ambas|los dos|las dos|las 2|los 2)( (me sirven|cosas|por favor|porfa|gracias|estan bien|si))*$/.test(n)) return /\bmuestra\b/.test(b) && /\b(datos|cuentas?|pago)\b/.test(b);
+  if (/^(si |ok |bueno |claro |dale |listo )*(quiero |me sirven |envi\w+ |mand\w+ |pas\w+ |las |los )*(ambos|ambas|los dos|las dos|las 2|los 2)( (me sirven|cosas+|por favor|porfa|gracias|estan bien|si))*$/.test(n)) return /\bmuestra\b/.test(b) && (/\b(datos|cuentas?|pago)\b/.test(b) ||
+    // 27-dic: "¿la aprovechas de una vez por los $149 pesos o prefieres revisar primero la muestra gratis?"
+    (/\bo (la |una |mejor )?(prefieres?|quieres?|ver|revisar|te mando|muestra)\b/.test(b) && /\b(pesos|mxn|link|compr\w+|adquir\w+|aprovech\w+|llev\w+|pagar\w*)\b/.test(b)));
   return n.split(' ').length <= 20 && /\bmuestra\b.{0,30}\by\b.{0,30}\b(datos|cuentas?|numero|nequi)\b|\b(datos|cuentas?|numero)\b.{0,30}\by\b.{0,20}\bmuestra\b/.test(n);
 }
 
@@ -1643,6 +1645,8 @@ function sinEmojis(texto) {
 function esFraseNoNombre(texto) {
   const n = normalizar(sinEmojis(texto)).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((y|o|pero|entonces|ok|bueno|hola|buenas|buenos dias|buenas tardes) )+/, '');
   if (!n) return false;
+  // 27-dic: "Hay esplican como llenar eso o como es" salió como nombre del negocio en la planilla
+  if (/\be[xs]pli(c|q)\w*\b/.test(n) || /\bcomo (se |lo |la |los |las |hay que |toca |debo |puedo )?(llen|dilig)\w*\b/.test(n)) return true;
   return /^(cuant[oa]s?|cual(es)?|cuando|por que|porque|para que)\b/.test(n) ||
     /^(como|que) (es|son|seria|hago|haria|hacemos|puedo|podemos|pago|pagaria|funciona|precio|valor|costo|vale|cuesta|sale|trae|incluye|contiene|tengo|debo|necesito|hay|me|se)\b/.test(n) ||
     /^como (lo|la|los|las) (hago|pago|obtengo|octengo|consigo|adquiero|compro|recibo|descargo|pido|lleno|cancelo)\b/.test(n) ||
@@ -1723,6 +1727,51 @@ function nombreNegocioLargo(texto) {
   const parte = corte(sinAnios);
   if (parte.split(' ').length >= 2) { const n = valido(parte); if (n) return n; }
   return valido(limpiar(sinAnios).split(' ').slice(0, 8).join(' '));
+}
+
+// 27-dic: plan que ya quedó hablado en el chat ("lo que quedamos en 79", "¿te gustaría llevar el Plan Llave en Mano?") cuando el cliente
+// después solo dice "ya le voy a consignar". Un cliente de Sanidad pidió el de 79.900 y recibió las cuentas del otro por 34.900.
+// Se lee de lo más nuevo a lo más viejo (15 días). Devuelve { plan, valor } (valor: el último precio dicho para ese plan) o null.
+function planAcordado(mensajes, producto) {
+  const pl = producto === 'moldes' ? null : planesDe(producto);
+  if (!pl || !pl.hayPlanes()) return null;
+  const P = Object.fromEntries(pl.disponibles().map((id) => [id, pl.info(id)]));
+  if (!P.llave || !P.personalizado) return null;
+  const mil = (v) => Math.floor(v / 1000);
+  const nombra = (n, id) => {
+    const nombre = id === 'llave' ? /\b(llave en mano|plan (completo|total|blindaje)|administracion total)\b/ : /\b(plan |el )(personalizad[oa]|basico|sencillo)\b/;
+    const v = [P[id].precio, P[id].descuento].map(mil).join('|');
+    return nombre.test(n) || new RegExp(`\\b(el|los|son|en|por|de) (${v})(?! ?(anos?|metros|personas|empleados|dias))( ?(900|mil))?\\b`).test(n) || new RegExp(`\\b(${v}) ?(900|mil)\\b`).test(n);
+  };
+  const lista = (mensajes || []).slice(-60).reverse();
+  for (const m of lista) {
+    if (m.timestamp && Date.now() - m.timestamp > 15 * 864e5) return null;
+    const crudo = String(m.text || ''), n = normalizar(crudo.replace(/(\d)\.(\d{3})/g, '$1$2').replace(/\b(\d{2})(900|000)\b/g, '$1 $2').replace(/[$*]/g, ''));
+    if (!n) continue;
+    const ll = nombra(n, 'llave'), pe = nombra(n, 'personalizado');
+    if (m.from === 'cliente') {
+      if (/^((el|plan|opcion) )?(1|2)$/.test(n) || esRechazo(crudo) || /\b(muy car[oa]|costos[oa]|el otro|mas (barat|economic)[oa])\b/.test(n)) return null;
+      if (llaveDePago(crudo) && !/\bllave en mano\b/.test(n)) continue;
+      if (ll === pe) continue;
+      return con(ll ? 'llave' : 'personalizado');
+    }
+    // Ya recibió unas cuentas: manda el plan que quedó guardado
+    if (/estas son las cuentas/.test(n)) return null;
+    // Seguimientos y listas de planes no acuerdan nada; solo vale lo que se le habló de un único plan
+    if (/^\s*\[/.test(crudo) || ll === pe || !/llave en mano|personalizad/.test(n)) continue;
+    return con(ll ? 'llave' : 'personalizado');
+  }
+  return null;
+  function con(plan) {
+    // Precio dicho más reciente para ese plan, también en mensajes algo más viejos
+    for (const m of lista) {
+      if (m.from === 'cliente' || (m.timestamp && Date.now() - m.timestamp > 15 * 864e5)) continue;
+      const t = String(m.text || '').replace(/\./g, '');
+      const dichos = [P[plan].descuento, P[plan].precio].filter((v) => new RegExp(`\\b${v}\\b`).test(t));
+      if (dichos.length) return { plan, valor: dichos[0] };
+    }
+    return { plan, valor: P[plan].precio };
+  }
 }
 
 // Promete pagar después: "pago mañana al mediodía", "cuando baje al pueblo", "estoy sin señal"
@@ -1838,5 +1887,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

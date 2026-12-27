@@ -6,7 +6,7 @@ services:
     disk:
       name: data
       mountPath: /var/data
-      sizeGB: 1
+      sizeGB: 5
     buildCommand: npm install
     startCommand: node src/server.js
     envVars:

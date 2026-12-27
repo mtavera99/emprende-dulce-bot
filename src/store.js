@@ -497,7 +497,7 @@ const store = {
 
   // Mandó un comprobante que sigue en revisión del operador
   comprobantePendiente(phone) {
-    return Object.values(orders).some(o => o.phone === phone && o.status === 'PENDIENTE');
+    return Object.values(orders).some(o => o.phone === phone && (o.status === 'PENDIENTE' || o.status === 'POR_ACREDITAR'));
   },
 
   leadsConPrueba() {
@@ -544,7 +544,7 @@ const store = {
 
   // Ventas confirmadas agrupadas por producto y por origen
   resumenVentas() {
-    const ventas = Object.values(orders).filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO');
+    const ventas = Object.values(orders).filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO' || o.status === 'POR_ACREDITAR');
     const porProducto = {};
     const porOrigen = {};
     for (const o of ventas) {
@@ -569,7 +569,7 @@ const store = {
   // --------------------------------------------------------------------------
   metricas() {
     const allOrders = Object.values(orders);
-    const verified = allOrders.filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO');
+    const verified = allOrders.filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO' || o.status === 'POR_ACREDITAR');
     const pending = allOrders.filter(o => o.status === 'PENDIENTE');
     const totalRecaudo = verified.reduce((sum, o) => sum + (Number(o.amount) || 10000), 0);
 

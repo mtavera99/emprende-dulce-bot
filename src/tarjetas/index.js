@@ -263,7 +263,7 @@ function recientes(store, n = 2) {
   const vistas = new Set();
   const out = [];
   const pedidos = store.todosLosPedidos()
-    .filter((p) => (p.status === 'VERIFICADO' || p.status === 'ENTREGADO') && p.verifiedAt && !p.aporte && (Number(p.amount) || 0) >= 10000)
+    .filter((p) => (p.status === 'VERIFICADO' || p.status === 'ENTREGADO') && p.verifiedAt && p.paymentMethod !== 'OXXO' && !p.aporte && (Number(p.amount) || 0) >= 10000)
     .sort((a, b) => b.verifiedAt - a.verifiedAt);
   const conComentario = pedidos.map((p) => ({ p, c: comentarioAutorizado(p.phone, store) })).filter((x) => x.c);
   const elegido = conComentario.length ? conComentario[0] : null;

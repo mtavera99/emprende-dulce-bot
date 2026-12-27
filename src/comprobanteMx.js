@@ -37,7 +37,7 @@ Reglas:
 4. "cuenta_destino": los dígitos visibles de la cuenta, CLABE o tarjeta que RECIBE (si está enmascarada, solo los que se ven). Si no se ve, "".
 5. "beneficiario": nombre de quien recibe. "ordenante": nombre de quien envía. Si no se ve, "".
 6. "referencia": la clave de rastreo; si no está, el folio o número de operación.
-7. "estado": "pendiente" si dice en proceso, programada o por confirmar.
+7. "estado": "pendiente" si dice en proceso, programada o por confirmar. En un ticket_oxxo: "exitosa" solo si es el recibo de la caja con el pago ya hecho (dice pagada, trae hora y cajero o folio); "pendiente" si es apenas la referencia o el código de barras para ir a pagar.
 No inventes nada.`;
 
 // null = no se pudo leer

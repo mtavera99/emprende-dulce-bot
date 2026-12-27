@@ -453,12 +453,21 @@ async function procesarPago(pago, flow) {
   const meta = pago.metadata || {};
   const phone = String(meta.phone || '').replace(/\D/g, '');
   if (!phone) { console.warn(`[WHOP] Pago ${pago.id} sin teléfono en la metadata; revisar a mano en Whop.`); return null; }
-  if (store.todosLosPedidos().some((o) => o.reference === pago.id)) { console.log(`[WHOP] Pago ${pago.id} ya registrado.`); return null; }
+  if (store.todosLosPedidos().some((o) => o.reference === pago.id || o.whopId === pago.id)) { console.log(`[WHOP] Pago ${pago.id} ya registrado.`); return null; }
   const montoUsd = montoEnUsd(pago, meta);
   const tasa = num(process.env.INTL_TASA_COP, 3430);
   const p0 = pais(phone);
   if (meta.producto === 'guias') {
     const slug = meta.guia || (store.getLead(phone) || {}).guia;
+    // Ticket de OXXO que ya estaba anotado: se acredita ese pedido, con la fecha del pago
+    const oxxo = require('./oxxo'), anotado = oxxo.de(phone, slug);
+    if (anotado) {
+      console.log(`[WHOP] ✅ Acreditado el pago de OXXO ${anotado.id}`);
+      return await oxxo.acreditar(anotado, flow, { reference: pago.id, whopId: pago.id, amount: Math.round(montoUsd * tasa), montoUsd, aprobadoPor: 'whop' });
+    }
+    // El dueño lo acreditó a mano antes del aviso: no es otra venta
+    const aMano = store.pedidosDeTelefono(phone).find((o) => o.paymentMethod === 'OXXO' && o.guia === slug && o.acreditadoAt && !o.whopId && o.status === 'VERIFICADO');
+    if (aMano) return store.actualizarPedido(aMano.id, { whopId: pago.id });
     store.saveLead(phone, { producto: 'guias', productoFijado: true, intl: true, pais: p0 && p0.codigo, guia: slug });
     const pg = store.crearPedido(phone, { producto: 'guias', guia: slug, amount: Math.round(montoUsd * tasa), paymentMethod: 'WHOP',
       reference: pago.id, moneda: 'USD', montoUsd, pais: p0 && p0.codigo, notas: `Whop ${meta.mxn ? `${pesosMx(meta.mxn)} (${usd(montoUsd)})` : usd(montoUsd)} · guía ${slug}` });
@@ -499,8 +508,18 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   if (!c || !enMxn(g, phone)) return null;
   const precio = precioGuia(g, lead, phone);
   const j = await cmx.leer(buffer, mimeType);
+  const oxxo = require('./oxxo'), anotado = oxxo.de(phone, g.slug);
+  // Ticket de OXXO ya pagado: cuenta como venta pendiente de acreditación. La referencia sin pagar no cuenta.
+  if (j && j.es_comprobante && j.tipo === 'ticket_oxxo') {
+    if (j.estado === 'pendiente' || j.estado === 'rechazada') return anotado ? oxxo.textoRecibido(anotado.montoMxn) : null;
+    const mxn = Number(j.monto) || precio;
+    oxxo.registrar(phone, { guia: g.slug, mxn, montoUsd: +(mxn / PAISES['52'].porUsd).toFixed(2), url, referencia: String(j.referencia || '').slice(0, 40) || null,
+      nota: mxn < precio - 1 ? `⚠️ la guía cuesta $${precio} MXN` : '' });
+    return oxxo.textoRecibido(mxn);
+  }
+  if (!j && anotado) return oxxo.textoRecibido(anotado.montoMxn);
   const esperaba = lead.status === 'ESPERA_PAGO' || store.comprobantePendiente(phone);
-  if (j ? !j.es_comprobante || j.tipo === 'ticket_oxxo' || j.tipo === 'tarjeta' : !esperaba) return null;
+  if (j ? !j.es_comprobante || j.tipo === 'tarjeta' : !esperaba) return null;
   const ref = String((j && j.referencia) || '').replace(/\s+/g, '').toUpperCase().slice(0, 40) || null;
   const usado = !!ref && store.todosLosPedidos().some((o) => o.reference && String(o.reference).toUpperCase() === ref &&
     !['DESCARTADO', 'RECHAZADO'].includes(o.status) && !(o.phone === phone && o.status === 'PENDIENTE'));

@@ -1,0 +1,109 @@
+// Prueba local de los pagos de OXXO pendientes de acreditación, sin Meta, Gemini ni Whop reales.
+//   node scripts/test_oxxo.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'spei-'));
+for (const k of ['GEMINI_AUDIO_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'META_ACCESS_TOKEN', 'META_ADS_TOKEN', 'INTL_TASA_COP', 'GEMINI_BASE_URL', 'GEMINI_MODEL']) delete process.env[k];
+Object.assign(process.env, { GEMINI_API_KEY: 'k', META_CAPI_TOKEN: 'x', META_PIXEL_ID: '1', SILENCIO_DESDE: '23', SILENCIO_HASTA: '23', WHOP_API_KEY: 'k', WHOP_ACCOUNT_ID: 'biz', WHOP_PRODUCT_ID: 'prod', WHOP_PRODUCT_ID_GUIAS: 'prod_guias', WHOP_METODOS_MX: 'oxxo,spei', BOT_WHATSAPP: '573000000000', NEQUI_TITULAR: 'Titular Prueba' });
+const guia = (slug, extra) => {
+  const G = path.join(process.env.DATA_DIR, 'guias', slug);
+  fs.mkdirSync(G, { recursive: true });
+  fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '🐝', precio: 31900, paginas: 60, fichas: 49, unidades: ['Uno', 'Dos'], ...extra }));
+  for (const f of ['guia.pdf', 'muestra.pdf']) fs.writeFileSync(path.join(G, f), '%PDF-1.4');
+  fs.writeFileSync(path.join(G, 'portada.jpg'), 'jpg');
+};
+guia('apicultura', { titulo: 'Apicultura desde Cero', metaIds: ['11'] });
+guia('apicultura-mx', { titulo: 'Apicultura en México', metaIds: ['12'], base: 'apicultura', pais: 'MX', mxn: 149, mxnDescuento: 119, mxnAntes: 289, usd: 7.99, usdDescuento: 5.99 });
+
+let lectura = null, whopCae = false; const llamadas = [];
+global.fetch = async (url, opts = {}) => {
+  llamadas.push({ url, body: opts.body ? JSON.parse(opts.body) : null });
+  if (/checkout_configurations/.test(url)) return whopCae ? { ok: false, status: 400, json: async () => ({}), text: async () => '' } : { ok: true, status: 200, json: async () => ({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' }) };
+  if (/generateContent/.test(url)) return lectura ? { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(lectura) }] } }] }), text: async () => '' } : { ok: false, status: 400, text: async () => '', json: async () => ({}) };
+  return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+};
+const R = path.join(__dirname, '../src/');
+const wa = require(R + 'whatsappService');
+const env = [];
+wa.sendTextMessage = async (to, t) => { env.push({ to, t }); return {}; };
+wa.sendImage = async (to, u) => { env.push({ to, t: u }); return {}; };
+wa.sendButtons = async (to, b, x) => { env.push({ to, t: b + JSON.stringify(x) }); return {}; };
+wa.sendList = async (to, b) => { env.push({ to, t: b }); return {}; };
+wa.sendDocument = async (to, u, n) => { env.push({ to, t: n + ' <- ' + u }); return {}; };
+wa.markAsRead = async () => {};
+wa.downloadMedia = async () => ({ buffer: Buffer.from('x'), mimeType: 'image/jpeg' });
+const store = require(R + 'store'), flow = require(R + 'conversationFlow'), intl = require(R + 'internacional'), cmx = require(R + 'comprobanteMx'), cat = require(R + 'guias/catalogo');
+console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.error = () => {};
+let n = 0, fallos = 0;
+const check = (c, m, v) => { n++; console.log((c ? '  ✔ ' : '  ✘ ') + m); if (!c) { fallos++; if (v !== undefined) console.log('     →', String(v).slice(0, 400)); } };
+const nuevo = async (p, m) => { const i = env.length; await flow.handleIncomingMessage(p, m); return env.slice(i).filter((e) => e.to === p).map((e) => e.t).join('\n---\n'); };
+const txt = (body, id) => ({ type: 'text', text: { body }, ...(id ? { referral: { source_type: 'ad', source_id: id } } : {}) });
+const btn = (id) => ({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id, title: id } } });
+const img = () => ({ type: 'image', image: { id: 'm' + Math.random() } });
+const CLABE = '032180000118359719'; // CLABE de ejemplo pública
+const ok = (x = {}) => ({ es_comprobante: true, tipo: 'transferencia', banco: 'BBVA', monto: 149, cuenta_destino: '**** 9719', beneficiario: 'Titular Prueba', ordenante: 'Cliente Uno', referencia: 'RASTREO' + Math.random().toString(36).slice(2, 8), estado: 'exitosa', ...x });
+let k = 100;
+const cliente = async () => { const p = '52155100' + (++k + 10000); await nuevo(p, txt('¡Hola! Quiero más información', '12')); return p; };
+const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDIENTE');
+
+
+const oxxo = require(R + 'oxxo'), resumen = require(R + 'resumenNegocio'), panel = require(R + 'panel'), metaCapi = require(R + 'metaCapi');
+let compras = 0; metaCapi.sendPurchase = async () => { compras++; };
+const DIA = 864e5;
+const pago = (p, id = 'pay_' + Math.random().toString(36).slice(2, 8)) => ({ id, total: 149, currency: 'mxn', metadata: { phone: p, producto: 'guias', guia: 'apicultura-mx', mxn: '149' } });
+const ticket = (x = {}) => ok({ tipo: 'ticket_oxxo', referencia: 'FOLIO1', cuenta_destino: '', beneficiario: 'D LOCAL MEXICO', ...x });
+const hoy = () => resumen.calcular({}).hoy.total, ayer = () => resumen.calcular({}).ayer.total;
+const deP = (p) => store.pedidosDeTelefono(p);
+const espera = () => new Promise((r) => setTimeout(r, 5));
+
+(async () => {
+  store.updateSettings({ clabeMx: CLABE, clabeTitularMx: 'Titular Prueba', modoAutoEntregaLeona: true });
+  let p, t, i;
+
+  console.log('1) Llega el ticket');
+  p = await cliente(); await nuevo(p, btn('intl_guia'));
+  lectura = ticket({ estado: 'pendiente' }); t = await nuevo(p, img());
+  check(!deP(p).length && !/ya quedó anotado/.test(t), 'la referencia sin pagar no cuenta', t);
+  lectura = ticket(); t = await nuevo(p, img()); let o = deP(p)[0];
+  check(/ticket de \*OXXO\* por \*\$149 MXN\*/.test(t) && !/\/acceso\//.test(t), 'el cliente sabe que quedó anotado; la guía espera', t);
+  check(o.status === 'POR_ACREDITAR' && o.montoMxn === 149 && o.amount > 20000 && o.amount < 30000 && o.guia === 'apicultura-mx', 'queda pendiente de acreditación con su valor', JSON.stringify(o));
+  check(hoy().ventas === 1 && hoy().oxxo === 1 && hoy().recaudo === o.amount && hoy().oxxoMonto === o.amount, 'cuenta hoy como venta y se ve aparte', JSON.stringify(hoy()));
+  check(!store.pedidosPendientes().length, 'no se mezcla con "Pagos por verificar"');
+  await espera(); await nuevo(p, img()); lectura = null; t = await nuevo(p, img());
+  check(deP(p).length === 1 && /ya quedó anotado/.test(t), 'otra foto (o una que no se lee) no crea otro pago', t);
+  t = await nuevo(p, txt('ok gracias')); check(!/whop|CLABE/.test(t), '"ok gracias": no se le vuelve a cobrar', t);
+
+  console.log('2) Al otro día avisa Whop');
+  store.actualizarPedido(o.id, { pagadoAt: Date.now() - DIA, createdAt: Date.now() - DIA });
+  check(hoy().ventas === 0 && ayer().ventas === 1 && ayer().oxxo === 1, 'queda en el día del pago');
+  i = env.length; const pg = pago(p); await intl.procesarPago(pg, flow); t = env.slice(i).map((e) => e.t).join('\n'); o = deP(p)[0];
+  check(o.status === 'VERIFICADO' && o.acreditadoAt && o.reference === pg.id && deP(p).length === 1, 'el mismo pedido queda acreditado, sin duplicar', JSON.stringify(o));
+  check(/\/acceso\//.test(t), 'ahí le llega la guía', t);
+  check(hoy().ventas === 0 && ayer().ventas === 1 && ayer().oxxo === 0, 'la venta sigue en el día del pago, no en el de hoy', JSON.stringify([hoy(), ayer()]));
+  i = env.length; await intl.procesarPago(pg, flow); check(deP(p).length === 1 && env.length === i, 'el aviso repetido no hace nada');
+
+  console.log('3) Guía entregada antes de la confirmación');
+  p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img()); o = deP(p)[0];
+  i = env.length; await oxxo.entregarYa(o, flow); t = env.slice(i).map((e) => e.t).join('\n'); o = deP(p)[0];
+  check(/\/acceso\//.test(t) && o.status === 'POR_ACREDITAR' && o.entregadoAt, 'se entrega y sigue pendiente', t);
+  i = env.length; compras = 0; await intl.procesarPago(pago(p), flow);
+  check(deP(p)[0].status === 'VERIFICADO' && env.length === i && compras === 1, 'al acreditarse no le llega la guía otra vez y la compra se reporta a Meta', JSON.stringify([env.length - i, compras]));
+
+  console.log('4) A mano desde el panel');
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img()); o = deP(p)[0];
+  await oxxo.acreditar(o, flow); check(deP(p)[0].status === 'VERIFICADO', '"Ya entró la plata": acreditado');
+  i = env.length; await intl.procesarPago(pago(p), flow); check(deP(p).length === 1 && env.length === i, 'si Whop avisa después, no es otra venta');
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket({ monto: 100 }); await nuevo(p, img()); o = deP(p)[0];
+  check(/⚠️ la guía cuesta \$149/.test(o.notas), 'valor menor: queda el aviso');
+  const antes = hoy().ventas; store.descartarPedido(o.id); check(hoy().ventas === antes - 1, '"No entró": deja de contar');
+
+  console.log('5) Panel');
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img());
+  const h = panel.render('', {});
+  check(/Incluye <b>1 de OXXO pendiente de acreditación/.test(h) && /OXXO pendientes de acreditación<\/span><span class="tag warn">1</.test(h) && /📦 Entregar la guía ya/.test(h), 'resumen y tarjeta del pago');
+  check(/OXXO · pendiente de acreditación/.test(h) && /✅ OXXO · acreditado/.test(h), 'en la lista de ventas: amarillo y verde');
+  check(!/undefined|NaN/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')), 'sin huecos en el panel');
+  if (process.env.HTML) fs.writeFileSync(process.env.HTML, h);
+  console.log(fallos ? `\n✘ ${fallos} de ${n} mal` : `\n✔ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);
+})();

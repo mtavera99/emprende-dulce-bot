@@ -34,7 +34,8 @@ function periodos(ahora = Date.now()) {
   };
 }
 
-const esVenta = (o) => o.status === 'VERIFICADO' || o.status === 'ENTREGADO';
+// POR_ACREDITAR: ticket de OXXO ya pagado. Cuenta el día del pago y además se muestra aparte (oxxo / oxxoMonto)
+const esVenta = (o) => o.status === 'VERIFICADO' || o.status === 'ENTREGADO' || o.status === 'POR_ACREDITAR';
 
 function tituloGuia(slug) {
   const g = catalogo.get(slug);
@@ -73,7 +74,7 @@ function cruzarFila(f) {
 }
 
 // ---------------------------------------------------------------------------
-function vacio() { return { chats: 0, muestras: 0, datosPago: 0, ventas: 0, recaudo: 0, pauta: 0 }; }
+function vacio() { return { chats: 0, muestras: 0, datosPago: 0, ventas: 0, recaudo: 0, pauta: 0, oxxo: 0, oxxoMonto: 0 }; }
 
 function completar(b, conPauta) {
   b.cierre = b.chats ? (b.ventas / b.chats) * 100 : null;
@@ -137,7 +138,7 @@ function calcular(pautas = {}, ahora = Date.now()) {
 
     for (const o of pedidos) {
       if (!esVenta(o)) continue;
-      const t = o.verifiedAt || o.createdAt || 0;
+      const t = o.verifiedAt || o.pagadoAt || o.createdAt || 0;
       if (t < per.desde || t >= per.hasta) continue;
       const l = leadDe[o.phone] || {};
       const p = o.producto || l.producto || null;
@@ -145,6 +146,7 @@ function calcular(pautas = {}, ahora = Date.now()) {
       for (const b of [total, prod(p), ...(p === 'guias' ? [guia(o.guia || l.guia || null)] : [])]) {
         b.ventas += 1;
         b.recaudo += monto;
+        if (o.status === 'POR_ACREDITAR') { b.oxxo += 1; b.oxxoMonto += monto; }
       }
     }
 

@@ -23,7 +23,7 @@ function nombreDe(p) {
 // Últimas n entregas reales (sin aportes voluntarios ni montos menores a 10.000)
 function recientes(n = 4) {
   return store.todosLosPedidos()
-    .filter((p) => (p.status === 'VERIFICADO' || p.status === 'ENTREGADO') && p.verifiedAt && !p.aporte && (Number(p.amount) || 0) >= 10000)
+    .filter((p) => (p.status === 'VERIFICADO' || p.status === 'ENTREGADO') && p.verifiedAt && p.paymentMethod !== 'OXXO' && !p.aporte && (Number(p.amount) || 0) >= 10000)
     .sort((a, b) => b.verifiedAt - a.verifiedAt)
     .map((p) => ({ nombre: nombreDe(p), at: p.verifiedAt, min: p.createdAt ? Math.max(1, Math.round((p.verifiedAt - p.createdAt) / 60e3)) : null }))
     .filter((x) => x.nombre)

@@ -190,6 +190,7 @@ function fmtLibre(n) { return `${n < 0 ? '−' : '+'}${fmtCOP(Math.abs(n))}`; }
 function statsFila(b, conPauta) {
   const s = [
     `<span><b>${b.ventas}</b> ${b.ventas === 1 ? 'venta' : 'ventas'}</span>`,
+    ...(b.oxxo ? [`<span class="tag warn">🕐 ${b.oxxo} por acreditar</span>`] : []),
     `<span><b>${b.chats}</b> chats</span>`,
     `<span>cierre <b>${fmtPct(b.cierre)}</b></span>`,
     `<span>datos de pago <b>${b.datosPago}</b>${b.chats ? ` (${fmtPct(b.pctDatos)})` : ''}</span>`,
@@ -222,6 +223,7 @@ function bloqueResumen(R, metricas, pendientes) {
         <div class="hero-lbl">Recaudo · ${esc(R.periodo.nombre.toLowerCase())}</div>
         <div class="hero-num">${fmtCOP(T.recaudo)}</div>
         <div class="hero-sub">${T.ventas} ${T.ventas === 1 ? 'venta' : 'ventas'} · ${T.chats} chats nuevos</div>
+        ${T.oxxo ? `<div class="hero-oxxo">🕐 Incluye <b>${T.oxxo} de OXXO pendiente${T.oxxo === 1 ? '' : 's'} de acreditación</b> (${fmtCOP(T.oxxoMonto)})</div>` : ''}
       </div>
       <div class="hero-side">
         ${conPauta ? `
@@ -288,7 +290,9 @@ function render(aviso = '', opciones = {}) {
   const numBot = numeroDelBot() || 'Línea de WhatsApp sin configurar (BOT_WHATSAPP en Render)';
   const metricas = store.metricas();
   const pendientes = store.pedidosPendientes();
-  const confirmados = store.pedidosVerificados();
+  const oxxos = require('./oxxo').lista();
+  const cuandoPago = (p) => p.verifiedAt || p.pagadoAt || p.createdAt || 0;
+  const confirmados = oxxos.length ? [...store.pedidosVerificados(), ...oxxos].sort((a, b) => cuandoPago(b) - cuandoPago(a)) : store.pedidosVerificados();
   const convs = store.todasLasConversaciones();
   const settings = store.getSettings();
   const bankTxs = paymentVerifier.getAllTransactions();
@@ -333,7 +337,7 @@ function render(aviso = '', opciones = {}) {
     const guia = prod === 'guias' ? (p.guia || (store.getLead(p.phone) || {}).guia) : null;
     const o = origenTexto(p);
     const a = accesos.completoDe(p.phone, prod);
-    const aprob = p.aprobadoPor === 'ia_leona_auto' ? ['ok', '🦁 IA Leona'] : (p.aprobadoPor && p.aprobadoPor.startsWith('banco_')) ? ['info', '💰 ' + p.aprobadoPor.replace('banco_', '').toUpperCase()] : ['warn', p.aprobadoPor || 'Operador'];
+    const aprob = p.status === 'POR_ACREDITAR' ? ['warn', '🕐 OXXO · pendiente de acreditación'] : p.paymentMethod === 'OXXO' ? ['ok', '✅ OXXO · acreditado'] : p.aprobadoPor === 'ia_leona_auto' ? ['ok', '🦁 IA Leona'] : (p.aprobadoPor && p.aprobadoPor.startsWith('banco_')) ? ['info', '💰 ' + p.aprobadoPor.replace('banco_', '').toUpperCase()] : ['warn', p.aprobadoPor || 'Operador'];
     return `
       <div class="card venta">
         <div class="venta-top">
@@ -341,7 +345,7 @@ function render(aviso = '', opciones = {}) {
           <div class="venta-main">
             <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">${fmtCOP(p.amount)}</b></div>
             <div class="chips">${chipProducto(prod, guia ? tituloGuia(guia) : '')}<span class="tag ${aprob[0]}">${esc(aprob[1])}</span></div>
-            <div class="meta">${fechaHora(p.verifiedAt || p.createdAt)} · ${esc(o.canal)}${o.detalle ? ` · ${esc(o.detalle)}` : ''} · Ref <code>${esc(p.reference || 'MANUAL-OK')}</code></div>
+            <div class="meta">${fechaHora(cuandoPago(p))} · ${esc(o.canal)}${o.detalle ? ` · ${esc(o.detalle)}` : ''} · Ref <code>${esc(p.reference || (p.status === 'POR_ACREDITAR' ? p.ticket || 'ticket' : 'MANUAL-OK'))}</code></div>
           </div>
         </div>
         <div class="venta-acc">
@@ -469,6 +473,7 @@ function render(aviso = '', opciones = {}) {
     .hero-lbl { font-size: .78rem; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: .05em; }
     .hero-num { font-size: 2.3rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.1; margin-top: 2px; }
     .hero-sub { font-size: .9rem; opacity: .9; margin-top: 2px; }
+    .hero-oxxo { font-size: .8rem; margin-top: 6px; color: #fde68a; line-height: 1.35; }
     .hero-side { display: flex; gap: 8px; }
     .hero-side div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 12px; min-width: 84px; }
     .hero-side span { display: block; font-size: .7rem; font-weight: 700; opacity: .85; text-transform: uppercase; }
@@ -647,9 +652,10 @@ function render(aviso = '', opciones = {}) {
 
     <!-- ===================== RESUMEN DEL NEGOCIO ===================== -->
     <section id="sec-resumen" class="tab-sec">
-      ${pendientes.length || sinAtender || piden.length || esperan.length ? `
+      ${pendientes.length || oxxos.length || sinAtender || piden.length || esperan.length ? `
       <div class="alertas">
         ${pendientes.length ? `<a href="#pendientes" class="alerta warn" data-ir="pendientes"><span>💸 ${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'} por verificar</span><span>Revisar →</span></a>` : ''}
+        ${oxxos.length ? `<a href="#pendientes" class="alerta info" data-ir="pendientes"><span>🏪 ${oxxos.length} ${oxxos.length === 1 ? 'pago de OXXO pendiente' : 'pagos de OXXO pendientes'} de acreditación</span><span>Ver →</span></a>` : ''}
         ${esperan.slice(0, 4).map(x => `<a href="/panel/chat?id=${esc(x.tel)}&token=${esc(tk)}" class="alerta warn"><span>🙋 ${esc(x.c.perfil?.nombre || '+' + x.tel)} espera que le escribas</span><span>Atender →</span></a>`).join('')}
         ${esperan.length > 4 ? `<a href="#chats" class="alerta warn" data-ir="chats"><span>🙋 Y ${esperan.length - 4} más esperan que les escribas</span><span>Ver →</span></a>` : ''}
         ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo</span><span>Atender →</span></a>` : ''}
@@ -716,6 +722,37 @@ function render(aviso = '', opciones = {}) {
           }).join('')}
         </div>
       `}
+      ${oxxos.length ? `
+      <h2 class="titulo" style="margin-top:22px"><span>🏪 OXXO pendientes de acreditación</span><span class="tag warn">${oxxos.length}</span></h2>
+      <p class="meta" style="margin-bottom:10px">Ya mandaron el ticket y cuentan como venta del día en que pagaron. Cuando Whop avise pasan solos a acreditados.</p>
+      <div class="card-list">
+        ${oxxos.map(p => {
+          const t = p.pagadoAt || p.createdAt, tarde = Date.now() - t > 48 * 3600e3;
+          return `
+          <div class="card pago">
+            <div class="thumb" onclick="abrirZoom('${esc(conToken(p.comprobanteUrl || '', tk))}')">
+              ${p.comprobanteUrl ? `<img src="${esc(conToken(p.comprobanteUrl, tk))}" alt="Ticket de OXXO" loading="lazy"><span class="lupa">🔍 Ampliar</span>` : '📷 Ticket en el chat'}
+            </div>
+            <div style="min-width:0">
+              <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">$${esc(p.montoMxn)} MXN</b></div>
+              <div class="chips">${chipProducto('guias', tituloGuia(p.guia))}<span class="tag ${tarde ? 'bad' : 'warn'}">${tarde ? 'Más de 2 días: revisar en Whop' : '🕐 Pendiente de acreditación'}</span><span class="tag ${p.entregadoAt ? 'ok' : ''}">${p.entregadoAt ? 'Guía entregada' : 'Guía sin entregar'}</span></div>
+              <div class="meta" style="margin:6px 0 8px">Pagó ${fechaHora(t)} · ≈ ${fmtCOP(p.amount)}${/⚠️/.test(p.notas || '') ? ` · ${esc(p.notas.slice(p.notas.indexOf('⚠️')))}` : ''}</div>
+            </div>
+            <div class="pago-acc">
+              ${p.entregadoAt ? '' : `<form method="POST" action="/api/pedidos/${esc(p.id)}/entregar?token=${esc(tk)}" class="full" onsubmit="return confirm('¿Entregarle la guía ya, sin esperar a Whop? El pago sigue pendiente de acreditación.');">
+                <button type="submit" class="btn btn-green">📦 Entregar la guía ya</button>
+              </form>`}
+              <form method="POST" action="/api/pedidos/${esc(p.id)}/aprobar?token=${esc(tk)}" class="full" onsubmit="return confirm('¿Ya viste el pago como Exitoso en Whop? Queda como acreditado.');">
+                <button type="submit" class="btn btn-ghost">✅ Ya entró la plata</button>
+              </form>
+              <a href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}" class="btn btn-ghost">💬 Ver chat</a>
+              <form method="POST" action="/api/pedidos/${esc(p.id)}/descartar?token=${esc(tk)}" onsubmit="return confirm('¿Este pago no entró? Deja de contar como venta. No se le escribe al cliente.');">
+                <button type="submit" class="btn btn-ghost">✕ No entró</button>
+              </form>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>` : ''}
     </section>
 
     <!-- ===================== CHATS ===================== -->
@@ -752,7 +789,7 @@ function render(aviso = '', opciones = {}) {
 
     <!-- ===================== VENTAS ===================== -->
     <section id="sec-pedidos" class="tab-sec">
-      <h2 class="titulo"><span>📋 Ventas confirmadas</span><a href="/api/pedidos/csv?token=${esc(tk)}" class="btn btn-ghost btn-sm">⬇️ CSV</a></h2>
+      <h2 class="titulo"><span>📋 Ventas</span><a href="/api/pedidos/csv?token=${esc(tk)}" class="btn btn-ghost btn-sm">⬇️ CSV</a></h2>
 
       ${(() => {
         const R = store.resumenVentas();

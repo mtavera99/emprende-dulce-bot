@@ -221,7 +221,7 @@ function renderChat(phone, aviso = '') {
           <form method="POST" action="/api/pedidos/${esc(pedido.id)}/descartar?token=${esc(tk)}" onsubmit="return confirm('¿Quitar este pedido de pendientes? NO se enviará mensaje al cliente.');">
             <button type="submit" class="btn btn-ghost">✕ Descartar</button>
           </form>
-        ` : (pedido.status === 'VERIFICADO' || pedido.status === 'ENTREGADO' ? `<span style="color: var(--green); font-weight: 800;">✓ Entregado</span>` : `<span class="meta">${esc(pedido.status)}</span>`)}
+        ` : (pedido.status === 'VERIFICADO' || pedido.status === 'ENTREGADO' ? `<span style="color: var(--green); font-weight: 800;">✓ Entregado</span>` : `<span class="meta">${pedido.status === 'POR_ACREDITAR' ? '🕐 OXXO pendiente de acreditación' : esc(pedido.status)}</span>`)}
       </div>
     </div>
   ` : ''}

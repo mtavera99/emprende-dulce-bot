@@ -74,7 +74,7 @@ async function meta(ruta, params = {}, metodo = 'GET') {
 function pedidosDe(regla, anuncios, pedidos) {
   const ids = new Set(anuncios.map(String));
   return pedidos.filter((p) => {
-    if (regla.desde && (p.verifiedAt || p.createdAt || 0) < regla.desde) return false;
+    if (regla.desde && (p.verifiedAt || p.pagadoAt || p.createdAt || 0) < regla.desde) return false;
     const o = p.origen || store.origenDeLead(store.getLead(p.phone)) || {};
     const enDetalle = String(o.detalle || '').match(/\d{12,}/g) || [];
     return (regla.guia && p.guia === regla.guia) || ids.has(String(o.adId || '')) || enDetalle.some((x) => ids.has(x));
@@ -97,7 +97,8 @@ function vuelta() { return corriendo || (corriendo = _vuelta().finally(() => { c
 async function _vuelta() {
   const d = leer();
   const datos = [], errores = [];
-  const pedidos = store.pedidosVerificados();
+  // Un pago de OXXO pendiente de acreditación también cuenta: no se apaga una campaña que ya vendió
+  const pedidos = store.pedidosVerificados(), porAcreditar = require('./oxxo').lista();
   if (!token()) errores.push('falta META_ADS_TOKEN');
   else if (d.reglas.length && !pedidos.length) errores.push('sin ventas legibles: no se pausa nada');
   else for (const r of d.reglas) {
@@ -105,11 +106,11 @@ async function _vuelta() {
       const c = await meta(r.campana, { fields: 'name,effective_status,ads.limit(100){id}' });
       const i = await meta(`${r.campana}/insights`, { fields: 'spend', date_preset: 'maximum' });
       const gasto = gastoDe(i);
-      const suyos = pedidosDe(r, ((c.ads || {}).data || []).map((a) => a.id), pedidos), ventas = suyos.length;
+      const suyos = pedidosDe(r, ((c.ads || {}).data || []).map((a) => a.id), [...pedidos, ...porAcreditar]), ventas = suyos.length;
       const x = { campana: r.campana, nombre: c.name, estado: c.effective_status, gasto, tope: r.tope, ventas };
       let motivo = r.tope && ventas === 0 && gasto >= r.tope ? 'sin venta' : '';
       if (r.sinOtra && ventas > 0) {
-        const ult = Math.max(...suyos.map((p) => p.verifiedAt || p.createdAt || 0));
+        const ult = Math.max(...suyos.map((p) => p.verifiedAt || p.pagadoAt || p.createdAt || 0));
         if (!ult) throw new Error('venta sin fecha: no se pausa');
         Object.assign(x, { sinOtra: r.sinOtra, ultimaVenta: dia(ult), desdeUltima: await gastoDesde(r.campana, ult) });
         if (x.desdeUltima >= r.sinOtra) motivo = `${x.desdeUltima} sin otra venta desde ${x.ultimaVenta}`;

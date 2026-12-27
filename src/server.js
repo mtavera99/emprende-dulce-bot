@@ -398,7 +398,7 @@ async function totalesWidget() {
     const { total: t, pauta, productos, guias } = R[k];
     const conPauta = !!(pauta && pauta.conectada && !pauta.error);
     if (!conPauta) salida.pautaOk = false;
-    salida[k] = { dia: P[k].fHasta, ventas: t.ventas, vendido: t.recaudo, chats: t.chats, cierre: t.cierre == null ? null : Number(t.cierre.toFixed(1)), pauta: conPauta ? t.pauta : null, libre: conPauta ? t.recaudo - t.pauta : null };
+    salida[k] = { dia: P[k].fHasta, ventas: t.ventas, vendido: t.recaudo, porAcreditar: t.oxxo, chats: t.chats, cierre: t.cierre == null ? null : Number(t.cierre.toFixed(1)), pauta: conPauta ? t.pauta : null, libre: conPauta ? t.recaudo - t.pauta : null };
     if (k === 'd7') {
       salida[k].top = [
         ...productos.filter((p) => p.id && p.id !== 'guias').map((p) => ({ nombre: productCatalog.infoProducto(p.id).etiqueta, ventas: p.ventas, vendido: p.recaudo })),
@@ -474,6 +474,12 @@ app.post('/api/pedidos/:id/aprobar', authPanel, async (req, res) => {
     return res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=Ese+pago+ya+estaba+aprobado+y+entregado#pendientes`);
   }
 
+  // Ticket de OXXO: queda acreditado con la fecha del pago y no se vuelve a entregar si ya se entregó
+  if (pedido.status === require('./oxxo').ESTADO) {
+    try { await require('./oxxo').acreditar(pedido, conversationFlow); } catch (err) { console.error('[OXXO] Error al acreditar:', err.message); }
+    return res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent('✅ Pago de OXXO acreditado')}#pendientes`);
+  }
+
   const settings = store.getSettings();
   store.aprobarPedido(id, { aprobadoPor: 'operador' });
 
@@ -485,6 +491,26 @@ app.post('/api/pedidos/:id/aprobar', authPanel, async (req, res) => {
   }
 
   res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=¡Pedido+${id}+aprobado+y+entregado+con+éxito!#pendientes`);
+});
+
+// OXXO pendiente de acreditación: entregar la guía sin esperar a Whop
+app.post('/api/pedidos/:id/entregar', authPanel, async (req, res) => {
+  const oxxo = require('./oxxo'), pedido = store.obtenerPedido(req.params.id);
+  const volver = (m) => res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(m)}#pendientes`);
+  if (!pedido || pedido.status !== oxxo.ESTADO) return volver('Ese pago ya no está pendiente');
+  if (pedido.entregadoAt) return volver('Esa guía ya se había entregado');
+  try { await oxxo.entregarYa(pedido, conversationFlow); volver('📦 Guía entregada. El pago sigue pendiente de acreditación'); } catch (e) { volver('Error: ' + e.message); }
+});
+
+// Anotar a mano un ticket de OXXO: { mxn, pagado (ms), imagen, entregado: '1' }. No le escribe al cliente.
+app.post('/api/chats/:id/oxxo', authPanel, (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, ''), lead = store.getLead(phone) || {}, b = req.body || {};
+  const mxn = Number(b.mxn) || 0, imagen = /^\/panel\/media\/[\w.-]+$/.test(b.imagen || '') ? b.imagen : null;
+  if (!lead.guia || !mxn) return res.status(400).json({ error: 'falta la guía del cliente o el valor (mxn)' });
+  if (store.compradorDe(phone, 'guias')) return res.status(409).json({ error: 'ya tiene una venta registrada' });
+  const montoUsd = require('./internacional').montoEnUsd({}, { mxn });
+  const p = require('./oxxo').registrar(phone, { guia: lead.guia, mxn, montoUsd, url: imagen, pagadoAt: Number(b.pagado) || Date.now(), entregado: b.entregado === '1' });
+  res.json({ ok: true, id: p.id, monto: p.amount, estado: p.status });
 });
 
 // Corregir el producto de una venta (p. ej. quedó como postres y era moldes).
@@ -858,13 +884,13 @@ app.post('/api/settings/toggle-leona', authPanel, (req, res) => {
 
 // Exportar CSV de pedidos confirmados
 app.get('/api/pedidos/csv', authPanel, (req, res) => {
-  const confirmados = store.pedidosVerificados();
-  let csv = 'ID,Fecha,Telefono,ProductoId,Producto,Origen,DetalleOrigen,Monto,Referencia,AprobadoPor\n';
+  const confirmados = [...store.pedidosVerificados(), ...require('./oxxo').lista()];
+  let csv = 'ID,Fecha,Telefono,ProductoId,Producto,Origen,DetalleOrigen,Monto,Referencia,AprobadoPor,Estado\n';
   const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   for (const p of confirmados) {
-    const f = new Date(p.verifiedAt || p.createdAt).toISOString();
+    const f = new Date(p.verifiedAt || p.pagadoAt || p.createdAt).toISOString();
     const o = p.origen || store.origenDeLead(store.getLead(p.phone));
-    csv += [p.id, f, `+${p.phone}`, p.producto || 'helados', p.product, o.canal, o.detalle, p.amount, p.reference, p.aprobadoPor].map(q).join(',') + '\n';
+    csv += [p.id, f, `+${p.phone}`, p.producto || 'helados', p.product, o.canal, o.detalle, p.amount, p.reference || p.ticket, p.aprobadoPor || (p.status === 'POR_ACREDITAR' ? 'oxxo_por_acreditar' : ''), p.status === 'POR_ACREDITAR' ? 'Pendiente de acreditación' : 'Acreditado'].map(q).join(',') + '\n';
   }
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="ventas_emprende_dulce.csv"');

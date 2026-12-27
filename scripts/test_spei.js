@@ -99,9 +99,9 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ estado: 'rechazada' }); t = await nuevo(p, img());
   check(/no se completó/.test(t) && !pend(p).length, 'rechazada: se lo dice y no crea pago', t);
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ tipo: 'ticket_oxxo' }); t = await nuevo(p, img());
-  check(/OXXO/.test(t) && !pend(p).length, 'ticket de OXXO: lo confirma Whop', t);
+  check(/OXXO/.test(t) && !pend(p).length, 'ticket de OXXO: queda pendiente de acreditación', t);
   lectura = { es_comprobante: false }; t = await nuevo(p, img()); check(!pend(p).length, 'una foto cualquiera no crea pago');
-  lectura = null; t = await nuevo(p, img()); check(pend(p).length === 1 && /no se pudo leer/.test(pend(p)[0].ocrData.reason), 'si falla la lectura, queda por revisar');
+  p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = null; t = await nuevo(p, img()); check(pend(p).length === 1 && /no se pudo leer/.test(pend(p)[0].ocrData.reason), 'si falla la lectura, queda por revisar');
 
   store.updateSettings({ modoAutoEntregaLeona: false }); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok(); await nuevo(p, img());
   check(pend(p).length === 1, 'con la entrega automática apagada en el panel, todo queda por revisar'); store.updateSettings({ modoAutoEntregaLeona: true });

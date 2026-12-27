@@ -12,6 +12,9 @@
 // Lo que se apague a mano no llama relevo. Sin fila o con los relevos apagados, solo se pausa.
 //   POST /api/relevos  {"fila":[{"campana","conjunto","anuncios":[],"guia"}]}  reemplaza la fila;  {"activos":false} los apaga
 //
+// 27-dic (aprobado por el dueño): POR ANUNCIO. Cada hora: si un anuncio lleva ANUNCIO_TOPE (15.000) pesos sin vender nunca y otro
+// anuncio activo de su misma campaña sí ha vendido, se pausa ese anuncio. El presupuesto pasa a los que quedan. ANUNCIO_TOPE=0 lo apaga.
+//
 // Reglas en DATA_DIR/topes.json: { campana, tope?, sinOtra?, guia?, desde? } (desde: solo cuentan ventas posteriores a esa fecha).
 //   GET  /api/topes[?ahora=1]                              reglas, últimos datos e historial
 //   POST /api/topes?campana=&tope=&sinOtra=&guia=&desde=  crea o cambia una regla
@@ -106,6 +109,32 @@ async function entrarRelevos(errores) {
   }
 }
 
+// Anuncios que sobran: gastaron el tope sin una venta propia y tienen un hermano activo que sí vende
+function anunciosSobrantes(ads, gasto, pedidos, tope) {
+  const activos = ads.filter((a) => a.effective_status === 'ACTIVE').map((a) => ({ ...a, gasto: gasto[a.id] || 0, ventas: ventasDe({}, [a.id], pedidos) }));
+  return activos.some((a) => a.ventas > 0) ? activos.filter((a) => a.ventas === 0 && a.gasto >= tope) : [];
+}
+let ultimoPorAnuncio = 0;
+async function revisarAnuncios(campanas, pedidos, errores) {
+  const tope = process.env.ANUNCIO_TOPE === undefined ? 15000 : Number(process.env.ANUNCIO_TOPE) || 0;
+  const cuenta = String(process.env.META_AD_ACCOUNT || '').replace(/^act_/, '');
+  const varias = campanas.filter((c) => c.ads.filter((a) => a.effective_status === 'ACTIVE').length > 1);
+  if (!tope || !cuenta || !varias.length || Date.now() - ultimoPorAnuncio < 55 * 60e3) return;
+  try {
+    const j = await meta(`act_${cuenta}/insights`, { level: 'ad', fields: 'ad_id,spend', date_preset: 'maximum', limit: 500,
+      filtering: JSON.stringify([{ field: 'campaign.id', operator: 'IN', value: varias.map((c) => c.id) }]) });
+    ultimoPorAnuncio = Date.now();
+    const gasto = Object.fromEntries((j.data || []).map((x) => [x.ad_id, Math.round(Number(x.spend) || 0)]));
+    for (const c of varias) for (const a of anunciosSobrantes(c.ads, gasto, pedidos, tope)) {
+      await meta(a.id, { status: 'PAUSED' }, 'POST');
+      const y = leer();
+      y.historial = [{ at: Date.now(), campana: c.id, anuncio: a.id, nombre: `${c.name} · ${a.name || a.id}`, gasto: a.gasto, tope, motivo: 'anuncio sin ventas; otro de la campaña sí vende' }].concat(y.historial).slice(0, 100);
+      guardar(y);
+      console.log(`[TOPES] Anuncio pausado: ${a.name || a.id} (gasto ${a.gasto}, 0 ventas)`);
+    }
+  } catch (e) { errores.push(`por anuncio: ${e.message}`); }
+}
+
 async function meta(ruta, params = {}, metodo = 'GET') {
   const q = new URLSearchParams(params);
   const r = await fetch(metodo === 'GET' ? `${G}${ruta}?${q}` : `${G}${ruta}`, {
@@ -144,14 +173,14 @@ let corriendo = null;
 function vuelta() { return corriendo || (corriendo = _vuelta().finally(() => { corriendo = null; })); }
 async function _vuelta() {
   const d = leer();
-  const datos = [], errores = [];
+  const datos = [], errores = [], vivas = [];
   // Un pago de OXXO pendiente de acreditación también cuenta: no se apaga una campaña que ya vendió
   const pedidos = store.pedidosVerificados(), porAcreditar = require('./oxxo').lista();
   if (!token()) errores.push('falta META_ADS_TOKEN');
   else if (d.reglas.length && !pedidos.length) errores.push('sin ventas legibles: no se pausa nada');
   else for (const r of d.reglas) {
     try {
-      const c = await meta(r.campana, { fields: 'name,effective_status,ads.limit(100){id}' });
+      const c = await meta(r.campana, { fields: 'name,effective_status,ads.limit(100){id,name,effective_status}' });
       const i = await meta(`${r.campana}/insights`, { fields: 'spend', date_preset: 'maximum' });
       const gasto = gastoDe(i);
       const suyos = pedidosDe(r, ((c.ads || {}).data || []).map((a) => a.id), [...pedidos, ...porAcreditar]), ventas = suyos.length;
@@ -172,9 +201,11 @@ async function _vuelta() {
         guardar(y);
         console.log(`[TOPES] Pausada por tope: ${c.name} (gasto ${gasto}; ${motivo})`);
       }
+      if (x.estado === 'ACTIVE' && ventas > 0) vivas.push({ id: r.campana, name: c.name, ads: (c.ads || {}).data || [] });
       datos.push(x);
     } catch (e) { errores.push(`${r.campana}: ${e.message}`); }
   }
+  if (vivas.length) await revisarAnuncios(vivas, [...pedidos, ...porAcreditar], errores);
   if (token()) await entrarRelevos(errores);
   if (errores.length) console.warn('[TOPES]', errores.join(' | '));
   ultima = { at: Date.now(), datos, errores };
@@ -191,4 +222,4 @@ function iniciar() {
   setInterval(correr, min * 60e3);
 }
 
-module.exports = { ponerFila, poner, quitar, vuelta, resumen, iniciar, ventasDe, meta };
+module.exports = { anunciosSobrantes, ponerFila, poner, quitar, vuelta, resumen, iniciar, ventasDe, meta };

@@ -171,6 +171,19 @@ Misma búsqueda, 3 p. m., 492 anuncios leídos de ~500: **343 anuncios activos d
 - Con 15.000 de tope y 7 anuncios tocan ~2.100 por anuncio (~3 chats): no alcanza para juzgar ninguno.
 - **Aprobado por el dueño el 22-dic para la tanda t8:** en prueba, 2 anuncios con ideas distintas, cada uno con 9x16 y 1x1 dentro del mismo anuncio (hoy son el mismo reel en dos tamaños). Al llegar a 2 ventas, 3-4 reels nuevos.
 
+### ¿Sirve meterle anuncios nuevos a lo que ya vende? (27-dic, ventas por ID de anuncio)
+| Producto | Gastado en anuncios nuevos | Vendido por esos anuncios |
+| :-- | --: | --: |
+| Wok (3 reels y un estático) | 66.202 | 106.800 (4) |
+| Jugos (3 reels) | 59.397 | 24.900 (1) |
+| Gallinas (3 reels) | 38.602 | 10.000 (1) |
+| Docente (4 reels) | 33.964 | 0 |
+| Arepas (5 reels en campaña aparte) | 25.490 | 0 |
+| **Las 5 guías** | **223.655** | **141.700 (0,63)** |
+- La excepción es Sanidad: los reels Visita y Carpeta (ideas distintas a los anuncios originales) gastaron 478.314 y vendieron 728.100 (1,52); los originales, 388.549 y 259.500 (0,67).
+- AprendIA no renueva cada semana: deja quietas las que venden y a algunas les suma **1** anuncio entre 3 y 19 días después, sin quitar el anterior.
+- Para nosotros: 1 anuncio con otra idea a la vez, solo en guías con 3 ventas o más, dentro de su misma campaña y sin subir presupuesto; el control por anuncio lo saca a los 15.000 sin venta.
+
 ## Otras marcas que venden PDF por WhatsApp en Colombia (22-dic-2026, Biblioteca de anuncios)
 Solo se ve qué anuncian y desde cuándo, no cuánto venden. No se le escribió a ninguna.
 | Página | Anuncios activos | Qué vende | Cobro |

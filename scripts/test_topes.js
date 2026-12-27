@@ -12,15 +12,16 @@ const camps = {
   '10000000007': { name: 'G Meta falla', st: 'ACTIVE', spend: '30000', ads: [], falla: true },
   '10000000008': { name: 'H venta con ID en el detalle', st: 'ACTIVE', spend: '30000', ads: ['900000000008'] }
 };
-const posts = [], rangos = [];
+const posts = [], rangos = [], gastoAd = {}; let nivelAd = 0;
 global.fetch = async (url, o = {}) => {
   const id = (String(url).match(/v21\.0\/(\d+)/) || [])[1], c = camps[id];
   if (o.method === 'POST') { posts.push([id, String(o.body)]); if (c && c.noPrende) return { ok: false, status: 500, json: async () => ({ error: { message: 'no prende' } }) }; if (c) c.st = String(o.body).replace('status=', ''); return { ok: true, status: 200, json: async () => ({ success: true }) }; }
-  if (c.falla) return { ok: false, status: 500, json: async () => ({ error: { message: 'caído' } }) };
+  if (c && c.falla) return { ok: false, status: 500, json: async () => ({ error: { message: 'caído' } }) };
+  if (/act_77\/insights/.test(url)) { nivelAd++; return { ok: true, status: 200, json: async () => ({ data: Object.entries(gastoAd).map(([ad_id, spend]) => ({ ad_id, spend })) }) }; }
   const tr = new URL(url).searchParams.get('time_range');
   if (tr) { rangos.push([id, JSON.parse(tr)]); return { ok: true, status: 200, json: async () => ({ data: c.desde ? [{ spend: c.desde }] : [] }) }; }
   if (/insights/.test(url)) return { ok: true, status: 200, json: async () => ({ data: [{ spend: c.spend }] }) };
-  return { ok: true, status: 200, json: async () => ({ name: c.name, effective_status: c.st, ...(c.conj ? { adsets: { data: [{ id: c.conj, daily_budget: c.ppto }] } } : {}), ads: { data: c.ads.map((x) => ({ id: x })) } }) };
+  return { ok: true, status: 200, json: async () => ({ name: c.name, effective_status: c.st, ...(c.conj ? { adsets: { data: [{ id: c.conj, daily_budget: c.ppto }] } } : {}), ads: { data: c.ads.map((x) => ({ id: x, name: `ad ${x}`, effective_status: (c.off || []).includes(x) ? 'PAUSED' : 'ACTIVE' })) } }) };
 };
 const store = require('../src/store'), topes = require('../src/topes');
 console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.warn = () => {};
@@ -94,5 +95,16 @@ let n = 0, f = 0; const check = (c, m) => { n++; console.log((c ? '  ✔ ' : '  
   topes.ponerFila({ activos: false }); sale(6, '[CO] Sale 6'); await topes.vuelta(); check(st(g6) === 'PAUSED' && F() === 1, 'con los relevos apagados solo pausa');
   topes.ponerFila({ activos: true }); await topes.vuelta(); check(st(g6) === 'PAUSED', 'al volver a encenderlos no entra por pausas viejas');
   let e3 = 0; for (const x of [[{ ...a, campana: 'x' }], [{ ...a, anuncios: [] }], [a, a], 'x']) try { topes.ponerFila({ fila: x }); } catch (_) { e3++; } check(e3 === 4 && F() === 1, 'rechaza filas inválidas');
+  // Por anuncio: sobra el que gastó 15.000 sin vender cuando un hermano activo sí vende
+  for (const x of topes.resumen().reglas) topes.quitar(x.campana);
+  process.env.META_AD_ACCOUNT = 'act_77';
+  const camp = (k, ads, off) => { const id = `6000000000${k}`; camps[id] = { name: `[CO] P${k}`, st: 'ACTIVE', spend: '30000', desde: '100', off, ads: ads.map((a) => `9400000000${k}${a}`) }; ads.forEach((a) => { gastoAd[`9400000000${k}${a}`] = { 1: '20000.4', 2: '15000', 3: '14999', 4: '40000' }[a]; }); topes.poner({ campana: id, sinOtra: 40000, guia: `p-${k}` }); };
+  camp(1, [1, 2, 3]); camp(2, [1, 2]); camp(3, [2]); camp(4, [1, 4], ['94000000004' + '1']);
+  pedidos = [{ phone: 'a', origen: { adId: '94000000001' + '1' }, createdAt: hoy }, { phone: 'b', guia: 'p-2', origen: {}, createdAt: hoy }, { phone: 'c', guia: 'p-3', origen: {}, createdAt: hoy }, { phone: 'd', origen: { detalle: 'x · ID 94000000004' + '1' }, createdAt: hoy }];
+  posts.length = 0; await topes.vuelta();
+  check(posts.length === 1 && posts[0][0] === '94000000001' + '2' && posts[0][1] === 'status=PAUSED', 'pausa solo el anuncio con 15.000 sin ventas; no toca al que vende ni al que va en 14.999: ' + JSON.stringify(posts));
+  check(camps['60000000002'].st === 'ACTIVE' && camps['60000000004'].st === 'ACTIVE', 'si ningún anuncio activo ha vendido, no toca los anuncios');
+  check(topes.resumen().historial[0].anuncio === '94000000001' + '2', 'queda en el historial con el anuncio');
+  const antesAd = nivelAd; await topes.vuelta(); check(nivelAd === antesAd, 'no le pregunta a Meta por anuncio más de una vez por hora');
   console.log(f ? `\n✘ ${f} fallos de ${n}` : `\n✔ ${n} comprobaciones bien`); process.exit(f ? 1 : 0);
 })();

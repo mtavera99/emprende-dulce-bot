@@ -108,3 +108,9 @@ Aprobado por el dueño: prepararlas y dejarlas en pausa. Edición México (127 V
 | Electrónica Práctica (`electronica-practica-mx`) | 120251057580460743 | 120251057580550743 | 120251057580840743 / 120251057580900743 |
 
 Antes de escalar: los cobros de ejemplo de Baterías son estimados (diagnóstico, cambio de BMS, mano de obra) y armar un pack nuevo con celdas sueltas (~6.100 MXN) sale más caro que una batería ya armada (~3.500); la guía lo dice. Encenderlas lo aprueba el dueño.
+
+## AprendIA: ¿WhatsApp o página en los otros países? (27-dic-2026)
+- **WhatsApp en todos.** Biblioteca de anuncios, búsqueda "aprendia.shop": México 210 anuncios leídos de ~1.800, Perú 30 de ~1.600, Venezuela 30 de ~930, Bolivia 30 de ~810. Los 300 tienen el botón "Enviar mensaje de WhatsApp" al mismo número de EE. UU. que usan en Colombia. En EE. UU., España y Alemania no se vieron anuncios suyos en la muestra leída.
+- **La página es secundaria:** el texto del anuncio trae el enlace, pero 9 de 14 enlaces de anuncios de México probados daban "Página no encontrada".
+- Cuando abre, la página ofrece "Pagar online" (Stripe), PayPal y "Prefiero WhatsApp". No se vio Whop, OXXO, SPEI ni Yape; Stripe muestra sus medios en el paso siguiente, que no se abrió (y desde Colombia podría mostrar otros).
+- **Sin saber:** qué medios de pago dan por WhatsApp en México, Perú, Venezuela y Bolivia (en Colombia: Nequi, Bancolombia, Bre-B y PayPal). No se les escribió.

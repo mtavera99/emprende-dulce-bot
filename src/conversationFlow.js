@@ -771,6 +771,11 @@ class ConversationFlow {
     // B0. Contra entrega o envío físico: todo es digital (19-dic; antes la IA contestaba otra cosa)
     if (pitchYaEnviado && ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(false));
 
+    // 27-dic (dueño): "¿qué trae?", "el temario": le llega el índice completo de la guía como imagen
+    if (producto === 'guias' && pitchYaEnviado && !this.esComprador(phone, 'guias') && !aporte.esAporte(lead, phone) && !store.comprobantePendiente(phone) && ventas.pideIndice(text)) {
+      if (await this.enviarIndice(phone, { pedido: true })) return await this.decir(phone, this.textoTrasIndice(phone));
+    }
+
     // B1. Moldes desde un número fuera de Colombia: embudo en dólares con link de pago de Whop (src/internacional.js)
     if (internacional.esInternacional(phone, producto)) {
       return producto === 'guias' ? await this.atenderGuiaIntl(phone, text, pitchYaEnviado) : await this.atenderInternacional(phone, text, pitchYaEnviado);
@@ -1424,6 +1429,8 @@ class ConversationFlow {
       return await this.decir(phone, respaldo);
     }
     try {
+      // 27-dic: pregunta si la guía trae un tema y todavía no tiene el índice: le llega junto con la respuesta
+      if (producto === 'guias' && !opciones.comprador && !opciones.aporte && ventas.preguntaTema(userText)) await this.enviarIndice(phone);
       const lead = store.getLead(phone) || {};
       const conv = store.obtenerConversacion(phone);
       const historial = (conv?.messages || []).slice(-8).map(m => `${m.from === 'cliente' ? 'Cliente' : 'Asesora'}: ${String(m.text || '').slice(0, 400)}`).join('\n');
@@ -1804,6 +1811,7 @@ Sofía:`;
       const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${g.slug}/muestra.pdf`, nombre: `Muestra - ${g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Muestra gratis: portada y primeras fichas' });
       if (ok) {
         store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), muestraAuto: true });
+        await this.enviarIndice(phone);
         const un = (g.unidades || []).slice(0, 8).map((u) => `✓ ${u}`).join('\n');
         const tx = `¡Hola! 🙌 Arriba te dejé *gratis* una muestra de la guía *${g.titulo}*${cat.tamano(g) ? ` (${cat.tamano(g)})` : ''} 👆 ábrela y mira cómo viene.\n\n` +
           (un ? `📚 *La guía completa trae:*\n${un}\n\n` : '') +
@@ -1839,11 +1847,36 @@ Sofía:`;
     // Solo queda como enviada si de verdad salió (PDF o enlace); si no, el cliente puede volver a pedirla
     if (!ok) return await this.decir(phone, 'No pude enviarte la muestra en este momento 🙏 Escríbeme *Muestra* en un minuto y te la mando.');
     store.saveLead(phone, { muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
+    await this.enviarIndice(phone);
     if (opciones.sinTexto) return ok;
     if (internacional.esInternacional(phone, 'guias')) return await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     const rM = await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
     await this.audioMuestra(phone);
     return rM;
+  }
+
+  // 27-dic (dueño, idea tomada de AprendIA): el índice completo de la guía como imagen. Sale una vez con la muestra, y otra vez si lo pide
+  async enviarIndice(phone, { pedido = false } = {}) {
+    const cat = require('./guias/catalogo');
+    const lead = store.getLead(phone) || {};
+    const g = lead.guia && cat.get(lead.guia);
+    if (!g || (!pedido && lead.indiceEnviado === g.slug) || !cat.existe(g.slug, 'indice.jpg')) return false;
+    const temas = g.fichas ? `los ${g.fichas} temas` : 'todos los temas';
+    const ok = await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/indice.jpg`, `📑 Este es el *índice completo*: ${temas} que trae la guía.${pedido ? '' : ' ¿Cuál te interesa más?'}`);
+    if (ok) store.saveLead(phone, { indiceEnviado: g.slug, indiceAt: Date.now() });
+    return ok;
+  }
+
+  // Después del índice que pidió: precio y el siguiente paso (muestra, datos de pago o el comprobante)
+  textoTrasIndice(phone) {
+    const cat = require('./guias/catalogo');
+    const lead = store.getLead(phone) || {}, g = cat.get(lead.guia);
+    const intl = internacional.esInternacional(phone, 'guias', lead);
+    const monto = intl ? internacional.montoTexto(g, phone, internacional.precioGuia(g, lead, phone)) : `*${ventas.cop(ventas.precioDe(lead))}*`;
+    const medio = intl && !(internacional.enMxn(g, phone) && internacional.cuentaMx()) ? 'el link de pago' : 'los datos de pago';
+    const cierre = lead.status === 'ESPERA_PAGO' ? 'Cuando hagas el pago, te llega completa por este chat.'
+      : lead.muestraEnviada ? `¿Te paso ${medio}?` : '¿Quieres ver primero una muestra gratis? 🎁';
+    return `Ahí ves todo lo que trae 👆 ${cat.tamano(g) ? `Son ${cat.tamano(g)}: cada` : 'Cada'} tema viene en una ficha ilustrada con el paso a paso.\n\nVale ${monto}, pago único, y te llega en PDF por este chat. ${cierre} ${g.icono || '📘'}`;
   }
 
   // 27-dic: una sola vez por cliente; después se le recuerda que ya la tiene
@@ -1882,6 +1915,7 @@ Sofía:`;
     for (const i of vistas) if (await this.enviarImagen(phone, `${ventas.host()}/guias/${g.slug}/vista${i}.jpg`, i === vistas[0] ? '📖 Páginas de la muestra' : '')) ok++;
     if (!ok) return false;
     store.saveLead(phone, { muestraEnviada: true, muestraReenviada: true, muestraImagenes: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA' });
+    await this.enviarIndice(phone);
     if (internacional.esInternacional(phone, 'guias')) await this.decir(phone, internacional.textoDespuesMuestraGuia(phone, g, store.getLead(phone) || {}));
     else await this.decir(phone, `Ahí te van las páginas en imágenes 👆 así no tienes que abrir ningún archivo.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, en PDF, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
     return true;

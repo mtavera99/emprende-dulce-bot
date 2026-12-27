@@ -53,6 +53,11 @@ if (!process.argv.includes('--solo-info')) {
     execFileSync('python3', [path.join(__dirname, 'vistas.py'), path.join(out, `${slug}_muestra.pdf`), tmp]);
     for (const i of [1, 2, 3]) if (fs.existsSync(path.join(tmp, `vista${i}.jpg`))) subir(`vista${i}.jpg`, path.join(tmp, `vista${i}.jpg`));
   } catch (e) { console.warn('Sin imágenes de la muestra:', e.message); }
+  // Índice completo en imagen (sale con la muestra) y los temas para la IA
+  try {
+    execFileSync('python3', [path.join(__dirname, 'indice.py'), path.join(out, `${slug}.pdf`), path.join(raiz, `${slug}.json`), tmp]);
+    for (const f of ['indice.jpg', 'indice.json']) subir(f, path.join(tmp, f));
+  } catch (e) { console.warn('Sin índice:', e.message); }
   // Unidad completa gratis para quien no quiere pagar por adelantado (src/guias/unidad.js)
   try {
     execFileSync('python3', [path.join(__dirname, 'unidad.py'), path.join(out, `${slug}.pdf`), path.join(tmp, 'unidad.pdf'), path.join(raiz, `${slug}.json`)]);

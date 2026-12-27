@@ -13,7 +13,7 @@ const path = require('path');
 const store = require('../store');
 
 const DIR = path.join(store.dataDir(), 'guias');
-const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg', 'unidad.pdf', ...[1, 2, 4, 5, 6, 7].map((n) => `unidad${n}.pdf`)];
+const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg', 'indice.jpg', 'indice.json', 'unidad.pdf', ...[1, 2, 4, 5, 6, 7].map((n) => `unidad${n}.pdf`)];
 
 // Ediciones de otro país (26-dic): info.json con "pais":"MX" y "base":"<slug de la guía colombiana>". Solo se llega a ellas por su
 // anuncio o desde un número de ese país: lista() no las trae, así un cliente de Colombia nunca las ve (ni en textos, ni en la lista
@@ -40,6 +40,14 @@ function listaTodas() {
   return out;
 }
 function limpiarCache() { cache = null; }
+
+// Temas de cada unidad (indice.json, lo genera scripts/guias/indice.py): [{ unidad, temas: [] }] o []
+function temas(slug) {
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(DIR, String(slug).replace(/[^\w-]/g, ''), 'indice.json'), 'utf8'));
+    return Array.isArray(t) ? t.filter((u) => u && Array.isArray(u.temas)) : [];
+  } catch (_) { return []; }
+}
 
 function get(slug) { return listaTodas().find((g) => g.slug === slug) || null; }
 
@@ -126,4 +134,4 @@ function tamano(g) {
   return p && f ? `${p} con ${f}` : p || f;
 }
 
-module.exports = { ALIAS, DIR, ARCHIVOS, lista, listaTodas, edicion, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };
+module.exports = { temas, ALIAS, DIR, ARCHIVOS, lista, listaTodas, edicion, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };

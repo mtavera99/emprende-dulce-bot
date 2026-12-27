@@ -320,7 +320,8 @@ function conocimiento(producto, lead = {}) {
     return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Si preguntan cuánto trae, di siempre "${cat.tamano(g)}": son la misma guía, no dos cosas. Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
 PARA QUIÉN: ${g.publico || 'quien quiere aprender el tema desde cero'}.
 CONTENIDO (unidades): ${(g.unidades || []).join(' · ')}.
-${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(Math.min(precioDe(lead), cat.precio(g)))} pago único (no es suscripción)${precioDe(lead) < cat.precio(g) ? `. Es el precio especial que ya se le ofreció a este cliente (el normal es ${cop(cat.precio(g))}): respétalo y nunca le digas que cuesta ${cop(cat.precio(g))}` : ''}. Pago por Nequi, Daviplata o Bre-B.
+${((t) => (t.length ? `TEMAS (índice completo, una ficha por tema): ${t.map((u, i) => `Unidad ${i + 1}, ${u.unidad}: ${u.temas.join('; ')}`).join('. ')}.
+Si pregunta si trae un tema, contesta con esta lista y di en qué unidad está; si no está, dilo con honestidad y nombra lo más cercano. ${lead.indiceEnviado === g.slug ? 'El índice ya se le mandó como imagen más arriba.' : 'Si quiere ver el índice completo, dile que escriba *índice* y le llega.'}\n` : ''))(cat.temas(g.slug))}${g.resumen ? `RESUMEN: ${g.resumen}\n` : ''}PRECIO: ${cop(Math.min(precioDe(lead), cat.precio(g)))} pago único (no es suscripción)${precioDe(lead) < cat.precio(g) ? `. Es el precio especial que ya se le ofreció a este cliente (el normal es ${cop(cat.precio(g))}): respétalo y nunca le digas que cuesta ${cop(cat.precio(g))}` : ''}. Pago por Nequi, Daviplata o Bre-B.
 MUESTRA GRATIS: hay una muestra en PDF con la portada y las primeras fichas; ofrécela si duda.
 NO INCLUYE (dilo con honestidad): asesoría personalizada, curso en video ni soporte técnico de un profesional; es material educativo.`;
   }
@@ -1425,6 +1426,20 @@ function pideEjemploLleno(texto) {
 }
 
 // Pide ver el producto: fotos, catálogo, ejemplo, muestra
+// 27-dic: pide el índice de la guía o pregunta qué trae en general ("¿qué trae?", "el temario", "qué temas tiene")
+function pideIndice(texto) {
+  const n = normalizar(texto).replace(/[¿?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.split(' ').length > 14 || /\b(la|el|las|los) de\b|\b(muestra|nequi|daviplata|cuenta|cuentas|llave|combo|otra guia|otro libro)\b/.test(n)) return false;
+  if (/\b(indice|temario|tabla de contenidos?|que temas|cuales (son los )?temas|lista de temas|(todos )?los temas|contenido (completo|de la guia|del libro|del material))\b/.test(n)) return true;
+  return /^((y|pero|hola|buenas|buenos dias|buenas tardes|buenas noches|ok|bueno|quiero saber|quisiera saber|me gustaria saber|digame|dime) )*(que|q|k|de que) (es lo que |mas |todo |cosas )?(trae|traen|trata|se trata|incluye|incluyen|contiene|contienen|viene|vienen)\b/.test(n);
+}
+// Pregunta por un tema puntual ("¿trae el tema de los cortes?", "¿explica cómo inmunizar?"): si no tiene el índice, le llega con la respuesta
+function preguntaTema(texto) {
+  const n = normalizar(texto);
+  return n.split(' ').length <= 25 && /\b(trae|traen|incluye|incluyen|explica|explican|ensena|ensenan|contiene|habla de|hablan de|viene (el|la|lo|los|las|como)|aparece (el|la|lo|los|las|como))\b/.test(n)
+    && !/\b(pag\w*|nequi|daviplata|cuenta|llave|transfer\w*|comprobante|precio|cuesta|vale|domicilio|envio)\b/.test(n);
+}
+
 function esPedidoMuestra(texto) {
   const n = normalizar(texto);
   // 24-dic: "Si quiero ver una pagina", "me puede regalar otra página para mirar", "una parte del contenido para leer"
@@ -1910,7 +1925,7 @@ module.exports = {
   iaDiceNoSirve, iaDiceSiSirve, negocioSinAlimentos, esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
-  grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
+  pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
   qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

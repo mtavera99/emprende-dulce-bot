@@ -1,0 +1,54 @@
+// 27-dic: el índice completo de la guía sale como imagen con la muestra y cuando preguntan qué trae.
+//   node scripts/test_indice.js   (carpeta de datos temporal; no envía nada real)
+const fs = require('fs'), os = require('os'), path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'indice-'));
+Object.assign(process.env, { GEMINI_API_KEY: 'x', GEMINI_BASE_URL: 'http://fake', PANEL_TOKEN: 'prueba', WHOP_METODOS_MX: 'oxxo,spei', SILENCIO_DESDE: '23', SILENCIO_HASTA: '23' });
+for (const k of ['META_ACCESS_TOKEN', 'META_CAPI_TOKEN', 'META_CAPI_TOKEN_CHATS', 'META_ADS_TOKEN', 'AI_PROVIDER', 'GEMINI_AUDIO_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY']) delete process.env[k];
+const guia = (slug, d, con = true) => {
+  const G = path.join(process.env.DATA_DIR, 'guias', slug); fs.mkdirSync(G, { recursive: true });
+  fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '🎋', precio: 31900, paginas: 60, fichas: 49, unidades: ['Conocer', 'Cortes y uniones'], ...d }));
+  for (const f of ['guia.pdf', 'muestra.pdf', 'portada.jpg', 'vista1.jpg', ...(con ? ['indice.jpg'] : [])]) fs.writeFileSync(path.join(G, f), 'x');
+  if (con) fs.writeFileSync(path.join(G, 'indice.json'), JSON.stringify([{ unidad: 'Conocer', temas: ['Partes del culmo'] }, { unidad: 'Cortes y uniones', temas: ['Boca de pescado'] }]));
+};
+guia('bambu-guadua', { titulo: 'Construcción con Guadua', metaIds: ['11'] });
+guia('sin-indice', { titulo: 'Relojería práctica', metaIds: ['13'] }, false);
+guia('apicultura-mx', { titulo: 'Apicultura en México', pais: 'MX', base: 'apicultura', mxn: 149, mxnDescuento: 119, metaIds: ['12'] });
+let prompt = '';
+global.fetch = async (u, o) => { if (String(u).startsWith('http://fake')) prompt = String(o.body); return { ok: true, status: 200, text: async () => '', json: async () => ({ candidates: [{ content: { parts: [{ text: 'Sí, está en la unidad 2.' }] }, finishReason: 'STOP' }] }) }; };
+const R = path.join(__dirname, '../src/'), wa = require(R + 'whatsappService');
+let env = []; const envio = (f) => async (...a) => { env.push(f(...a)); return {}; };
+wa.sendTextMessage = envio((to, t) => 'txt ' + t); wa.sendImage = envio((to, u, c) => 'img ' + u.split('/').pop() + ' ' + (c || '')); wa.sendAudio = envio(() => 'audio');
+wa.sendButtons = wa.sendInteractiveButtons = envio((to, b) => 'btn ' + b); wa.sendList = envio(() => 'lista'); wa.sendDocument = envio((to, u) => 'doc ' + u.split('/').pop());
+wa.markAsRead = async () => {}; wa.sendTemplate = async () => ({});
+const flow = require(R + 'conversationFlow'), store = require(R + 'store'), v = require(R + 'ventas');
+flow.enviarLinkGuiaIntl = async () => { env.push('LINK WHOP'); };
+let mal = 0, n = 0; const check = (ok, t) => { n++; console.log(ok ? '  ✅' : '  ❌', t); if (!ok) { mal++; process.stdout.write(env.join('\n').slice(0, 900) + '\n'); } };
+const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, { type: 'text', text: { body: b }, ...(ref ? { referral: { source_type: 'ad', source_id: ref } } : {}) }); return env.join('\n'); };
+const veces = (r) => (r.match(/img indice\.jpg/g) || []).length;
+const CU = /Estas son las cuentas|LINK WHOP/;
+console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log);
+(async () => {
+  console.log('1. Qué cuenta como pedir el índice');
+  for (const x of ['¿Qué trae?', 'Que incluye', 'Pero que contiene el material', 'el temario por favor', 'Índice', 'qué temas tiene', 'Que incluye y cuánto cuesta ????', 'de qué trata']) check(v.pideIndice(x), `"${x}"`);
+  for (const x of ['Que trae la de procesos ?', 'Quiero la guía', 'que viene en la muestra', 'la quiero', 'traen domicilio?', 'Me interesa', 'cuánto vale']) check(!v.pideIndice(x), `"${x}" no`);
+  check(v.preguntaTema('¿explica cómo inmunizar la guadua?') && !v.preguntaTema('¿el precio incluye el envio?') && !v.preguntaTema('Sí la quiero'), 'pregunta por un tema');
+  console.log('2. Con la muestra (Colombia)');
+  let p = '573150000001'; await t(p, 'Hola', '11'); let r = await t(p, 'Muestra gratis');
+  check(veces(r) === 1 && r.indexOf('doc muestra.pdf') < r.indexOf('indice.jpg') && r.indexOf('indice.jpg') < r.indexOf('Te paso los datos') && /los 49 temas/.test(r) && !CU.test(r), 'muestra, índice y luego el texto con el precio');
+  r = await t(p, 'mándame la muestra otra vez'); check(veces(r) === 0, 'no se repite solo');
+  r = await t(p, 'qué temas tiene'); check(veces(r) === 1 && /31\.900/.test(r) && /datos de pago/.test(r) && !CU.test(r), 'si lo pide, se repite con el precio');
+  r = await t(p, 'Sí'); check(/Estas son las cuentas/.test(r), '"sí" después: las cuentas');
+  p = '573150000012'; r = await t(p, 'Hola', '11'); check(/doc muestra/.test(r) && veces(r) === 1 && /btn /.test(r), 'muestra automática del primer mensaje: también lleva el índice');
+  console.log('3. Sin la muestra todavía');
+  p = '573150000003'; await t(p, 'Hola', '11'); r = await t(p, 'Que trae?'); check(veces(r) === 1 && /muestra gratis/.test(r) && !CU.test(r), 'índice y ofrece la muestra');
+  r = await t(p, 'Sí'); check(/doc muestra/.test(r) && veces(r) === 0 && !CU.test(r), '"sí": le llega la muestra, sin repetir el índice');
+  p = '573150000005'; await t(p, 'Hola', '11'); r = await t(p, '¿explica cómo hacer los cortes de la guadua?');
+  check(veces(r) === 1 && /unidad 2/.test(r) && /Boca de pescado/.test(prompt), 'pregunta por un tema: índice y respuesta; la IA conoce los temas');
+  console.log('4. México y guías sin índice');
+  p = '5215510000091'; await t(p, 'Hola', '12'); r = await t(p, 'Haber la muestra'); check(veces(r) === 1 && /149/.test(r) && !/31\.900/.test(r), 'México: con la muestra');
+  r = await t(p, 'que incluye'); check(veces(r) === 1 && /149/.test(r) && /link de pago/.test(r) && !CU.test(r), 'México: cuando lo pide, en pesos mexicanos');
+  p = '573150000007'; await t(p, 'Hola', '13'); r = await t(p, 'Muestra'); check(/doc muestra/.test(r) && !veces(r), 'guía sin índice: la muestra sale igual');
+  r = await t(p, 'que trae'); check(r.length > 5 && !veces(r), 'guía sin índice: responde la IA');
+  check(flow.enviarImagen && store.getLead('573150000001').indiceEnviado === 'bambu-guadua', 'queda anotado en el cliente');
+  console.log(mal ? `\n❌ ${mal} mal de ${n}` : `\n✅ ${n} bien`); process.exit(mal ? 1 : 0);
+})().catch((e) => { process.stdout.write(String(e.stack)); process.exit(1); });

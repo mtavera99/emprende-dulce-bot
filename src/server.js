@@ -634,7 +634,7 @@ app.post('/api/guias-link-prueba/:slug', authPanel, async (req, res) => {
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
 app.get('/guias/:slug/:archivo', (req, res) => {
   const cat = require('./guias/catalogo');
-  if (!/^unidad[1-7]\.pdf$/.test(req.params.archivo) && !['portada.jpg', 'muestra.pdf', 'unidad.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
+  if (!/^unidad[1-7]\.pdf$/.test(req.params.archivo) && !['portada.jpg', 'muestra.pdf', 'unidad.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg', 'indice.jpg'].includes(req.params.archivo)) return res.status(404).end();
   const f = cat.ruta(req.params.slug, req.params.archivo);
   if (!f || !fs.existsSync(f)) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=3600');

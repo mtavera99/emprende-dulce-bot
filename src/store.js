@@ -459,6 +459,11 @@ const store = {
       // Prometió pagar después y no ha vuelto a escribir: solo recibe el recordatorio acordado (seguimiento.js)
       const ultCliente = store.ultimoDelCliente(conv);
       if (lead.pagoPospuesto && ultCliente <= lead.pagoPospuesto.at) continue;
+      // 26-dic: volvió a escribir, pero lo último que dijo fue otra vez "mañana": tampoco se le insiste
+      if (lead.pagoPospuesto) {
+        const v = require('./ventas'), ultC = [...(conv.messages || [])].reverse().find((m) => m.from !== 'bot' && m.from !== 'operador');
+        if (v.pagoPospuestoActivo(lead, ahora) && ultC && v.esPagoPospuesto(ultC.text || '')) continue;
+      }
 
       const tiempoDesdeCliente = ahora - ultCliente;
       if (tiempoDesdeCliente >= 23.5 * H) continue;

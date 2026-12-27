@@ -97,6 +97,7 @@ const sale = (p, horas) => { const real = Date.now; const t0 = real(); for (let 
   check(/Como quedamos/.test(r) && env.length === 1, 'mañana le llega un solo recordatorio');
   // Escribió otra vez "mañana" después de la pausa (caso ya guardado): igual recibe el recordatorio
   const m5 = '573100000934'; await nuevo(m5); const l5 = store.getLead(m5).pagoPospuesto; store.saveLead(m5, { pagoPospuesto: { ...l5, at: l5.at - 60e3 } });
+  check(!sale(m5, 12), 'si repite "mañana", ningún seguimiento');
   r = await en(l5.recordarAt + 60e3, () => seg.ejecutarRecordatorioPago()); check(/Como quedamos/.test(r), 'si repite "mañana", también le llega');
   const m2 = '573100000931'; await nuevo(m2);
   r = await t(m2, 'Me regala el número de cuenta por favor'); check(/Nequi/.test(r), 'si pide el número, se le manda');

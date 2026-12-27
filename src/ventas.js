@@ -1222,14 +1222,22 @@ function esDespedida(texto) {
   return /^(ok\w*|okey|listo|bueno|vale|perfecto|entendido)?\s*(muchas |mil |muchisimas )?gracias( (a ti|a usted|por (la|tu|su) (informacion|info|atencion|ayuda)|igual(mente)?|muy amable))?$/.test(normalizar(texto));
 }
 
+// 27-dic: pregunta en qué formato viene ("¿eso viene solamente en PDF, viene en audios, videos o qué?"). Se tomaba como que pedía un audio.
+function preguntaFormato(texto) {
+  const n = normalizar(texto);
+  if (/\b(manda|envia|explica|graba|habla|haga|haz)(me|melo|mela|nos)\b|\b(mandeme|envieme|expliqueme|grabeme|hableme|hagame|hazme)\b|\b(me|nos) (lo |la |le )?((puede|pueden|puedes|podria|podrian|podrias|pudiera|pudieras) )?(explic|mand|envi|grab|habl|hac|hag)\w*/.test(n)) return false;
+  return /\b(vien\w*|tra(e|en|iga)|inclu\w+|contien\w+|es|son|seria|llega|llegan) ((eso|esto|solo|solamente|todo|con|en|un|una|unos|curso|por|o|si|tambien|la guia|el curso) ){0,4}(pdf|audios?|videos?|fisic[oa]s?|virtual|impres[oa]s?)\b/.test(n);
+}
+
 // 20-dic: el cliente pide que le expliquen por audio o dice que no sabe leer / no entiende la letra
 function pideAudio(texto) {
   const n = normalizar(texto);
   if (!n) return false;
   if (/\b(no se (leer|escribir|de letras?|mucho de letras?)|no (puedo|alcanzo a) leer|no (veo|leo) bien|letras? (y )?(yo )?no (se|entiendo)|no (entiendo|le entiendo|comprendo) (bien )?(lo (que )?escrito|la letra|las letras|leyendo))\b/.test(n)) return true;
+  if (preguntaFormato(texto)) return false;
   if (!/\b(un|una|con un|con una|en|por|por medio de un) (audio|audios|nota de voz|notas de voz|video hablado|videito hablado)\b/.test(n)) return false;
   if (/\b(te|le|les) (mando|envio|envie|mande|grabo|dejo|deje|paso) (un |una |el |este )?(audio|nota)|\bmi (audio|nota)|\bel audio que|\bescuch/.test(n)) return false;
-  return /\b(mand|envi|hag|hac|explic|necesit|regal|dig|habl|grab|quier|prefier|mejor|pued|podri|contest|respond)\w*/.test(n);
+  return /\b(mand|envi|hag|hac|explic|expliqu|necesit|regal|dig|habl|grab|quier|prefier|mejor|pued|podri|contest|respond)\w*/.test(n);
 }
 
 // 25-dic: "Ok muchas gracias por su honestidad, muchos éxitos": se despide. Con el bot esperando el nombre del negocio salía "No alcancé a leer
@@ -1445,6 +1453,7 @@ function pideIndice(texto) {
 // Pregunta por un tema puntual ("¿trae el tema de los cortes?", "¿explica cómo inmunizar?"): si no tiene el índice, le llega con la respuesta
 function preguntaTema(texto) {
   const n = normalizar(texto);
+  if (preguntaFormato(texto)) return false;
   return n.split(' ').length <= 25 && /\b(trae|traen|incluye|incluyen|explica|explican|ensena|ensenan|contiene|habla de|hablan de|viene (el|la|lo|los|las|como)|aparece (el|la|lo|los|las|como))\b/.test(n)
     && !/\b(pag\w*|nequi|daviplata|cuenta|llave|transfer\w*|comprobante|precio|cuesta|vale|domicilio|envio)\b/.test(n);
 }
@@ -1454,6 +1463,8 @@ function esPedidoMuestra(texto) {
   // 24-dic: "Si quiero ver una pagina", "me puede regalar otra página para mirar", "una parte del contenido para leer"
   if (/\b(ver|mirar|leer) (una|unas|otra|otras|alguna|algunas|dos|tres) (paginas?|hojas?|fichas?)\b/.test(n) ||
     /\b(regal|envi|mand|muestr|pas)\w* (una|unas|otra|otras|alguna|algunas) (paginas?|hojas?|fichas?|parte del (contenido|libro))\b/.test(n)) return true;
+  // 27-dic: "¿trae videos o es en PDF?" es una pregunta: se responde, no se manda la muestra
+  if (preguntaFormato(texto) && !/\b(foto|fotos|imagen|imagenes|catalogo|ejemplo|muestra|muestrame|mostrar|muestras|ver|vista previa|pantallazo|captura)\b/.test(n)) return false;
   return /\b(foto|fotos|imagen|imagenes|catalogo|ejemplo|muestra|miestra|muetra|muesra|muesta|mustra|muestrame|mostrar|muestras|video|videos|ver el material|ver los moldes|ver como|como vienen|como viene|como son|como se ven|vista previa|pantallazo|captura)\b/.test(n);
 }
 
@@ -1937,5 +1948,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

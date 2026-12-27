@@ -270,6 +270,8 @@ async function _ejecutarRescate15(ahora = Date.now()) {
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     // 26-dic: dijo que paga mañana y volvió a pedir las cuentas: solo recibe el recordatorio acordado, no "¿pudiste hacer la transferencia?"
     if (r.tipo === 'datos' && ventas.pagoPospuestoActivo(lead, ahora)) { store.saveLead(phone, { rescate: { ...r, enviado: true }, pagoPospuesto: { ...lead.pagoPospuesto, at: ahora } }); continue; }
+    // 27-dic: solo saludó y la muestra salió con la presentación: el seguimiento 1 (25 min) pregunta lo mismo. Dos seguidos cansan y bloquean el número.
+    if (r.tipo === 'muestra' && store.soloSaludo(conv)) { store.saveLead(phone, { rescate: { ...r, enviado: true, omitido: true } }); continue; }
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
     try {
       // 16-dic, prueba mitad y mitad: si pidió la muestra de un kit y no mandó el nombre, se la mandamos con "Tu Negocio"

@@ -87,6 +87,12 @@ Falta sumar el costo de retirar a Colombia (Whop no lo publica; mínimo 10 dóla
 ### Propuesta (sin aprobar)
 México primero, con 3 guías a 7.500 pesos diarios y tope de 30.000 cada una (~90.000 en total); Perú después si México vende. Antes: verificación de Whop, link en MXN probado, edición México de cada guía y reels con precio en MXN.
 
+## Productos más fuertes de AprendIA en México y Perú (27-dic-2026)
+Biblioteca de anuncios, búsqueda exacta "aprendia.shop", ordenada por impresiones. México: ~1.700 resultados, leídos los primeros 960 (394 guías distintas, 121 con 60 días o más al aire). Perú: ~1.600 resultados, leídos los primeros 180. Meta no muestra ventas ni gasto: el puesto, los días al aire y los anuncios por guía son una pista, no una prueba.
+- **México, más vistas (puesto · anuncios · días):** Audiencia inicial y vinculación (1 · 4 · 74), NOM-012 pesos y dimensiones de camiones (2 · 6 · 50), Ejidos y derecho agrario (3 · 6 · 64), Identificación vehicular forense (4 · 5 · 62), Tolerancias geométricas (5 · 2 · 33), Peritaje de tránsito (7 · 4 · 107), Car audio (8 · 2 · 32), Escoltas (10 · 5 · 64), Inyección de plásticos (11 · 3 · 54), Calderas y vapor (12 · 3 · 91), Informe policial IPH (13 · 2 · 107), Baterías de litio (14 · 5 · 52). Reparación de consolas es la de más anuncios (7, puesto 64, 82 días).
+- **De las que ya tenemos en Colombia, las que mejor puesto tienen en México:** Baterías de Litio (14), Ventilación Mecánica (15), Electrónica Práctica (25, 88 días), Calderería (31), Contabilidad del Transporte (36). Las tres que lanzamos: Apicultura (313, 95 días), Bambú (683, 71 días) y Wok (no la tienen).
+- **Perú, más vistas:** Planta concentradora (1), Calderería (3), Cuyes (4, 90 días), Bambú y guadua (5, 68 días), Transferencias municipales (6), Sensores del auto (7), Redes Cisco (8). Tenemos Calderería, Cuyes y Guadua.
+
 ## México: lo que se montó el 26-dic-2026
 - **Whop pide verificar la identidad del dueño para activar OXXO, SPEI, Mercado Pago, Yape y demás medios locales, y también para retirar.** Sin eso solo funcionan tarjeta, Apple Pay y Google Pay. **El dueño la completó el 26-dic y se activaron en minutos.**
 - `WHOP_METODOS_MX=oxxo,spei` ya está en Render. Si esa variable está vacía, el bot solo ofrece tarjeta y dice con honestidad que OXXO y SPEI no están disponibles.

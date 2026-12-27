@@ -36,18 +36,13 @@
  },
  {
   "fecha": "2026-12-27",
-  "video": "novika_jugos_2_carta_corta.mp4",
-  "caption": "caption_jugos_2.txt"
- },
- {
-  "fecha": "2026-12-28",
-  "hora": "12:00",
+  "hora": "18:30",
   "video": "novika_v2_abejas_agua.mp4",
   "caption": "caption_v2_abejas_agua.txt"
  },
  {
   "fecha": "2026-12-28",
-  "hora": "18:30",
+  "hora": "12:00",
   "video": "novika_v2_guadua_5_o_30.mp4",
   "caption": "caption_v2_guadua_5_o_30.txt"
  },
@@ -65,5 +60,10 @@
   "relleno": true,
   "video": "novika_miel_2_fermenta.mp4",
   "caption": "caption_miel_2.txt"
+ },
+ {
+  "relleno": true,
+  "video": "novika_jugos_2_carta_corta.mp4",
+  "caption": "caption_jugos_2.txt"
  }
 ]

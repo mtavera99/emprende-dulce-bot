@@ -122,3 +122,15 @@ Se les escribió desde el WhatsApp de BikerPro (número de Colombia).
 - **Afuera (lo dijo su bot):** desde un número de Colombia ofrece PayPal o tarjeta; si la persona escribe desde un WhatsApp de México o Perú, "le damos cuentas locales en su moneda (SPEI/OXXO en México, Yape/Plin en Perú)". No se vieron esas cuentas: haría falta escribir desde un número de allá.
 - **Anuncios a página:** ninguno. Perú 1.350 leídos de ~1.600, todos con botón de WhatsApp; con los de México, Venezuela, Bolivia van 1.620.
 - **Para nosotros:** ellos dan una cuenta en el chat; nosotros mandamos un enlace de Whop donde hay que llenar correo, nombre y dirección. Es la diferencia más clara. Falta averiguar cómo recibir SPEI/OXXO y Yape sin vivir allá.
+
+## Recibir transferencias de México con cuenta propia (27-dic-2026)
+Pedido del dueño: cobrar en el chat, como AprendIA, sin que el cliente llene el formulario de Whop.
+- **Mejor opción encontrada: Littio** (app colombiana, Selenio S.A.S.). Da una CLABE mexicana de 18 dígitos fija; se activa en menos de 24 horas, recibe SPEI de cualquier banco mexicano en minutos y se pasa a Nequi, Bancolombia o Bre-B. Entre 50 y 15.000 MXN por transferencia.
+  - Costo: la ayuda dice 3 MXN por transacción; su página dice que recibir por SPEI es gratis. Con 149 MXN llegan ~146 (Whop: ~139 por SPEI).
+  - **Riesgo:** sus términos no dejan usar la cuenta "como medio de recaudo de pagos de múltiples terceros, salvo que el origen esté justificado y soportado ante Littio", y pueden congelarla. También prohíben infoproductos de inversión o trading (no es nuestro caso). **Antes de darla a clientes: preguntarles por escrito si aceptan ventas de guías digitales y qué soporte piden.** No está vigilada por la Superfinanciera y el saldo se maneja en activos digitales: no dejar plata ahí.
+  - No es OXXO: no se encontró que OXXO reciba depósitos a una CLABE (piden tarjeta de 16 dígitos). OXXO y tarjeta siguen por Whop.
+- **Whop sin formulario:** su API pública no muestra cómo generar la referencia de OXXO o la CLABE desde el bot, ni cómo mandar el enlace con los datos llenos. No está descartado del todo.
+- **Descartadas o sin confirmar:** PayPal OxxoPay (vendedores solo de AU, CA, MX y US); Wise y Global66 (no se confirmó CLABE para residentes en Colombia); Mercado Pago México y bancos (suelen pedir CURP o residencia); dLocal Go (contradicción sobre persona natural).
+- **Perú:** desde febrero de 2026 Yape manda plata directo a Nequi en Colombia, en minutos (hasta S/ 3.000 por envío; quien paga necesita Yape con DNI). Falta la comisión, el tipo de cambio y el mínimo.
+- AprendIA, al pedirle la cuenta para pagar por transferencia desde México, respondió "te va a atender una persona"; al cierre de esta nota no había mandado la cuenta.
+- Fuentes: https://intercom.help/littio/es/articles/16809508-cuenta-mxn-clabe-spei · https://littio.co/terms-and-conditions · https://littio.co/en/global-account · https://developer.paypal.com/oxxopay · https://gestion.pe/tu-dinero/yape-habilita-envio-de-dinero-a-nequi-en-colombia-los-pasos-a-seguir-noticia/

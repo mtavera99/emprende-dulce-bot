@@ -13,11 +13,11 @@ const NOMBRES_ANUNCIO = {
   '120250544654690743': 'C3 Todo Colombia · A3 Póster Taller Modistería 10.000'
 };
 const SIN_ANUNCIO = 'sin_anuncio';
-const TZ = 'America/Bogota';
+const fechas = require('./fechas');
 
 function fecha(ms) {
   if (!ms) return '—';
-  return new Date(ms).toLocaleString('es-CO', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true });
+  return fechas.corta(ms);
 }
 
 function cop(v) {
@@ -39,13 +39,13 @@ function limpiarTexto(t) {
     });
 }
 
-function ventasDe(phone) {
-  return store.pedidosDeTelefono(phone).filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO');
+function ventasDe(phone, pedidos = store.pedidosDeTelefono(phone)) {
+  return pedidos.filter(o => o.status === 'VERIFICADO' || o.status === 'ENTREGADO');
 }
 
 // ID del anuncio de un cliente: el del pedido aprobado (queda fijo al comprar) o el del lead
-function anuncioDe(phone, lead) {
-  const venta = ventasDe(phone).slice(-1)[0];
+function anuncioDe(phone, lead, ventas = ventasDe(phone)) {
+  const venta = ventas.slice(-1)[0];
   const id = (venta && venta.origen && venta.origen.adId) || (lead && ((lead.referral && lead.referral.source_id) || lead.adId));
   return id ? String(id) : SIN_ANUNCIO;
 }
@@ -57,11 +57,10 @@ function nombreAnuncio(id, lead) {
 }
 
 // Hitos del embudo detectados en los mensajes guardados
-function embudo(conv, lead, ventas) {
+function embudo(conv, lead, ventas, pedidos = store.pedidosDeTelefono(lead ? lead.phone : (conv && conv.phone))) {
   const msgs = (conv && conv.messages) || [];
   const delBot = msgs.filter(m => m.from !== 'cliente');
   const delCliente = msgs.filter(m => m.from === 'cliente');
-  const pedidos = store.pedidosDeTelefono(lead ? lead.phone : (conv && conv.phone));
   return {
     respondio: delCliente.length > 1,
     precio: delBot.some(m => /\$\s?\d{1,2}[.,]000|\d{1,2}[.,]000\s*(cop|pesos)/i.test(m.text || '')),
@@ -75,33 +74,44 @@ function embudo(conv, lead, ventas) {
   };
 }
 
-function clientes() {
+// Pedidos agrupados por teléfono: buscarlos cliente por cliente recorría todos los pedidos miles de veces
+function pedidosPorTelefono() {
+  const m = new Map();
+  for (const o of store.todosLosPedidos()) { const l = m.get(o.phone); if (l) l.push(o); else m.set(o.phone, [o]); }
+  for (const l of m.values()) l.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return m;
+}
+
+// desde: solo chats con algún mensaje a partir de ese momento (ms)
+function clientes(desde = 0) {
   const convs = store.todasLasConversaciones();
+  const pedidosTel = pedidosPorTelefono();
   const phones = new Set([...Object.keys(convs), ...store.getAllLeads().map(l => l.phone)]);
   const lista = [];
   for (const phone of phones) {
     const lead = store.getLead(phone);
     const conv = convs[phone] || { messages: [] };
     const msgs = conv.messages || [];
-    if (!msgs.length) continue;
-    const ventas = ventasDe(phone);
-    const adId = anuncioDe(phone, lead);
+    if (!msgs.length || (desde && (msgs[msgs.length - 1].timestamp || 0) < desde)) continue;
+    const pedidos = pedidosTel.get(phone) || [];
+    const ventas = ventasDe(phone, pedidos);
+    const adId = anuncioDe(phone, lead, ventas);
     lista.push({
       phone, lead, conv, msgs, ventas, adId,
       anuncio: nombreAnuncio(adId, lead),
       primer: msgs[0].timestamp,
       ultimo: msgs[msgs.length - 1].timestamp,
       recaudo: ventas.reduce((s, v) => s + (Number(v.amount) || 0), 0),
-      hitos: embudo(conv, lead, ventas)
+      hitos: embudo(conv, lead, ventas, pedidos)
     });
   }
   return lista;
 }
 
 // Resumen para el panel: un renglón por anuncio con conversaciones y compradores
-function resumenPorAnuncio() {
+function resumenPorAnuncio(lista = clientes()) {
   const grupos = {};
-  for (const c of clientes()) {
+  for (const c of lista) {
     const g = grupos[c.adId] || (grupos[c.adId] = { adId: c.adId, anuncio: c.anuncio, conversaciones: 0, compradores: 0, recaudo: 0 });
     g.conversaciones += 1;
     if (c.ventas.length) g.compradores += 1;
@@ -160,9 +170,11 @@ function bloqueChat(i, c) {
 /**
  * @param {{ anuncio?: string, soloCompradores?: boolean }} opciones
  *   anuncio: ID del anuncio, 'sin_anuncio' o 'todos'
+ *   dias: solo chats con mensajes en los últimos N días (0 = todos)
  */
-function exportarTexto({ anuncio = 'todos', soloCompradores = false } = {}) {
-  let lista = clientes();
+async function exportarTexto({ anuncio = 'todos', soloCompradores = false, dias = 0 } = {}) {
+  let lista = clientes(dias > 0 ? Date.now() - dias * 24 * 3600e3 : 0);
+  const todos = lista;
   if (anuncio !== 'todos') lista = lista.filter(c => c.adId === anuncio);
   const todosDelFiltro = lista;
   if (soloCompradores) lista = lista.filter(c => c.ventas.length);
@@ -172,7 +184,7 @@ function exportarTexto({ anuncio = 'todos', soloCompradores = false } = {}) {
   const partes = [
     'EXPORTACIÓN DE CHATS · EMPRENDE DULCE BOT',
     `Generado: ${fecha(Date.now())} (hora de Colombia)`,
-    `Filtro: ${titulo}${soloCompradores ? ' · solo compradores' : ''}`,
+    `Filtro: ${titulo}${soloCompradores ? ' · solo compradores' : ''}${dias > 0 ? ` · con mensajes en los últimos ${dias} días` : ''}`,
     'Privacidad: teléfonos con los últimos 4 dígitos; correos, números largos y enlaces de acceso ocultos.',
     '',
     'EMBUDO (todas las conversaciones del filtro)',
@@ -180,12 +192,15 @@ function exportarTexto({ anuncio = 'todos', soloCompradores = false } = {}) {
   ];
   if (anuncio === 'todos') {
     partes.push('', 'POR ANUNCIO');
-    for (const g of resumenPorAnuncio()) {
+    for (const g of resumenPorAnuncio(todos)) {
       partes.push(`  ${g.anuncio}${g.adId !== SIN_ANUNCIO ? ` (ID ${g.adId})` : ''}: ${g.conversaciones} conversaciones · ${g.compradores} compradores (${pct(g.compradores, g.conversaciones)}) · ${cop(g.recaudo)}`);
     }
   }
   partes.push('', `Chats en este archivo: ${lista.length} (primero los compradores)`, '');
-  lista.forEach((c, i) => partes.push(bloqueChat(i + 1, c), ''));
+  for (let i = 0; i < lista.length; i++) {
+    partes.push(bloqueChat(i + 1, lista[i]), '');
+    if (i % 50 === 49) await new Promise((r) => setImmediate(r)); // el bot sigue atendiendo mientras se arma el archivo
+  }
   if (!lista.length) partes.push('No hay conversaciones para este filtro.');
   return partes.join('\n');
 }

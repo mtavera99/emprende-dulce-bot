@@ -17,6 +17,17 @@ function esRespuestaSinAudio(texto) {
   return NO_TRANSCRIPCION.some((re) => re.test(n));
 }
 
+// 26-dic: a veces el modelo devuelve su razonamiento en inglés junto con la transcripción ("The user wants an exact transcription…").
+// Se rescata solo lo que dijo el cliente; si no se puede separar, devuelve '' y se vuelve a pedir.
+const RAZONAMIENTO = /\b(the user (wants|is|asks|said|says)|(exact|audio) transcri(pt|ption)|check(ing)? details|plain text only|no (extra )?(intro|outro)|let'?s transcribe|the (speaker|audio) (says|said|is|contains))\b/i;
+function sinRazonamiento(texto) {
+  const t = String(texto || '').trim();
+  if (!RAZONAMIENTO.test(t)) return t;
+  const m = t.match(/transcri(?:pt|ption)[^:\n]{0,40}:\**\s*["“«]([\s\S]+?)["”»]\s*(?:\n|$)/i);
+  const r = m ? m[1].replace(/\s+/g, ' ').trim() : '';
+  return r && !RAZONAMIENTO.test(r) ? r : '';
+}
+
 class AudioService {
   constructor() {
     this.maxBytes = 16 * 1024 * 1024; // 16 MB max
@@ -153,10 +164,15 @@ class AudioService {
       }
 
       const data = await res.json();
-      const rawText = (data?.candidates?.[0]?.content?.parts || [])
-        .map(p => p.text || '')
-        .join('')
-        .trim();
+      const leer = (d) => (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
+      let rawText = leer(data);
+      if (rawText && !sinRazonamiento(rawText)) {
+        console.error('[AUDIO ERROR] El modelo devolvió su razonamiento; se pide otra vez:', rawText.slice(0, 100));
+        const otra = await pedir(false);
+        rawText = otra.ok ? leer(await otra.json()) : '';
+        if (rawText && !sinRazonamiento(rawText)) return { ok: false, error: 'El modelo no devolvió una transcripción limpia' };
+      }
+      rawText = sinRazonamiento(rawText);
 
       if (!rawText) {
         const motivo = data?.candidates?.[0]?.finishReason || data?.promptFeedback?.blockReason || 'sin texto';
@@ -242,4 +258,5 @@ class AudioService {
 
 const audioService = new AudioService();
 audioService.esRespuestaSinAudio = esRespuestaSinAudio;
+audioService.sinRazonamiento = sinRazonamiento;
 module.exports = audioService;

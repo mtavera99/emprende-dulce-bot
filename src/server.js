@@ -1,4 +1,6 @@
 require('dotenv').config();
+// 26-dic: Node abandona cada intento de conexión a los 250 ms ("fetch failed", ETIMEDOUT); con el servidor ocupado eso tumbaba envíos a WhatsApp
+try { require('net').setDefaultAutoSelectFamilyAttemptTimeout(2500); } catch (e) { /* versión de Node sin esta opción */ }
 const express = require('express');
 const path = require('path');
 const store = require('./store');
@@ -848,11 +850,13 @@ app.get('/api/vigilante', authPanel, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/chats/exportar', authPanel, (req, res) => {
+app.get('/api/chats/exportar', authPanel, async (req, res) => {
   const anuncio = exportarChats.anuncioValido(req.query.anuncio);
   if (!anuncio) return res.status(400).send('Anuncio no válido');
   const soloCompradores = req.query.solo === 'compradores';
-  const txt = exportarChats.exportarTexto({ anuncio, soloCompradores });
+  const dias = Math.min(Math.max(Number(req.query.dias) || 0, 0), 400);
+  let txt;
+  try { txt = await exportarChats.exportarTexto({ anuncio, soloCompradores, dias }); } catch (e) { return res.status(500).send(`No se pudo exportar: ${e.message}`); }
   const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
   res.set('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');

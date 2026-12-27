@@ -316,8 +316,9 @@ function render(aviso = '', opciones = {}) {
     })
     .sort((a, b) => b.cuando - a.cuando);
 
-  const hoyBogota = new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
-  const esHoy = (ms) => new Date(ms).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) === hoyBogota;
+  const { dia } = require('./fechas');
+  const hoyBogota = dia(Date.now());
+  const esHoy = (ms) => dia(ms) === hoyBogota;
   const chatsHoy = chatsLista.filter(x => esHoy(x.cuando));
   const chatsMasViejos = chatsLista.filter(x => !esHoy(x.cuando));
   const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;

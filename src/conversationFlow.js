@@ -1527,6 +1527,14 @@ Sofía:`;
       if (!opciones.comprador) {
         // 25-dic: la IA le pedía escribir "no me llegó" a quien no podía ver la muestra: se la mandamos en imágenes de una vez
         if (producto === 'guias' && !opciones.aporte && lead.muestraEnviada && !lead.muestraImagenes && ventas.iaPideFraseNoLlego(aiText) && await this.enviarMuestraImagenes(phone)) return;
+        // 26-dic: ya tiene el PDF y las imágenes y la pide otra vez: se le manda de nuevo una vez; si insiste, lo atiende una persona
+        if (producto === 'guias' && !opciones.aporte && lead.muestraEnviada && lead.muestraImagenes && ventas.iaPideFraseNoLlego(aiText)) {
+          if (!lead.muestraOtraVez) {
+            store.saveLead(phone, { muestraOtraVez: true });
+            if (await this.enviarMuestraGuia(phone, { sinTexto: true }) === true) return await this.decir(phone, 'Te la mando otra vez 👆 Toca el archivo *PDF* para abrirlo. Las páginas en imágenes también están más arriba en este chat.\n\n¿La pudiste ver?');
+          }
+          return await this.decir(phone, 'Ya te la mandé en PDF y en imágenes, más arriba en este chat 👆 Le aviso a una persona del equipo para que te escriba y te ayude a verla 🙏');
+        }
         // La IA no envía archivos: si dice que mandó la muestra, se manda de verdad (o se recuerda dónde está)
         if (!opciones.aporte && (ventas.iaDiceQueEnvio(aiText) || (producto === 'guias' && !lead.muestraEnviada && ventas.iaCreeMuestraEnviada(aiText)))) {
           console.warn(`[FLOW IA] La IA dijo que envió un archivo a +${phone}; se envía la muestra real.`);

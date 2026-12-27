@@ -1397,7 +1397,7 @@ function esPedidoMuestra(texto) {
   // 24-dic: "Si quiero ver una pagina", "me puede regalar otra página para mirar", "una parte del contenido para leer"
   if (/\b(ver|mirar|leer) (una|unas|otra|otras|alguna|algunas|dos|tres) (paginas?|hojas?|fichas?)\b/.test(n) ||
     /\b(regal|envi|mand|muestr|pas)\w* (una|unas|otra|otras|alguna|algunas) (paginas?|hojas?|fichas?|parte del (contenido|libro))\b/.test(n)) return true;
-  return /\b(foto|fotos|imagen|imagenes|catalogo|ejemplo|muestra|muestrame|mostrar|muestras|video|videos|ver el material|ver los moldes|ver como|como vienen|como viene|como son|como se ven|vista previa|pantallazo|captura)\b/.test(n);
+  return /\b(foto|fotos|imagen|imagenes|catalogo|ejemplo|muestra|miestra|muetra|muesra|muesta|mustra|muestrame|mostrar|muestras|video|videos|ver el material|ver los moldes|ver como|como vienen|como viene|como son|como se ven|vista previa|pantallazo|captura)\b/.test(n);
 }
 
 // Duda de si es real / miedo a estafa

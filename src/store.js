@@ -568,16 +568,17 @@ const store = {
     const pending = allOrders.filter(o => o.status === 'PENDIENTE');
     const totalRecaudo = verified.reduce((sum, o) => sum + (Number(o.amount) || 10000), 0);
 
-    const hoyBogota = new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+    const { dia } = require('./fechas');
+    const hoyBogota = dia(Date.now());
     const pedidosHoy = verified.filter(o => {
-      const fecha = new Date(o.verifiedAt || o.createdAt).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+      const fecha = dia(o.verifiedAt || o.createdAt);
       return fecha === hoyBogota;
     });
     const recaudoHoy = pedidosHoy.reduce((sum, o) => sum + (Number(o.amount) || 10000), 0);
 
     const allLeads = Object.values(leads);
     const leadsHoy = allLeads.filter(l => {
-      const fecha = new Date(l.createdAt).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+      const fecha = dia(l.createdAt);
       return fecha === hoyBogota;
     });
 

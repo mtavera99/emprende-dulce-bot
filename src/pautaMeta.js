@@ -16,6 +16,8 @@ const CACHE_ERROR_MS = 2 * 60 * 1000;
 const TIMEOUT_MS = 6000;
 const MAX_PAGINAS = 6;
 
+const buenos = new Map(); // último dato bueno de cada rango
+const BUENO_MS = 60 * 60 * 1000;
 const cache = new Map(); // clave "desde|hasta" -> { at, ms, datos, promesa }
 
 function config() {
@@ -29,7 +31,11 @@ function config() {
 function conectada() { return !!config(); }
 
 async function pedir(url, token) {
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  let r;
+  for (let i = 0; ; i++) { // 26-dic: un corte de red de un segundo ya no deja el panel sin pauta
+    try { r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) }); break; }
+    catch (e) { if (i >= 2) throw e; await new Promise((x) => setTimeout(x, 700 * (i + 1))); }
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = (j && j.error) || {};
@@ -78,10 +84,11 @@ function obtener(desde, hasta, maxMs = CACHE_MS) {
   if (c && c.datos && Date.now() - c.at < (c.datos.error ? c.ms : Math.min(c.ms, maxMs))) return Promise.resolve(c.datos);
   if (c && c.promesa) return c.promesa;
   const promesa = consultar(desde, hasta)
-    .then((datos) => { datos.at = Date.now(); cache.set(k, { at: Date.now(), ms: CACHE_MS, datos }); return datos; })
+    .then((datos) => { datos.at = Date.now(); cache.set(k, { at: Date.now(), ms: CACHE_MS, datos }); buenos.set(k, datos); return datos; })
     .catch((e) => {
-      // Si Meta falla pero hay un dato bueno de hace menos de 10 min, se sigue usando ese.
-      if (c && c.datos && !c.datos.error && Date.now() - c.at < CACHE_MS) { cache.set(k, { at: c.at, ms: c.ms, datos: c.datos }); return c.datos; }
+      // Si Meta falla pero hay un dato bueno de la última hora, se sigue usando ese (el panel dice hace cuánto se leyó)
+      const b = buenos.get(k);
+      if (b && Date.now() - b.at < BUENO_MS) { cache.set(k, { at: Date.now(), ms: CACHE_ERROR_MS, datos: b }); return b; }
       const datos = { conectada: true, filas: [], total: 0, error: e.name === 'TimeoutError' ? 'Meta no respondió a tiempo' : e.message, at: Date.now() };
       console.warn('[PAUTA] No se pudo leer el gasto de Meta:', datos.error);
       cache.set(k, { at: Date.now(), ms: CACHE_ERROR_MS, datos });

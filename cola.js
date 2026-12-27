@@ -1,4 +1,4 @@
-// Publica el reel del día de Novika desde GitHub Actions. Ver README.md. --prueba: revisa todo sin publicar.
+// Publica los reels de Novika desde GitHub Actions: 2 al día, uno por franja (campo "hora" de cola.json; sin él, 18:30). Ver README.md. --prueba: revisa todo sin publicar.
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
 const M = path.join(__dirname, "media"), EST = path.join(__dirname, "estado_cola.json"), PUB = process.env.PUB_SIM || path.join(__dirname, "publicar_novika.js");
 const PRUEBA = process.argv.includes("--prueba"), PAGE = process.env.META_NOVIKA_PAGE_ID, IG = process.env.META_NOVIKA_IG_ID, TOKEN = (process.env.META_NOVIKA_PAGE_TOKEN || "").trim();
@@ -27,7 +27,7 @@ async function prueba(cola) {
     if (!fs.existsSync(v.replace(".mp4", "_cover.jpg"))) throw new Error("sin portada");
     const r = corre([`--video=${v}`, `--caption-file=${path.join(M, q.caption)}`, "--dry-run"]);
     if (!/DRY RUN OK/.test(r.out)) throw new Error(r.out.slice(-250));
-    log(`${q.fecha} OK ${q.video} | publicado: ig=${await yaEsta("ig", t)} fb=${await yaEsta("fb", t)}`);
+    log(`${q.fecha || "relleno"} OK ${q.video} | publicado: ig=${await yaEsta("ig", t)} fb=${await yaEsta("fb", t)}`);
   } catch (e) { mal++; log(`${q.fecha} MAL ${q.video}: ${e.message}`); }
   try { const s = fs.readFileSync(path.join(M, "caption_sanidad_1.txt"), "utf8"), a = await yaEsta("ig", s), b = await yaEsta("fb", s); if (!a || !b) throw new Error("no detecta Sanidad 1 como publicado"); log(`reconoce lo ya publicado: ${a} ${b}`); } catch (e) { mal++; log("MAL " + e.message); }
   log(mal ? `PRUEBA CON ${mal} ERRORES` : "PRUEBA COMPLETA OK"); process.exitCode = mal ? 1 : 0;
@@ -38,14 +38,20 @@ async function main() {
   if (PRUEBA) return prueba(cola);
   const est = JSON.parse(fs.readFileSync(EST, "utf8")), guarda = () => fs.writeFileSync(EST, JSON.stringify(est, null, 1) + "\n");
   const hoy = ahora().toLocaleDateString("sv-SE");
-  if (Object.values(est).some((e) => e.terminado === hoy)) return log("Ya salió el de hoy.");
-  const q = cola.find((x) => x.fecha <= hoy && !(est[x.video] && est[x.video].ig && est[x.video].fb));
-  if (!q) return log("Nada para hoy.");
-  // GitHub atrasa las corridas: se arranca antes y se espera aquí hasta las 18:00
-  const seis = new Date(`${hoy}T18:00:00-05:00`).getTime(), falta = seis - ahora().getTime();
-  if (falta > 130 * 60000) return log("Muy temprano.");
-  if (ahora().getTime() > seis + 5.5 * 3600000) return log("Muy tarde; sale mañana.");
-  if (falta > 0) { log(`Espero ${Math.round(falta / 60000)} min hasta las 6:00 p. m.`); await sleep(falta); }
+  // Una franja = 1 video. GitHub atrasa las corridas 3-5 h: se arranca muy temprano y se espera aquí hasta la hora.
+  const horaDe = (q) => q.hora || "18:30", cuando = (h) => new Date(`${hoy}T${h}:00-05:00`).getTime(), ya = ahora().getTime();
+  const franjas = hoy < "2026-12-28" ? ["18:30"] : ["12:00", "18:30"], VENTANA = { "12:00": 3, "18:30": 5 }; // horas de atraso toleradas
+  const hechas = Object.values(est).filter((e) => e.terminado === hoy).map((e) => e.franja || "18:30");
+  const h = franjas.find((f) => !hechas.includes(f) && ya <= cuando(f) + VENTANA[f] * 3600000);
+  if (!h) return log("Ya salieron los de hoy (o se pasó la hora).");
+  const falta1 = (x) => !(est[x.video] && est[x.video].ig && est[x.video].fb), lista = cola.filter((x) => !x.relleno && x.fecha <= hoy && falta1(x));
+  // relleno: sale solo si no hay video nuevo para la franja
+  const q = lista.find((x) => x.fecha < hoy || horaDe(x) <= h) || cola.find((x) => x.relleno && falta1(x));
+  if (!q) return log("Nada para esta franja.");
+  const ultimo = Math.max(0, ...Object.values(est).map((e) => e.ts || 0)); // nunca dos en menos de 3 h
+  const falta = Math.max(cuando(h), ultimo + 3 * 3600000) - ya;
+  if (falta > 5.4 * 3600000) return log("Muy temprano.");
+  if (falta > 0) { log(`Espero ${Math.round(falta / 60000)} min hasta las ${h}.`); await sleep(process.env.SIM ? 5 : falta); }
   const e = (est[q.video] = est[q.video] || {}), cap = texto(q);
   for (const red of ["ig", "fb"]) for (let i = 1; i <= INTENTOS && !e[red]; i++) {
     if (i > 1) await sleep(ESPERA);
@@ -56,7 +62,7 @@ async function main() {
       if (link) { e[red] = link; guarda(); log(`${red} LISTO ${link}`); }
     } catch (x) { log(`${red} ERROR ${x.message}`); }
   }
-  if (e.ig && e.fb) e.terminado = hoy; else process.exitCode = 1; // en rojo: GitHub avisa por correo
+  if (e.ig && e.fb) { e.terminado = hoy; e.franja = h; e.ts = ahora().getTime(); } else process.exitCode = 1; // en rojo: GitHub avisa por correo
   guarda();
 }
 main().catch((e) => { log("ERROR " + e.message); process.exit(1); });

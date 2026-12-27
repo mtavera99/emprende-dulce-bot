@@ -102,6 +102,16 @@ const SIN_CO = /Nequi|Daviplata|COP|31\.900|Colombia|US\$/;
   t = await nuevo(E, txt('¡Hola! Quiero más información'));
   check(!/-mx/.test(t), 'Colombia: su lista no trae las de México');
 
+  console.log('4b) "Sí" a la muestra gratis');
+  for (const [i, x] of ['Si', 'Si xfa', 'Claro que sí'].entries()) {
+    const M = '52155500090' + (10 + i);
+    await nuevo(M, txt('¡Hola! Quiero más información', '12')); t = await nuevo(M, txt(x));
+    check(/muestra/i.test(t) && !/whop/i.test(t), `"${x}": manda la muestra, no el link`);
+    t = await nuevo(M, txt('Si')); check(/whop/i.test(t), 'el "Si" siguiente ya manda el link');
+  }
+  await nuevo('5215550009020', txt('¡Hola! Quiero más información', '12')); t = await nuevo('5215550009020', txt('La quiero'));
+  check(/whop/i.test(t), '"La quiero": manda el link');
+
   console.log('5) Textos con y sin OXXO');
   const g = cat.get('apicultura-mx'), l = { intl: true, producto: 'guias', guia: 'apicultura-mx', phone: A };
   check(/no está disponible/.test(intl.reglasIAGuia(A, g, l)) && /CLABE/.test(intl.reglasIAGuia(A, g, l)), 'la IA dice que OXXO/SPEI no están disponibles y no inventa cuentas');

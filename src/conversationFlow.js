@@ -1686,6 +1686,8 @@ Sofía:`;
     }
     const n = ventas.normalizar(text);
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
+    // 27-dic: "Sí" a "¿Quieres ver primero una muestra gratis?" es para la muestra (antes salía el link de pago)
+    if (!lead.muestraEnviada && lead.status !== 'ESPERA_PAGO' && ventas.ofrecioMuestraGratis((this.ultimoDelBot(phone) || {}).text || '') && ventas.aceptaMuestra(text)) return await this.enviarMuestraGuia(phone);
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
     if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');

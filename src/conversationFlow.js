@@ -1715,10 +1715,21 @@ Sofía:`;
     // 27-dic: México. Se enredó con el link, o pide por segunda vez una cuenta: lo ayuda una persona (aviso 🙋 en el panel).
     // Si solo pregunta por OXXO, SPEI o "la cuenta", recibe su link con los pasos de ese medio.
     const gi = internacional.guiaDe(phone, lead);
+    const cuentaMx = internacional.enMxn(gi, phone) && internacional.cuentaMx();
+    // Ya mandó el comprobante de la transferencia y falta confirmarlo: no se le repite la cuenta
+    if (store.comprobantePendiente(phone) && (ventas.esAcuse(text) || ventas.esAvisoPago(text) || ventas.esPedidoPago(text) || /^(si+|ya|dale|hola|buenas|y mi guia|y la guia|cuanto (tarda|demora)|ya entro)$/.test(n))) {
+      if (/tengo tu comprobante|Recibí tu comprobante/.test((this.ultimoDelBot(phone) || {}).text || '') && ventas.esAcuse(text)) return store.marcarAtendido(phone, false);
+      return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
+    }
+    if (cuentaMx && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
+      return await this.decir(phone, '¡Perfecto! 🙌 Quedo pendiente: cuando hagas la transferencia, mándame aquí la captura.');
+    }
     if (internacional.enMxn(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
       const medio = internacional.pideMedioMx(text, conLink);
-      if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
+      const directa = medio === 'spei' && !!cuentaMx; // con cuenta propia, pedirla otra vez no es enredo: se le repite
+      if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && !directa && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
+      if (directa && !ventas.esAvisoPago(text)) return await this.enviarLinkGuiaIntl(phone, 'spei');
       if (medio && lead.intlPasos !== medio && internacional.metodosMx().includes(medio)) return await this.enviarLinkGuiaIntl(phone, medio);
       if (!conLink && internacional.pideCuentaMx(text)) return await this.enviarLinkGuiaIntl(phone);
     }
@@ -1733,17 +1744,25 @@ Sofía:`;
     if (this.esComprador(phone, 'guias')) return await this.atenderComprador(phone, 'enlace');
     const lead = store.getLead(phone) || {};
     const g = internacional.guiaDe(phone, lead);
+    // México con cuenta propia: sale la CLABE primero; el link queda para OXXO y tarjeta. Si Whop falla, queda la transferencia.
+    const cuenta = internacional.enMxn(g, phone) && medio !== 'oxxo' ? internacional.cuentaMx() : null;
+    if (cuenta && store.comprobantePendiente(phone)) return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
+    const soloCuenta = (url) => ({ url, precio: internacional.precioGuia(g, lead, phone), moneda: 'MXN' });
     let link;
     try {
-      link = await internacional.linkPagoGuia(phone, lead);
+      link = cuenta && medio === 'spei' ? soloCuenta('') : await internacional.linkPagoGuia(phone, lead);
     } catch (e) {
       console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
+      if (cuenta) link = soloCuenta(null);
+    }
+    if (!link) {
       store.marcarAtendido(phone, false);
       return await this.decir(phone, `¡Perfecto! 🙌 En un momento te envío tu link de pago seguro por aquí.`);
     }
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
     await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio));
+    if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     if (lead.capiIcProducto !== 'guias') {
       store.saveLead(phone, { capiIcProducto: 'guias' });
       metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: link.moneda || 'USD', lead, producto: 'guias' }).catch(() => {});
@@ -2048,6 +2067,13 @@ Sofía:`;
 
     if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell && !leadImg.esperaProducto) {
       store.marcarAtendido(phone, false);
+      // 27-dic: México, transferencia a la cuenta propia: el comprobante queda en "Pagos por verificar"
+      if (internacional.enMxn(internacional.guiaDe(phone, leadImg), phone) && internacional.cuentaMx()) {
+        let buf = img && img.buffer ? img.buffer : null;
+        try { if (!buf && imageObj && imageObj.id) buf = (await waService.downloadMedia(imageObj.id)).buffer; } catch (e) { console.error('[SPEI] No se pudo bajar el comprobante:', e.message); }
+        const r = await internacional.recibirComprobanteMx(phone, buf, { mimeType: (img && img.mimeType) || 'image/jpeg', url: img && img.url });
+        if (r) return await this.decir(phone, r);
+      }
       return await this.decir(phone, internacional.textoImagen(phone, internacional.guiaDe(phone, leadImg)));
     }
 

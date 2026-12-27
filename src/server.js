@@ -549,7 +549,7 @@ app.post('/api/pedidos/:id/rechazar', authPanel, async (req, res) => {
   if (pedido) {
     store.rechazarPedido(id, motivo);
     const mensajeRechazo =
-      `Hola 🙌 Revisamos tu comprobante pero no pudimos validar la transferencia de los ${'$' + Number(pedido.amount || require('./ventas').precioNormal(pedido.producto)).toLocaleString('es-CO')} COP en la cuenta bancaria (${motivo}).\n\n` +
+      `Hola 🙌 Revisamos tu comprobante pero no pudimos validar la transferencia de los ${pedido.montoMxn ? '$' + pedido.montoMxn + ' MXN' : '$' + Number(pedido.amount || require('./ventas').precioNormal(pedido.producto)).toLocaleString('es-CO') + ' COP'} en la cuenta bancaria (${motivo}).\n\n` +
       `Si ya realizaste el pago, por favor envíanos de nuevo una captura donde se vea clara la fecha, hora y número de referencia para verificarlo de inmediato.`;
     try {
       await waService.sendTextMessage(pedido.phone, mensajeRechazo);
@@ -804,7 +804,10 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx } = req.body;
+  // Cuenta de México (SPEI): vacía = apagada; una CLABE con un dígito mal no se guarda (la plata se iría a otra cuenta)
+  const clabe = clabeMx === undefined ? undefined : String(clabeMx).replace(/[\s-]/g, '');
+  const clabeMala = !!clabe && !require('./comprobanteMx').clabeValida(clabe);
   store.updateSettings({
     nequiNumero: nequiNumero || undefined,
     nequiTitular: nequiTitular || undefined,
@@ -818,9 +821,11 @@ app.post('/api/settings', authPanel, (req, res) => {
     driveLinkMoldesMaster: driveLinkMoldesMaster || undefined,
     driveLinkMuebles: driveLinkMuebles || undefined,
     botWhatsApp: botWhatsApp || undefined,
+    clabeMx: clabeMala ? undefined : clabe,
+    clabeTitularMx: clabeTitularMx || undefined,
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'
   });
-  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=Configuración+guardada+con+éxito#config`);
+  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(clabeMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);
 });
 
 // Toggle rápido de Auto-Entrega Leona (Modelo A)

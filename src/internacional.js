@@ -64,9 +64,16 @@ function guiaDe(phone, lead) {
 function enMxn(g, phone) { const p = pais(phone); return !!(g && Number(g.mxn) > 0 && p && p.codigo === 'MX'); }
 // OXXO y SPEI solo se nombran si ya están activos en Whop
 function metodosMx() { return String(process.env.WHOP_METODOS_MX || '').toLowerCase().split(/[ ,]+/).filter((m) => ['oxxo', 'spei'].includes(m)); }
+// 27-dic: cuenta mexicana del dueño para recibir SPEI directo (se carga en el panel; nunca va en el código). Sin ella, todo por Whop.
+function cuentaMx() {
+  const s = require('./store').getSettings() || {};
+  const clabe = String(s.clabeMx || '').replace(/\D/g, '');
+  const c = require('./comprobanteMx');
+  return c.clabeValida(clabe) ? { clabe, titular: s.clabeTitularMx || s.nequiTitular || '', banco: c.bancoDe(clabe) } : null;
+}
 function textoMetodos(mxn) {
-  const loc = mxn ? metodosMx() : [];
-  return `${loc.includes('oxxo') ? 'OXXO, ' : ''}${loc.includes('spei') ? 'transferencia SPEI, ' : ''}tarjeta de débito o crédito, Apple Pay o Google Pay`;
+  const loc = mxn ? metodosMx() : [], cta = mxn && cuentaMx();
+  return `${cta ? 'transferencia, ' : ''}${loc.includes('oxxo') ? 'OXXO, ' : ''}${loc.includes('spei') && !cta ? 'transferencia SPEI, ' : ''}tarjeta de débito o crédito, Apple Pay o Google Pay`;
 }
 const pesosMx = (v) => `$${Number(v)} MXN`;
 function esInternacional(phone, producto = 'moldes', lead = null) {
@@ -157,6 +164,8 @@ function textoDespuesMuestra(phone) {
 }
 // Con OXXO el pago tarda más que con tarjeta: no se le dice "1 a 2 minutos"
 function textoAvisoPago(phone = '', g = null) {
+  if (enMxn(g, phone) && cuentaMx()) return `¡Gracias! 🙌 Si pagaste por *transferencia*, mándame aquí la captura del comprobante y te confirmo. ` +
+    `Si pagaste con el link (OXXO o tarjeta), se confirma solo y tu guía te llega a este chat; en OXXO puede tardar, guarda tu ticket.`;
   if (enMxn(g, phone) && metodosMx().includes('oxxo')) return `¡Gracias! 🙌 El pago se confirma solo y tu guía te llega aquí. Con tarjeta o SPEI es en minutos; si pagaste en *OXXO*, puede tardar más en confirmarse (guarda tu ticket). ` +
     `Si pagaste con tarjeta y ya pasaron más de 5 minutos, escríbeme el *correo* con el que pagaste y lo reviso.`;
   return `¡Gracias! 🙌 El pago se confirma solo: apenas Whop lo aprueba te llega aquí tu enlace de descarga (1 a 2 minutos). ` +
@@ -174,7 +183,9 @@ function textoConfianzaGuia(phone, g, { lineaCompras = '', entregas = '', vioMue
     `Te mando gratis unas páginas de la guía para que las revises antes de pagar. Si te convence, la compras; si no, no pierdes nada.`;
   return ['Te entiendo 🙏 Por internet roban mucho y está bien que preguntes. Así funciona con nosotros:',
     [lineaCompras ? `✅ ${lineaCompras.trim()}` : '',
-      `✅ Pagas en la página segura de *Whop* (${textoMetodos(enMxn(g, phone))}). Nosotros nunca vemos los datos de tu tarjeta.`,
+      enMxn(g, phone) && cuentaMx()
+        ? `✅ Pagas por transferencia desde tu banco${cuentaMx().titular ? ` a nombre de *${cuentaMx().titular}*` : ''}, o con OXXO y tarjeta en la página segura de *Whop*. Nosotros nunca vemos los datos de tu tarjeta.`
+        : `✅ Pagas en la página segura de *Whop* (${textoMetodos(enMxn(g, phone))}). Nosotros nunca vemos los datos de tu tarjeta.`,
       '✅ Apenas se confirma el pago, la guía te llega aquí mismo en PDF.'].filter(Boolean).join('\n'),
     entregas, '¿Tienes alguna otra duda antes de decidir?'].filter(Boolean).join('\n\n');
 }
@@ -237,6 +248,7 @@ function pideMedioMx(texto, conLink = false) {
   if (/\b(pague|deposite|transferi|ticket|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
   if (/\boxx?o\b/.test(n)) return 'oxxo';
   if (/\b(spei|clabe|transferencia|transferir)\b/.test(n)) return 'spei';
+  if (conLink && cuentaMx() && /\bcuenta\b/.test(n)) return 'spei';
   return conLink && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
 }
 // ¿Se enredó con el pago? (solo se mira cuando ya tiene el link)
@@ -250,10 +262,25 @@ function pideCuentaMx(texto) {
   return n.split(/\s+/).length <= 9 && /\b(la|su|una|de|numero|que) cuenta\b|^cuenta\b/.test(n) && !/\bcuenta (con|que)\b|\bpague\b/.test(n);
 }
 const textoAyudaPago = () => 'Qué pena la vuelta 🙏 No tienes que resolverlo solo: una persona del equipo te escribe por aquí y te ayuda paso a paso con el pago. Si puedes, mándame una captura de la pantalla donde te quedaste.';
+// Cuenta para transferir + (si hay link) OXXO y tarjeta. La CLABE sale además sola en otro mensaje, para copiarla con un toque.
+function textoCuentaMx(g, precio, url, medio = null) {
+  const c = cuentaMx(), oxxo = metodosMx().includes('oxxo');
+  const datos = `🏦 *Por transferencia (SPEI):*\nCLABE: *${c.clabe}*\n` +
+    (c.banco ? `Banco: *${c.banco}*${c.banco === 'STP' ? ' (en algunas apps sale como Cuenca)' : ''}\n` : '') +
+    (c.titular ? `A nombre de: *${c.titular}*\n` : '') + `Valor: *${pesosMx(precio)}*`;
+  const cierre = 'Cuando la hagas, mándame aquí la *captura del comprobante* y, apenas confirme que entró, te llega tu guía en PDF 🙌';
+  if (medio === 'spei' || !url) return `¡Claro! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n${datos}\n\n${cierre}` +
+    (oxxo && url !== null ? '\n\nSi prefieres pagar en *OXXO*, dímelo y te paso los pasos.' : '');
+  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}* (pago único). Elige cómo pagar:\n\n${datos}\n${cierre}\n\n` +
+    `💳 *${oxxo ? 'En OXXO o con tarjeta' : 'Con tarjeta'}:*\n👉 ${url}\n` +
+    (oxxo ? 'Para OXXO, abre el link, elige *OXXO*, escribe tu correo, nombre y dirección, y toca *Pagar*: te sale la referencia para la caja. ' : '') +
+    'Con el link tu guía llega sola.';
+}
 function textoLinkGuia(phone, g, precio, url, medio = null) {
   const mxn = enMxn(g, phone);
+  if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio);
   const loc = mxn ? metodosMx() : [];
-  if (medio && loc.includes(medio)) return `Claro 🙌 Aquí no hay un número de cuenta fijo: el link te da ${medio === 'spei' ? 'los datos para transferir' : 'tu propia referencia'}.\n\n` +
+  if (medio && loc.includes(medio)) return `Claro 🙌 ${mxn && cuentaMx() ? 'En OXXO se paga con una referencia que te da el link' : `Aquí no hay un número de cuenta fijo: el link te da ${medio === 'spei' ? 'los datos para transferir' : 'tu propia referencia'}`}.\n\n` +
     `👉 ${url}\n\n${pasosMx(medio, precio)}\n\nTu guía te llega sola por este chat apenas se confirme${medio === 'oxxo' ? ' (en OXXO puede tardar; guarda tu ticket)' : ''}. Si te atoras en un paso, dime en cuál y te ayudo.`;
   return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por ${montoTexto(g, phone, precio)} (pago único).\n\n` +
     `👉 Paga aquí, es seguro: ${url}\n\n` +
@@ -262,30 +289,33 @@ function textoLinkGuia(phone, g, precio, url, medio = null) {
       : `Puedes pagar con ${textoMetodos(mxn)}. Apenas se confirme el pago te llega por este chat tu guía en PDF y tu enlace personal 🙌`);
 }
 function textoDespuesMuestraGuia(phone, g, lead = {}) {
-  return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${require('./guias/catalogo').tamano(g) || 'todas las fichas'} así, por ${montoTexto(g, phone, precioGuia(g, lead, phone))}. ¿Te paso el link de pago? ${g.icono || '📘'}`;
+  return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${require('./guias/catalogo').tamano(g) || 'todas las fichas'} así, por ${montoTexto(g, phone, precioGuia(g, lead, phone))}. ¿Te paso ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'el link de pago'}? ${g.icono || '📘'}`;
 }
 function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   const tel = phone || lead.phone;
   const lleno = monto(g, tel, precioGuia(g, {}, tel));
+  const cta = enMxn(g, tel) && cuentaMx(), datos = cta ? 'los datos de pago' : 'tu link de pago';
   const un = lead.unidadEnviada && lead.unidadGuia === g.slug && paso === 1 && require('./guias/unidad').de(lead);
-  if (un) return require('./guias/unidad').textoPregunta(un, `tu link de pago (${lleno})`);
-  if (paso === 1) return `${lead.muestraEnviada || lead.paginasMuestra ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${lleno}).`;
-  if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
-  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(enMxn(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío el link.`;
-  return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${montoTexto(g, tel, precioGuia(g, { intlDescuento: true }, tel))} en lugar de ${lleno}.\n\nResponde *SÍ* y te envío el link con ese precio 🎁`;
+  if (un) return require('./guias/unidad').textoPregunta(un, `${datos} (${lleno})`);
+  if (paso === 1) return `${lead.muestraEnviada || lead.paginasMuestra ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso ${datos} (${lleno}).`;
+  if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso ${cta ? 'los datos de pago' : 'el link'}? Responde *SÍ*.`;
+  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(enMxn(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío ${cta ? 'los datos de pago' : 'el link'}.`;
+  return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${montoTexto(g, tel, precioGuia(g, { intlDescuento: true }, tel))} en lugar de ${lleno}.\n\nResponde *SÍ* y te envío ${cta ? 'los datos' : 'el link'} con ese precio 🎁`;
 }
 function textoRescateGuia(tipo, g, phone) {
-  if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío tu link de pago para que te llegue la guía completa en PDF.`;
+  if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'tu link de pago'} para que te llegue la guía completa en PDF.`;
+  if (enMxn(g, phone) && cuentaMx()) return `¿Pudiste hacer el pago? 🙌 Si ya transferiste, mándame aquí la captura del comprobante. También puedes pagar ${metodosMx().includes('oxxo') ? 'en OXXO o ' : ''}con tarjeta en el link. Si algo no te salió, cuéntame y te ayudo.`;
   return `¿Pudiste abrir tu link de pago? 🙌 Se paga con ${textoMetodos(enMxn(g, phone))}, y la guía te llega por este chat apenas se confirme. Si tuviste algún problema, cuéntame y te ayudo por aquí.`;
 }
 function reglasIAGuia(phone, g, lead = {}) {
   const p = pais(phone);
   const mxn = enMxn(g, phone), loc = mxn ? metodosMx() : [];
-  const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
+  const cta = mxn && cuentaMx();
+  const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m) && !(m === 'spei' && cta)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
   return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : 'dólares'}.
-- Se paga con un link seguro: ${textoMetodos(mxn)}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') ? '' : 'transferencias, '}pesos colombianos ni COP.
-${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? '- El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja. Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n' : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: todo se paga dentro del link.
-- Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía su link.
+- ${cta ? 'Se paga por transferencia SPEI a nuestra cuenta (manda la captura y una persona confirma que entró antes de entregarle la guía) o con un link seguro (OXXO o tarjeta)' : `Se paga con un link seguro: ${textoMetodos(mxn)}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
+${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? '- El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja. Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n' : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: ${cta ? 'los manda el sistema. NUNCA digas que un pago ya entró o quedó confirmado: eso lo avisa el sistema' : 'todo se paga dentro del link'}.
+- Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía ${cta ? 'la cuenta y el link' : 'su link'}.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;
 }
 
@@ -457,6 +487,40 @@ function montar(app, flow) {
   });
 }
 
+// Comprobante de una transferencia SPEI: pedido PENDIENTE en el panel (el dueño lo aprueba cuando ve la plata) y texto para el cliente.
+// null = no es un comprobante de transferencia (foto, ticket de OXXO, pago con el link)
+async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}) {
+  const store = require('./store'), cmx = require('./comprobanteMx');
+  const c = cuentaMx(), lead = store.getLead(phone) || {}, g = guiaDe(phone, lead);
+  if (!c || !enMxn(g, phone)) return null;
+  const precio = precioGuia(g, lead, phone);
+  const j = await cmx.leer(buffer, mimeType);
+  const esperaba = lead.status === 'ESPERA_PAGO' || store.comprobantePendiente(phone);
+  if (j ? !j.es_comprobante || j.tipo === 'ticket_oxxo' || j.tipo === 'tarjeta' : !esperaba) return null;
+  const ref = String((j && j.referencia) || '').replace(/\s+/g, '').toUpperCase().slice(0, 40) || null;
+  const usado = !!ref && store.todosLosPedidos().some((o) => o.reference && String(o.reference).toUpperCase() === ref &&
+    !['DESCARTADO', 'RECHAZADO'].includes(o.status) && !(o.phone === phone && o.status === 'PENDIENTE'));
+  // Pago en dos partes: el segundo comprobante (otra clave) completa el que quedó corto
+  const prev = store.pedidosDeTelefono(phone).find((o) => o.status === 'PENDIENTE' && o.guia === g.slug && Number(o.montoMxn) > 0 && Number(o.montoMxn) < precio - 1 && ref && o.reference && o.reference !== ref);
+  if (prev && j && Number(j.monto) > 0) j.monto = Number(j.monto) + Number(prev.montoMxn);
+  const e = cmx.evaluar(j, { precio, clabe: c.clabe, repetida: usado });
+  const h = require('./ventas').horaColombia();
+  const cuando = h >= 7 && h < 21 ? 'en un rato' : 'mañana temprano';
+  store.marcarAtendido(phone, false);
+  if (e.estado === 'rechazada') return `Recibí tu captura 🙌 Ahí sale que la transferencia *no se completó*. Revisa en tu banco y, si la vuelves a hacer, mándame el nuevo comprobante.`;
+  const mxn = e.monto || precio;
+  const montoUsd = +(mxn / PAISES['52'].porUsd).toFixed(2);
+  const nota = !j ? 'no se pudo leer' : e.avisos.length ? e.avisos.join(' · ') : 'el valor y la cuenta coinciden';
+  store.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: Math.round(montoUsd * num(process.env.INTL_TASA_COP, 3430)), paymentMethod: 'SPEI',
+    moneda: 'USD', montoUsd, montoMxn: mxn, pais: 'MX', reference: ref, status: 'PENDIENTE', comprobanteUrl: url,
+    ocrData: { bank: (j && j.banco) || 'SPEI', amount: mxn, moneda: 'MXN', reference: ref || '', sender: (j && j.ordenante) || '',
+      reason: `Antes de aprobar, mira en tu cuenta de México que haya entrado. En la imagen: ${nota}.` },
+    notas: `Transferencia SPEI ${pesosMx(mxn)}${prev ? ' (en dos pagos)' : ''} · guía ${g.slug}${e.avisos.length ? ` · ${e.avisos.join(' · ')}` : ''}` });
+  if (e.otraCuenta) return `Recibí tu comprobante 🙌 La cuenta de destino que veo no coincide con la nuestra, que termina en *${c.clabe.slice(-4)}*. Una persona lo revisa ${cuando} y te confirma por aquí. ¿Me dices a qué cuenta la enviaste?`;
+  if (e.corto) return `Recibí tu comprobante 🙌 Veo un valor de *${pesosMx(e.monto)}* y la guía cuesta *${pesosMx(precio)}*. Una persona lo revisa ${cuando} y te confirma por aquí.`;
+  return `¡Recibí tu comprobante! 🙌 Estamos confirmando que el pago haya entrado. Apenas quede, te llega tu guía en PDF por este chat (${cuando}). No tienes que enviar nada más.`;
+}
+
 // Países con guías propias (26-dic: México). Un número de allá sin dato del anuncio recibe la lista de sus guías, no Moldes en dólares
 function paisConGuias(phone) {
   if (!activo()) return null;
@@ -470,7 +534,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

@@ -361,6 +361,11 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   - **Sanidad CBO** $10.000 → **$5.000/día** hasta enero ($79.149 desde su última venta, 20-dic).
   - **Regla nueva (`5d7fa82`):** la guía que ya vendió se pausa sola si gasta **$40.000 sin otra venta**, contados desde el día siguiente a la última. Va en `sinOtra` de `/api/topes`; está puesta en las 20 guías activas y en las que esperan en pausa. Reemplaza el tope de $120.000 de Wok. Sanidad no la tiene. Más cerca del tope: DJ ($34.075) y Electrónica ($30.840).
   - Desde el 20-dic: $1.457.660 de pauta y $1.429.000 vendidos; Guadua, Arepas y Apicultura dejaron ~$382.000 y lo demás se lo comió.
+- **27-dic tarde (aprobado por el dueño): México también paga por transferencia directa (SPEI) a la cuenta Littio del dueño.** Él confirmó que puede recibir pagos de varias personas.
+  - **Se enciende poniendo la CLABE en el panel** (Más → Configuración → "CLABE de México"); vacía, todo sigue por Whop. Una CLABE con un dígito mal no se guarda. **Nunca escribirla en el repo.**
+  - El bot manda la cuenta (y la CLABE sola en otro mensaje, para copiarla) y deja el link de Whop para OXXO y tarjeta. Si Whop falla, queda la transferencia.
+  - **No entrega solo:** lee el comprobante, compara valor, cuenta y clave de rastreo, y lo deja en "Pagos por verificar". El dueño mira en Littio que la plata entró y toca *Aprobar y entregar*. Cuando haya varios pagos sin problema, evaluar la entrega automática.
+  - Código: `src/comprobanteMx.js`, `cuentaMx` y `recibirComprobanteMx` en `src/internacional.js`. Prueba: `node scripts/test_spei.js`. Falta el primer pago real.
 - **27-dic ~11:35 a. m. (aprobado por el dueño): 4 fallas de los chats corregidas** (`5568afd`). Prueba: `node scripts/test_fallas_27dic.js`; repasado contra 13.766 mensajes reales.
   - **Plan ya hablado:** si en el chat quedaron en un plan ("lo que quedamos en 79"), las cuentas salen de ese plan y con ese precio (`planAcordado` en `src/ventas.js`). Un cliente de Sanidad pidió el de $79.900 y recibió las cuentas por $34.900. En 30 días cambia 10 de 289 cuentas de kits.
   - **"¿Ahí explican cómo llenar eso?"** ya no sale como nombre del negocio: recibe el ejemplo lleno y se le pide el nombre.

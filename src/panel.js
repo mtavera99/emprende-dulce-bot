@@ -689,13 +689,13 @@ function render(aviso = '', opciones = {}) {
                 ${p.comprobanteUrl ? `<img src="${esc(conToken(p.comprobanteUrl, tk))}" alt="Comprobante" loading="lazy"><span class="lupa">🔍 Ampliar</span>` : '📷 Sin imagen adjunta'}
               </div>
               <div style="min-width:0">
-                <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">${fmtCOP(p.amount)}</b></div>
+                <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">${p.montoMxn ? `$${esc(p.montoMxn)} MXN` : fmtCOP(p.amount)}</b></div>
                 <div class="chips">${chipProducto(prod, guia ? tituloGuia(guia) : '')}<span class="tag warn">Revisar</span></div>
                 <div class="meta" style="margin:6px 0 8px">Pedido <b>${esc(p.id)}</b> · ${hace(p.createdAt)}</div>
                 <div class="ocr">
                   <b>Lectura automática (OCR)</b><br>
                   ${p.ocrData ? `
-                    Banco: <b>${esc(p.ocrData.bank || 'Nequi / Bancolombia')}</b> · Monto leído: <b>${fmtCOP(p.ocrData.amount || 10000)}</b> · Ref: <b>${esc(p.ocrData.reference || 'Detectada')}</b>
+                    Banco: <b>${esc(p.ocrData.bank || 'Nequi / Bancolombia')}</b> · Monto leído: <b>${p.ocrData.moneda === 'MXN' ? `$${esc(p.ocrData.amount)} MXN` : fmtCOP(p.ocrData.amount || 10000)}</b>${p.ocrData.sender ? ` · De: <b>${esc(p.ocrData.sender)}</b>` : ''} · Ref: <b>${esc(p.ocrData.reference || 'Detectada')}</b>
                     ${p.ocrData.reason ? `<div class="meta" style="margin-top:4px">${esc(p.ocrData.reason)}</div>` : ''}
                   ` : '<i>El cliente anunció el pago o mandó una foto. Revisa la cuenta o la captura para confirmar el monto.</i>'}
                 </div>
@@ -895,6 +895,8 @@ function render(aviso = '', opciones = {}) {
           <div><label class="lbl">Titular de la cuenta</label><input type="text" name="nequiTitular" value="${esc(settings.nequiTitular)}"></div>
           <div><label class="lbl">Número Daviplata</label><input type="text" name="daviplataNumero" value="${esc(settings.daviplataNumero)}" inputmode="tel"></div>
           <div><label class="lbl">Llave / Bre-B / Transfiya</label><input type="text" name="llaveNumero" value="${esc(settings.llaveNumero || settings.nequiNumero)}"></div>
+          <div><label class="lbl">🇲🇽 CLABE de México (Littio, 18 números)</label><input type="text" name="clabeMx" value="${esc(settings.clabeMx || '')}" inputmode="numeric" autocomplete="off" placeholder="Vacía = solo link de pago"></div>
+          <div><label class="lbl">🇲🇽 Titular de la cuenta de México</label><input type="text" name="clabeTitularMx" value="${esc(settings.clabeTitularMx || settings.nequiTitular || '')}"></div>
           <div><label class="lbl">Línea de WhatsApp (bot)</label><input type="text" name="botWhatsApp" value="${esc(settings.botWhatsApp)}" inputmode="tel"></div>
           <div><label class="lbl">Producto si no viene de un anuncio</label>
             <select name="productoPorDefecto">

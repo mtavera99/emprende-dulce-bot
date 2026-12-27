@@ -265,22 +265,24 @@ function pideCuentaMx(texto) {
 }
 const textoAyudaPago = () => 'Qué pena la vuelta 🙏 No tienes que resolverlo solo: una persona del equipo te escribe por aquí y te ayuda paso a paso con el pago. Si puedes, mándame una captura de la pantalla donde te quedaste.';
 // Cuenta para transferir + (si hay link) OXXO y tarjeta. La CLABE sale además sola en otro mensaje, para copiarla con un toque.
-function textoCuentaMx(g, precio, url, medio = null) {
+// Un bloque con título por medio de pago (27-dic, orden tomado de AprendIA). Con medio 'spei' o sin link ni PayPal sale solo la cuenta.
+function textoCuentaMx(g, precio, url, medio = null, paypal = '') {
   const c = cuentaMx(), oxxo = metodosMx().includes('oxxo');
-  const datos = `🏦 *Por transferencia (SPEI):*\nCLABE: *${c.clabe}*\n` +
+  const cuenta = `🏦 *TRANSFERENCIA (SPEI)* — llega en minutos\n👉 CLABE: *${c.clabe}*\n` +
     (c.banco ? `Banco: *${c.banco}*${c.banco === 'STP' ? ' (en algunas apps sale como Cuenca)' : ''}\n` : '') +
     (c.tapado ? `A nombre de: ${c.tapado}\n` : '') + `Valor: *${pesosMx(precio)}*`;
-  const cierre = 'Cuando la hagas, mándame aquí la *captura del comprobante*, donde se vea el valor y a quién se la enviaste, y te llega tu guía en PDF 🙌';
-  if (medio === 'spei' || !url) return `¡Claro! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n${datos}\n\n${cierre}` +
+  const captura = 'mándame aquí la *captura del comprobante*, donde se vea el valor y a quién se la enviaste, y te llega tu *guía completa en PDF* 🙌';
+  if (medio === 'spei' || (!url && !paypal)) return `¡Claro! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n${cuenta}\n\n📸 Cuando la hagas, ${captura}` +
     (oxxo && url !== null ? '\n\nSi prefieres pagar en *OXXO*, dímelo y te paso los pasos.' : '');
-  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}* (pago único). Elige cómo pagar:\n\n${datos}\n${cierre}\n\n` +
-    `💳 *${oxxo ? 'En OXXO o con tarjeta' : 'Con tarjeta'}:*\n👉 ${url}\n` +
-    (oxxo ? 'Para OXXO, abre el link, elige *OXXO*, escribe tu correo, nombre y dirección, y toca *Pagar*: te sale la referencia para la caja. ' : '') +
-    'Con el link tu guía llega sola.';
+  const link = !url ? '' : `\n\n${oxxo ? '🏪 *OXXO O TARJETA*' : '💳 *TARJETA*'}\n👉 ${url}` +
+    (oxxo ? '\nPara OXXO: abre el link, elige *OXXO*, escribe tu correo, nombre y dirección, y toca *Pagar*. Te sale la referencia para la caja.' : '');
+  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${pesosMx(precio)}*, pago único\n\n✅ *Elige cómo pagar:*\n\n${cuenta}${link}` +
+    (paypal ? `\n\n🅿️ *PAYPAL*\n👉 ${paypal}` : '') +
+    `\n\n📸 *Si transfieres:* ${captura}\n⚡ *Si pagas con ${url && paypal ? 'el link o PayPal' : url ? 'el link' : 'PayPal'}:* tu guía te llega sola a este chat${oxxo && url ? ' (en OXXO puede tardar; guarda tu ticket)' : ''}.`;
 }
-function textoLinkGuia(phone, g, precio, url, medio = null) {
+function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '') {
   const mxn = enMxn(g, phone);
-  if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio);
+  if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal);
   const loc = mxn ? metodosMx() : [];
   if (medio && loc.includes(medio)) return `Claro 🙌 ${mxn && cuentaMx() ? 'En OXXO se paga con una referencia que te da el link' : `Aquí no hay un número de cuenta fijo: el link te da ${medio === 'spei' ? 'los datos para transferir' : 'tu propia referencia'}`}.\n\n` +
     `👉 ${url}\n\n${pasosMx(medio, precio)}\n\nTu guía te llega sola por este chat apenas se confirme${medio === 'oxxo' ? ' (en OXXO puede tardar; guarda tu ticket)' : ''}. Si te atoras en un paso, dime en cuál y te ayudo.`;

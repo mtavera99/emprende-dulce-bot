@@ -1784,7 +1784,7 @@ Sofía:`;
     if (medio) store.saveLead(phone, { intlPasos: medio });
     const pp = medio ? null : this.cobroPaypal(phone);
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio) + (pp ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     if (lead.capiIcProducto !== 'guias') {

@@ -72,6 +72,10 @@ const vendidos = (p) => store.pedidosDeTelefono(p).filter((o) => ['VERIFICADO', 
   red = await real(`${H}/pp/${k}`, { redirect: 'manual' }); u = new URL(red.headers.get('location')); check(u.searchParams.get('amount') === '149.00' && u.searchParams.get('currency_code') === 'MXN', 'cobra 149 pesos mexicanos');
   r = await t(p, 'mejor paypal'); check(token(r) === k && /\$149 MXN/.test(r) && !/Nequi|Colombia/.test(r), 'si lo pide, en pesos mexicanos');
   await aviso({ custom: k, mc_gross: '149.00', mc_currency: 'MXN' }); check(vendidos(p).length === 1 && vendidos(p)[0].montoMxn === 149 && /\/acceso\//.test(env.join('\n')), 'pago aprobado: se entrega');
+  store.updateSettings({ clabeMx: '032180000118359719', clabeTitularMx: 'Titular Prueba' });
+  p = '5215510000093'; await t(p, 'Hola', '12'); r = await t(p, 'La quiero');
+  check(/\*TRANSFERENCIA[\s\S]*\*OXXO O TARJETA\*|\*TRANSFERENCIA[\s\S]*\*TARJETA\*/.test(r) && /\*PAYPAL\*\n👉 \S+\/pp\//.test(r) && (r.match(/\/pp\//g) || []).length === 1, 'con CLABE: un bloque por medio y PayPal una sola vez', r);
+  store.updateSettings({ clabeMx: '' }); env = [];
 
   di('6. Kits con planes');
   p = '573150000009'; store.saveLead(p, { phone: p, producto: 'sanidad', productoFijado: true, pitchEnviado: true, step: 'PITCH' }); store.agregarMensaje(p, { from: 'bot', text: 'Hola', type: 'text' });

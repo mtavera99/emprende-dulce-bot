@@ -61,5 +61,14 @@ const NO = 'Te soy honesta: este plan es para negocios de alimentos y no trae re
   check(env.length === 1 && /No alcancé a reproducir/.test(env[0]), 'si no se puede oír, pide que lo escriba (una vez)');
   p = nuevo(); env = []; red = false; await flow.handleIncomingMessage(p, { type: 'audio', audio: { id: 'a3' } }); store.setPaused(p, true); red = true; await esperar(300); check(env.length === 0, 'chat en pausa: no escribe');
   p = nuevo(); store.saveLead(p, { step: 'MUESTRA_ENVIADA', muestraEnviada: true }); env = []; red = false; await flow.handleIncomingMessage(p, { type: 'text', text: { body: '¿Qué trae el plan?' } }); red = true; await esperar(400); check(env.length === 1, 'texto con la red caída: también recibe respuesta');
+  console.log('4. "Gracias" después de las cuentas');
+  const conCuentas = async (d) => { const x = nuevo(); store.saveLead(x, { step: 'MUESTRA_ENVIADA', muestraEnviada: true, ...d }); await t(x, 'Quiero pagar, ¿a qué número?'); return x; };
+  for (const g of ['Gracias', 'Muchas gracias', 'Gracias por la información', 'Ok gracias', 'Listo, muchas gracias', 'Ok', 'Listo', 'Vale']) {
+    p = await conCuentas(); IA = 'RESPUESTA IA'; r = await t(p, g); console.log('    ', g, '→', r.replace(/\n/g, ' ').slice(0, 110));
+    if (/gracias/i.test(g)) check(/comprobante/.test(r) && !/datos de pago|elegir el plan|MUESTRA\*/.test(r) && !cuentas(r), `"${g}": queda pendiente del comprobante`);
+  }
+  p = await conCuentas(); await t(p, 'Gracias'); r = await t(p, 'Gracias'); check(r === '', 'segundo "Gracias" seguido: no repite');
+  p = await conCuentas(); r = await t(p, 'Buenas tardes'); check(/cuentas están más arriba/.test(r), 'saludo: recuerda dónde están las cuentas');
+  p = nuevo(); store.saveLead(p, { step: 'MUESTRA_ENVIADA', muestraEnviada: true }); r = await t(p, 'Gracias'); check(/plan \*1\*/.test(r), 'sin cuentas todavía: sigue ofreciendo como antes');
   console.log(mal ? `\n${mal} fallas` : '\nTodo bien'); process.exit(mal ? 1 : 0);
 })();

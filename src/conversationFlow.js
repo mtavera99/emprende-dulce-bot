@@ -1063,7 +1063,18 @@ class ConversationFlow {
     const nt = ventas.normalizar(text);
     if (lead.step === 'BOTONES_ENVIADOS' && /^(1|uno|comprar|comprar ahora|comprar \d+|quiero comprar)$/.test(nt)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
     if (lead.step === 'BOTONES_ENVIADOS' && /^(2|dos)$/.test(nt)) return await this.enviarMuestra(phone, producto);
-    if (/^(buen(os|as) (dias|tardes|noches)|hola|bien gracias|muchas gracias|gracias)( por la info(rmacion)?)?$/.test(nt)) {
+    const graciasConCuentas = lead.status === 'ESPERA_PAGO' && /\bgracias\b/.test(nt) && ventas.esDespedida(text) && !ventas.esRechazo(text);
+    if (graciasConCuentas || /^(buen(os|as) (dias|tardes|noches)|hola|bien gracias|muchas gracias|gracias)( por la info(rmacion)?)?$/.test(nt)) {
+      // 26-dic: ya tiene las cuentas: antes le ofrecía otra vez los datos de pago o los planes (22 veces en un mes)
+      if (lead.status === 'ESPERA_PAGO' && !lead.noLeSirve) {
+        const saluda = /^(buen(os|as) (dias|tardes|noches)|hola)/.test(nt);
+        const exterior = internacional.esInternacional(phone, producto, lead);
+        const texto = saluda ? (exterior ? '¡Hola! 🙌 Tu link de pago está más arriba en este chat 👆 Cuéntame, ¿te quedó alguna duda?' : '¡Hola! 🙌 Las cuentas están más arriba en este chat 👆 Cuéntame, ¿te quedó alguna duda o pudiste hacer la transferencia?')
+          : (exterior ? '¡Con mucho gusto! 🙌 Apenas se confirme tu pago te llega todo por aquí. Si tienes alguna duda, me escribes.' : '¡Con mucho gusto! 🙌 Quedo pendiente de tu comprobante: apenas me lo mandes te llega todo por aquí. Si tienes alguna duda, me escribes.');
+        const ultimo = this.ultimoDelBot(phone);
+        if (ultimo && ultimo.text === texto) return;
+        return await this.decir(phone, texto);
+      }
       const cta = ['sanidad', 'bioseguridad', 'turismo', 'drogueria', 'odontologia', 'fotomultas', 'arriendos', 'asambleas', 'bomberos'].includes(producto)
         ? `¿Quieres generar gratis tu muestra en el enlace o elegir el plan *1* (Personalizado) o *2* (Blindaje/Llave)? ${producto === 'fotomultas' ? '🚗' : producto === 'arriendos' ? '🏠' : producto === 'asambleas' ? '🏢' : producto === 'bomberos' ? '🧯' : producto === 'odontologia' ? '🦷' : producto === 'drogueria' ? '💊' : producto === 'turismo' ? '🏡' : producto === 'bioseguridad' ? '💈' : '📋'}`
         : `Si quieres ver una muestra gratis escribe *MUESTRA*, o dime si te paso los datos de pago 😊`;

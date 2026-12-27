@@ -1686,6 +1686,16 @@ Sofía:`;
     }
     const n = ventas.normalizar(text);
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
+    // 27-dic: México. Se enredó con el link, o pide por segunda vez una cuenta: lo ayuda una persona (aviso 🙋 en el panel).
+    // Si solo pregunta por OXXO, SPEI o "la cuenta", recibe su link con los pasos de ese medio.
+    const gi = internacional.guiaDe(phone, lead);
+    if (internacional.enMxn(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
+      const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
+      const medio = internacional.pideMedioMx(text, conLink);
+      if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
+      if (medio && lead.intlPasos !== medio && internacional.metodosMx().includes(medio)) return await this.enviarLinkGuiaIntl(phone, medio);
+      if (!conLink && internacional.pideCuentaMx(text)) return await this.enviarLinkGuiaIntl(phone);
+    }
     // 27-dic: "Sí" a "¿Quieres ver primero una muestra gratis?" es para la muestra (antes salía el link de pago)
     if (!lead.muestraEnviada && lead.status !== 'ESPERA_PAGO' && ventas.ofrecioMuestraGratis((this.ultimoDelBot(phone) || {}).text || '') && ventas.aceptaMuestra(text)) return await this.enviarMuestraGuia(phone);
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
@@ -1693,7 +1703,7 @@ Sofía:`;
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');
   }
 
-  async enviarLinkGuiaIntl(phone) {
+  async enviarLinkGuiaIntl(phone, medio = null) {
     if (this.esComprador(phone, 'guias')) return await this.atenderComprador(phone, 'enlace');
     const lead = store.getLead(phone) || {};
     const g = internacional.guiaDe(phone, lead);
@@ -1706,7 +1716,8 @@ Sofía:`;
       return await this.decir(phone, `¡Perfecto! 🙌 En un momento te envío tu link de pago seguro por aquí.`);
     }
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
-    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url));
+    if (medio) store.saveLead(phone, { intlPasos: medio });
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio));
     if (lead.capiIcProducto !== 'guias') {
       store.saveLead(phone, { capiIcProducto: 'guias' });
       metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: link.moneda || 'USD', lead, producto: 'guias' }).catch(() => {});

@@ -224,13 +224,42 @@ function botonesGuia(g, lead = {}, phone = '') {
     ? [{ id: 'intl_guia', title: '✅ Sí, la quiero' }, { id: 'muestra', title: '📄 Ver más páginas' }]
     : [{ id: 'intl_guia', title: `💳 Comprar ${monto(g, phone, precioGuia(g, lead, phone))}`.slice(0, 20) }, { id: 'muestra', title: '🎁 Muestra gratis' }];
 }
-function textoLinkGuia(phone, g, precio, url) {
+// 27-dic: lo que de verdad pide el link de Whop en OXXO: correo, nombre y dirección, "Pagar", y ahí sale la referencia.
+// El primer cliente de México se fue porque esperaba un número de cuenta y no se le explicó.
+function pasosMx(medio, precio) {
+  return medio === 'spei'
+    ? `🏦 *Con SPEI:*\n1️⃣ Abre el link y elige *SPEI*\n2️⃣ Escribe tu correo, tu nombre y tu dirección, y toca *Pagar*\n3️⃣ Te salen los datos para transferir ${pesosMx(precio)} desde tu banco`
+    : `🏪 *En OXXO:*\n1️⃣ Abre el link y elige *OXXO*\n2️⃣ Escribe tu correo, tu nombre y tu dirección, y toca *Pagar*\n3️⃣ Te sale tu referencia: enséñala en la caja y paga ${pesosMx(precio)}`;
+}
+// ¿Pregunta por OXXO, SPEI o un número de cuenta? conLink: ya recibió el link, "la cuenta" a secas también cuenta
+function pideMedioMx(texto, conLink = false) {
+  const n = require('./ventas').normalizar(texto);
+  if (/\b(pague|deposite|transferi|ticket|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
+  if (/\boxx?o\b/.test(n)) return 'oxxo';
+  if (/\b(spei|clabe|transferencia|transferir)\b/.test(n)) return 'spei';
+  return conLink && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
+}
+// ¿Se enredó con el pago? (solo se mira cuando ya tiene el link)
+function seEnredaPagando(texto) {
+  const n = require('./ventas').normalizar(texto);
+  return /\b(enred\w*|complic\w*|confus\w*|no (me )?(sale|aparece|deja|abre|carga|funciona|sirve)|no (le )?entiend\w*|no entendi|no se como|no (es|son|esta) (nada )?practic\w*|no puedo (pagar|abrir|entrar|hacer)|(me )?(marca|sale|da) error)\b/.test(n) && !/\b(muestra|pdf|archivo|audio)\b/.test(n);
+}
+// "Por favor la cuenta", "número de cuenta": quiere pagar, aunque todavía no tenga el link
+function pideCuentaMx(texto) {
+  const n = require('./ventas').normalizar(texto);
+  return n.split(/\s+/).length <= 9 && /\b(la|su|una|de|numero|que) cuenta\b|^cuenta\b/.test(n) && !/\bcuenta (con|que)\b|\bpague\b/.test(n);
+}
+const textoAyudaPago = () => 'Qué pena la vuelta 🙏 No tienes que resolverlo solo: una persona del equipo te escribe por aquí y te ayuda paso a paso con el pago. Si puedes, mándame una captura de la pantalla donde te quedaste.';
+function textoLinkGuia(phone, g, precio, url, medio = null) {
   const mxn = enMxn(g, phone);
-  const oxxo = mxn && metodosMx().includes('oxxo');
+  const loc = mxn ? metodosMx() : [];
+  if (medio && loc.includes(medio)) return `Claro 🙌 Aquí no hay un número de cuenta fijo: el link te da ${medio === 'spei' ? 'los datos para transferir' : 'tu propia referencia'}.\n\n` +
+    `👉 ${url}\n\n${pasosMx(medio, precio)}\n\nTu guía te llega sola por este chat apenas se confirme${medio === 'oxxo' ? ' (en OXXO puede tardar; guarda tu ticket)' : ''}. Si te atoras en un paso, dime en cuál y te ayudo.`;
   return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por ${montoTexto(g, phone, precio)} (pago único).\n\n` +
     `👉 Paga aquí, es seguro: ${url}\n\n` +
-    `Puedes pagar con ${textoMetodos(mxn)}. Apenas se confirme el pago te llega por este chat tu guía en PDF y tu enlace personal 🙌` +
-    (oxxo ? `\n\n🏪 *Si pagas en OXXO:* elige OXXO en el link, enseña la referencia en la caja y guarda tu ticket. El pago en efectivo puede tardar en confirmarse; cuando entre, la guía te llega sola.` : '');
+    (loc.includes('oxxo')
+      ? `${pasosMx('oxxo', precio)}\n\n💳 También puedes con ${textoMetodos(mxn).replace('OXXO, ', '')}.\n\nTu guía en PDF te llega por este chat apenas se confirme el pago. En OXXO puede tardar: guarda tu ticket. Si te atoras en un paso, dime en cuál y te ayudo 🙌`
+      : `Puedes pagar con ${textoMetodos(mxn)}. Apenas se confirme el pago te llega por este chat tu guía en PDF y tu enlace personal 🙌`);
 }
 function textoDespuesMuestraGuia(phone, g, lead = {}) {
   return `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${require('./guias/catalogo').tamano(g) || 'todas las fichas'} así, por ${montoTexto(g, phone, precioGuia(g, lead, phone))}. ¿Te paso el link de pago? ${g.icono || '📘'}`;
@@ -253,7 +282,7 @@ function reglasIAGuia(phone, g, lead = {}) {
   const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
   return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : 'dólares'}.
 - Se paga con un link seguro: ${textoMetodos(mxn)}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') ? '' : 'transferencias, '}pesos colombianos ni COP.
-${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? '- El pago en OXXO se elige dentro del link y puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n' : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: todo se paga dentro del link.
+${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? '- El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja. Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n' : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: todo se paga dentro del link.
 - Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía su link.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;
 }
@@ -439,7 +468,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

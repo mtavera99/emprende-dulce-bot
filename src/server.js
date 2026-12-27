@@ -841,6 +841,23 @@ app.get('/api/diagnostico-errores', authPanel, (req, res) => {
   res.json({ errores: require('./whatsappService').errores });
 });
 
+// 27-dic: topes de gasto de las guías en prueba (src/topes.js). Solo pausa; nunca prende campañas
+app.get('/api/topes', authPanel, async (req, res) => {
+  const topes = require('./topes');
+  try {
+    if (String(req.query.ahora || '') === '1') await topes.vuelta();
+    res.set('Cache-Control', 'no-store').json(topes.resumen());
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/topes', authPanel, (req, res) => {
+  const topes = require('./topes');
+  const q = { ...req.query, ...(req.body || {}) };
+  try {
+    if (String(q.quitar || '') === '1') return res.json({ ok: true, quitadas: topes.quitar(q.campana) });
+    res.json({ ok: true, regla: topes.poner(q) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 // 20-dic: lo que encontró el vigilante (?ahora=1 corre una vuelta; ?desde=ms trae solo lo nuevo)
 app.get('/api/vigilante', authPanel, async (req, res) => {
   const vigilante = require('./vigilante');
@@ -980,6 +997,7 @@ app.listen(PORT, () => {
   // Iniciar motor de remarketing / seguimiento automático cada 5 minutos
   seguimiento.iniciarScheduler();
   require('./vigilante').iniciar();
+  require('./topes').iniciar();
   try { accesos.migrarVentas(); } catch (e) { console.error('[ACCESOS] Migración:', e.message); }
 });
 

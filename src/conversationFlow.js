@@ -10,6 +10,7 @@ const planes = require('./planes');
 const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
+const paypal = require('./paypal');
 const temas = require('./guias/temas');
 const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
@@ -771,6 +772,14 @@ class ConversationFlow {
     // B0. Contra entrega o envío físico: todo es digital (19-dic; antes la IA contestaba otra cosa)
     if (pitchYaEnviado && ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(false));
 
+    // 27-dic (dueño): pide PayPal, o dice que ya pagó con el link de PayPal (se confirma solo, no hace falta la captura)
+    if (pitchYaEnviado && paypal.listo() && !this.esComprador(phone, producto) && !aporte.esAporte(lead, phone) && !lead.esperaUpgrade && !store.comprobantePendiente(phone)) {
+      if (ventas.esAvisoPago(text) && lead.paypalAt && (paypal.pide(text) || (Date.now() - lead.paypalAt < 24 * 3600e3 && /\bya pague\b/.test(ventas.normalizar(text))))) {
+        return await this.decir(phone, '¡Gracias! 🙌 Si pagaste con *PayPal*, se confirma solo y tu compra te llega por este chat en 1 o 2 minutos. Si pagaste por otro medio, mándame aquí la captura del comprobante.');
+      }
+      if (paypal.pide(text)) return await this.enviarPaypal(phone);
+    }
+
     // 27-dic (dueño): "¿qué trae?", "el temario": le llega el índice completo de la guía como imagen
     if (producto === 'guias' && pitchYaEnviado && !this.esComprador(phone, 'guias') && !aporte.esAporte(lead, phone) && !store.comprobantePendiente(phone) && ventas.pideIndice(text)) {
       if (await this.enviarIndice(phone, { pedido: true })) return await this.decir(phone, this.textoTrasIndice(phone));
@@ -1455,7 +1464,7 @@ ${opciones.comprador ? '- El único enlace que puedes escribir es su enlace pers
 - No inventes datos de la empresa (ciudad, años, número de clientes) ni digas que hay un "sistema bancario".
 - Si preguntan por devolución de la plata: es un producto digital y no manejamos devoluciones; por eso puede revisar la muestra gratis antes de pagar. Si el archivo no le llega o no le abre, una persona del equipo se lo resuelve por aquí.
 - Si preguntan si eres un bot o piden hablar con una persona o un asesor, di con honestidad que eres la asistente virtual y que una persona del equipo revisa este chat y le responde por aquí. Nunca digas que eres una persona ni que respondes "en persona".
-- Nunca prometas escribir o llamar a una hora o día concretos ("a las 2 te escribo"): di que quedas pendiente y que te escriba cuando pueda.
+${paypal.listo() && !opciones.comprador && !opciones.aporte ? '- También recibimos PayPal: si pregunta por los medios de pago, menciónalo y dile que escriba *PayPal* para pasarle el link.\n' : ''}- Nunca prometas escribir o llamar a una hora o día concretos ("a las 2 te escribo"): di que quedas pendiente y que te escriba cuando pueda.
 ${intl && !opciones.comprador ? (producto === 'guias' ? internacional.reglasIAGuia(phone, internacional.guiaDe(phone, lead), lead) : internacional.reglasIA(phone, lead)) : reglasVenta}
 
 Conversación reciente:
@@ -1695,7 +1704,9 @@ Sofía:`;
     const planInfo = internacional.planes()[plan];
     store.saveLead(phone, { intlPlan: plan, plan: planInfo.planAcceso, status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(),
       rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
-    await this.decir(phone, internacional.textoLink(phone, plan, link.precio, link.url));
+    const pp = this.cobroPaypal(phone);
+    if (pp) store.saveLead(phone, { paypalAt: Date.now(), quierePaypal: false });
+    await this.decir(phone, internacional.textoLink(phone, plan, link.precio, link.url) + (pp ? `\n\n🅿️ ¿Prefieres *PayPal*? 👉 ${pp.url}` : ''));
     if (lead.capiIcProducto !== 'moldes') {
       store.saveLead(phone, { capiIcProducto: 'moldes' });
       metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: 'USD', lead, producto: 'moldes' }).catch(() => {});
@@ -1768,12 +1779,54 @@ Sofía:`;
     }
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
-    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio));
+    const pp = medio ? null : this.cobroPaypal(phone);
+    if (pp) store.saveLead(phone, { paypalAt: Date.now() });
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio) + (pp ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     if (lead.capiIcProducto !== 'guias') {
       store.saveLead(phone, { capiIcProducto: 'guias' });
       metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: link.moneda || 'USD', lead, producto: 'guias' }).catch(() => {});
     }
+  }
+
+  // Cobro de PayPal con el valor de este cliente: pesos mexicanos en México, dólares en los demás (PayPal no cobra en pesos colombianos)
+  cobroPaypal(phone, lead = store.getLead(phone) || {}) {
+    const producto = lead.producto;
+    if (!paypal.listo() || !producto) return null;
+    if (producto === 'guias') {
+      const g = require('./guias/catalogo').get(lead.guia);
+      if (!g) return null;
+      const intl = internacional.esInternacional(phone, 'guias', lead);
+      const cop = intl ? null : ventas.precioDe(lead);
+      return paypal.crear(phone, { producto, guia: g.slug, titulo: `Guía ${g.titulo} (PDF)`, cop,
+        ...(intl ? { monto: Number(internacional.precioGuia(g, lead, phone)), moneda: internacional.enMxn(g, phone) ? 'MXN' : 'USD' } : { monto: paypal.usdDe(cop), moneda: 'USD' }) });
+    }
+    if (lead.intl && internacional.esInternacional(phone, producto)) {
+      const pl = lead.intlPlan && internacional.planes()[lead.intlPlan];
+      return pl ? paypal.crear(phone, { producto, plan: pl.planAcceso, titulo: `Patrones PDF ${pl.nombre}`, monto: Number(internacional.precioPara(lead.intlPlan, lead)), moneda: 'USD' }) : null;
+    }
+    if (ventas.conPlanes(producto) && !lead.plan) return null;
+    const cop = ventas.precioDe(lead);
+    return paypal.crear(phone, { producto, plan: lead.plan || null, titulo: `${require('./productCatalog').infoProducto(producto).etiqueta || 'Material'} (PDF)`, cop, monto: paypal.usdDe(cop), moneda: 'USD' });
+  }
+
+  async enviarPaypal(phone) {
+    const lead = store.getLead(phone) || {}, producto = lead.producto;
+    const intl = internacional.esInternacional(phone, producto, lead);
+    const c = this.cobroPaypal(phone, lead);
+    if (!c) {
+      store.saveLead(phone, { quierePaypal: true });
+      if (intl && producto !== 'guias') return await this.enviarLinkIntl(phone, lead.intlPlan || null);
+      const planes = ventas.conPlanes(producto) ? ventas.preciosPlanes(!!lead.descuentoPlanes, producto).map((p) => `• *${p.nombre || p.id}*: ${ventas.cop(p.valor)}`).join('\n') : '';
+      return await this.decir(phone, `¡Claro que sí! 🙌 Puedes pagar con PayPal.${planes ? ` ¿Cuál plan quieres?\n\n${planes}` : ' ¿Te paso los datos?'}`);
+    }
+    store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', paypalAt: Date.now(), quierePaypal: false, rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
+    if (lead.capiIcProducto !== producto) {
+      store.saveLead(phone, { capiIcProducto: producto });
+      metaCapi.sendInitiateCheckout({ phone, value: c.monto, currency: c.moneda, lead, producto }).catch(() => {});
+    }
+    return await this.decir(phone, `¡Claro que sí! 🙌 Con PayPal son *${c.texto}*${intl ? '' : ` (${ventas.cop(ventas.precioDe(lead))} pesos; PayPal cobra en dólares)`}, pago único.\n\n👉 ${c.url}\n\n` +
+      `Apenas PayPal lo apruebe te llega tu compra por este chat, sin mandar captura.${intl ? '' : '\n\nSi PayPal no te deja pagar desde Colombia, escríbeme *cuentas* y te paso Nequi, Daviplata o Llave.'}`);
   }
 
   // ---------------------------------------------------------------- Guías PDF (src/guias/catalogo.js)
@@ -2051,7 +2104,12 @@ Sofía:`;
     // Link de pago con tarjeta/PSE (Wompi, Bold, Mercado Pago...) si está configurado en Render
     const linkPago = ventas.linkPago(lead.producto, lead.plan);
     // 16-dic (dueño): solo se avisa que hay tarjeta/PSE; el link se manda si el cliente lo pide
-    if (linkPago) textoPago += `\n\n💳 También recibimos *tarjeta de crédito, débito o PSE*: si lo prefieres, escríbeme *tarjeta* y te paso el link.`;
+    // 27-dic (dueño): también PayPal
+    const conPaypal = paypal.listo() && !lead.esperaUpgrade && !lead.esperaUpsell;
+    if (linkPago) textoPago += conPaypal
+      ? `\n\n💳 También recibimos *tarjeta de crédito, débito, PSE o PayPal*: si lo prefieres, escríbeme *tarjeta* o *PayPal* y te paso el link.`
+      : `\n\n💳 También recibimos *tarjeta de crédito, débito o PSE*: si lo prefieres, escríbeme *tarjeta* y te paso el link.`;
+    if (conPaypal && lead.quierePaypal && !sinPlan) return await this.enviarPaypal(phone);
     await this.decir(phone, textoPago);
     // QR de Nequi / Bre-B: se manda una sola vez por cliente, justo después de las cuentas
     const qr = ventas.qrPagoUrl();

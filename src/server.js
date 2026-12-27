@@ -21,7 +21,7 @@ const zipLector = require('./zipLector');
 const app = express();
 // rawBody: el webhook de Whop verifica la firma sobre los bytes exactos del cuerpo
 app.use(express.json({ limit: '10mb', verify: (req, _res, buf) => { if (req.url.startsWith('/webhooks/')) req.rawBody = buf; } }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb', verify: (req, _res, buf) => { if (req.url.startsWith('/webhooks/')) req.rawBody = buf; } })); // PayPal: el aviso se le devuelve tal cual
 
 const PORT = process.env.PORT || 3000;
 const VERIFY_TOKEN = process.env.META_VERIFY_TOKEN || 'lowticket_verify_token_2026';
@@ -300,6 +300,7 @@ require('./bomberos/rutas').montar(app, { alGuardar: (a, primera) => conversatio
 require('./kits').montar(app);
 // Webhook de Whop: pagos internacionales en dólares → venta + entrega automática por WhatsApp
 require('./internacional').montar(app, conversationFlow);
+require('./paypal').montar(app, conversationFlow); // /pp/:token y /webhooks/paypal
 // Recuperación de leads de la caída 2→5 dic (simulacro con GET; envío con POST ...&enviar=1)
 require('./recuperacion').montar(app, authPanel);
 
@@ -819,7 +820,9 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx, paypalComercio } = req.body;
+  const ppId = paypalComercio === undefined ? undefined : String(paypalComercio).trim().toUpperCase();
+  const ppMalo = !!ppId && !require('./paypal').comercioValido(ppId);
   // Cuenta de México (SPEI): vacía = apagada; una CLABE con un dígito mal no se guarda (la plata se iría a otra cuenta)
   const clabe = clabeMx === undefined ? undefined : String(clabeMx).replace(/[\s-]/g, '');
   const clabeMala = !!clabe && !require('./comprobanteMx').clabeValida(clabe);
@@ -838,9 +841,10 @@ app.post('/api/settings', authPanel, (req, res) => {
     botWhatsApp: botWhatsApp || undefined,
     clabeMx: clabeMala ? undefined : clabe,
     clabeTitularMx: clabeTitularMx || undefined,
+    paypalComercio: ppMalo ? undefined : ppId,
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'
   });
-  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(clabeMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);
+  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(ppMalo ? '⚠️ El ID de comercio de PayPal NO quedó guardado: son 13 letras y números. Lo demás sí se guardó.' : clabeMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);
 });
 
 // Toggle rápido de Auto-Entrega Leona (Modelo A)

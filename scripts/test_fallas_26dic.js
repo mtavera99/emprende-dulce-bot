@@ -90,6 +90,15 @@ const NO = 'Te soy honesta: este plan es para negocios de alimentos y no trae re
   r = await t(p, 'Envia muestra'); check(/doc Muestra/.test(r) && !/no me lleg/i.test(r), 'tercera vez: el PDF de nuevo, sin pedirle escribir la frase');
   r = await t(p, 'Envia muestra'); check(/persona del equipo/.test(r) && !!store.getLead(p).pidePersona, 'si insiste: aviso a una persona');
 
+  console.log('6b. "Sí" informal a la oferta de la muestra');
+  const seg = '[SEGUIMIENTO 1/4] 🍦 ¿Quieres ver antes unas páginas de *Paletas Prueba*? Escribe *MUESTRA* y te las envío gratis 🎁'; let z = 10;
+  const guia = (d) => { const x = '5731100009' + (z++); store.saveLead(x, { producto: 'guias', guia: 'paletas-prueba', productoFijado: true, pitchPendiente: false, step: 'SEGUIMIENTO_1', status: 'INTERESADO', ...d }); store.agregarMensaje(x, { from: 'bot', text: seg, type: 'text' }); return x; };
+  IA = '[ENVIAR_DATOS_PAGO]';
+  for (const x of ['Si por fa', 'Si', 'Sí por favor', 'Claro qe si quiero una', 'Yo deseo', 'Si me gustaría.', 'Xfa']) { r = await t(guia(), x); check(/doc Muestra/.test(r) && !cuentas(r), `"${x}": manda la muestra`); }
+  r = await t(guia({ step: 'DATOS_OFRECIDOS' }), 'Si por fa'); check(/doc Muestra/.test(r) && !cuentas(r), 'aunque antes se le ofrecieron los datos');
+  for (const x of ['Deseo hablar con alguien', 'Quiero moldes de ropa deportiva', 'Sí, buenas, para requisitos para carnicería', 'Ok gracias', 'Buenos días', 'Farmiscelanea']) check(!v.aceptaMuestra(x), `no es un sí a la muestra: "${x}"`);
+  for (const x of ['Quiero la guía', 'La kiero', 'Quiero comprarla', 'Si, ¿dónde pago?']) { r = await t(guia(), x); check(cuentas(r), `"${x}": manda las cuentas`); }
+
   console.log('7. Exportación y pauta');
   const ex = require(R + 'exportarChats'), txt = await ex.exportarTexto({ dias: 1 });
   check(/CHAT 01/.test(txt) && !/\+?573110000/.test(txt), 'exporta sin teléfonos completos');

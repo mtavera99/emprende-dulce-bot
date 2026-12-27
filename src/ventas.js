@@ -1321,6 +1321,22 @@ function esPedidoPago(texto) {
 }
 
 // La última pregunta del bot fue si le pasa los datos de pago ("¿Te los envío de una vez?", "¿Te paso los datos?")
+// Lo último que se le preguntó fue si quiere la muestra gratis (presentación o seguimientos)
+function ofrecioMuestraGratis(texto) {
+  const tx = String(texto || '');
+  return /Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis|muestra gratis\?|ver primero una muestra/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx);
+}
+// 26-dic: "Si por fa", "Claro qe si", "Yo deseo", "Si me gustaría": es un sí a la muestra aunque no esté en la lista de esAfirmacion
+function aceptaMuestra(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || /[?¿]/.test(String(texto)) || n.split(' ').length > 7 || esPedidoPago(texto) || esRechazo(texto) || esDespedida(texto) || /^no\b/.test(n)) return false;
+  if (/\b(compr\w*|pag\w*|guia|libro|completa|completo|la (quiero|kiero)|ya|despues|luego|manana|precio|valor|cuanto|nequi|daviplata|tarjeta)\b/.test(n)) return false;
+  if (esAfirmacion(texto)) return true;
+  // Todas las palabras tienen que ser de un "sí" ("deseo hablar con alguien" no lo es)
+  const EXTRA = /^(fa|fis|xfa|xfavor|plis|porfis|gustaria|gustaroa|deseo|quesi|que|qe|q|unas?|es[ae]s?|recibir|resibir|ver|verla|verlas|mirar|primero|gratis|paginas?|hojas?|planilla|buen[oa]?s?|dias?|tardes|noches|envi\w*|embi\w*|enbi\w*|mand\w*|interesa|intereza|ibtereza|muy)$/;
+  const pal = n.split(' ');
+  return pal.some((w) => /^(si+|claro|quesi|dale|deseo|quiero|gustaria|gustaroa|fa|fis|xfa|xfavor|porfa\w*|favor|envi\w*|embi\w*|enbi\w*|mand\w*)$/.test(w)) && pal.every((w) => PALABRAS_SI.has(w) || EXTRA.test(w));
+}
 function ofreceDatosPago(texto) {
   const n = normalizar(texto);
   if (/nequi|daviplata/.test(n) && /\d{3} ?\d{3} ?\d{4}/.test(n)) return false; // ya trae las cuentas
@@ -1800,6 +1816,7 @@ function esSoporteDescarga(texto) {
 }
 
 module.exports = {
+  ofrecioMuestraGratis, aceptaMuestra,
   iaDiceNoSirve, iaDiceSiSirve, negocioSinAlimentos, esOkDeCierre, esFallaMedioPago, iaCreeMuestraEnviada,
   precioNormal, precioDescuento, precioDe, preciosPlanes, textoPlanes, cop, planesDe, conPlanes, enlaceVistaPrevia, enHorarioSilencio, horaColombia,
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,

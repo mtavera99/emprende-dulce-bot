@@ -1015,6 +1015,9 @@ class ConversationFlow {
       store.marcarAtendido(phone, true);
       return;
     }
+    // 26-dic: "Si por fa" a "¿Quieres ver antes unas páginas?" es para la muestra (antes la IA mandaba las cuentas)
+    if (pitchYaEnviado && !lead.muestraEnviada && lead.step !== 'DATOS_PAGO_ENVIADOS' && lead.status !== 'ESPERA_PAGO' && !store.comprobantePendiente(phone)
+      && ultBot && ventas.ofrecioMuestraGratis(ultBot.text) && ventas.aceptaMuestra(text)) return await this.enviarMuestra(phone, producto);
     const ofrecioDatos = lead.step === 'DATOS_OFRECIDOS' || (ultBot && ventas.ofreceDatosPago(ultBot.text || ''));
     if (pitchYaEnviado && ofrecioDatos && ventas.aceptaDatosPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
 
@@ -1090,7 +1093,7 @@ class ConversationFlow {
         const ultM = this.ultimoDelBot(phone);
         const tx = (ultM && ultM.text) || '';
         // 21-dic: también "¿Quieres ver primero una muestra gratis?" de la presentación de la guía
-        if (/Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis|muestra gratis\?|ver primero una muestra/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return await this.enviarMuestra(phone, producto);
+        if (ventas.ofrecioMuestraGratis(tx)) return await this.enviarMuestra(phone, producto);
       }
       if (step === 'DATOS_PAGO_ENVIADOS') {
         const ult = this.ultimoDelBot(phone);

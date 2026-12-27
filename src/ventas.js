@@ -1145,6 +1145,9 @@ function textoSeguimientoGuias(paso, precio, lead) {
   const g = lead.guia && require('./guias/catalogo').get(lead.guia);
   const titulo = g ? g.titulo : 'la guía';
   const e = (g && g.icono) || '📘';
+  // 27-dic: recibió la unidad gratis: se le pregunta si le sirvió, no por la muestra ni por la transferencia
+  const un = lead.unidadEnviada && lead.unidadGuia === lead.guia && lead.status !== 'ESPERA_PAGO' ? require('./guias/unidad') : null;
+  if (un && un.de(lead) && paso <= 2) return paso === 1 ? un.textoPregunta(un.de(lead), 'los datos de pago') : `¿Te quedó alguna duda de *${titulo}*? ${e} Pregúntame con confianza.\n\nSi quieres la guía completa, responde *sí* y te paso los datos de pago.`;
   // 17-dic: ya recibió las cuentas: no volver a ofrecer "te paso los datos"; se le recuerda pagar y mandar el comprobante
   if (lead.status === 'ESPERA_PAGO' && paso <= 3) {
     if (paso === 1) return `${e} ¿Pudiste hacer la transferencia para *${titulo}*? Si te quedó alguna duda antes de pagar, pregúntame por aquí 🙌\n\nCuando pagues, envíame la captura del comprobante y te llega al instante.`;
@@ -1566,7 +1569,24 @@ function esPideImagenes(texto) {
 // 19-dic: pregunta por pago contra entrega o envío físico (todo lo que se vende es digital)
 function esContraEntrega(texto) {
   const n = normalizar(texto);
-  return /\b(contra ?entrega|contra-entrega|pago (al|cuando) (recibir|reciba|llegue)|pagar (al|cuando) (recibir|reciba|llegue)|envios? (fisicos?|a domicilio)|hacen envios?)\b/.test(n);
+  return /\b(contra ?entrega|contra-entrega|pago (al|cuando) (recibir|reciba|llegue)(?! (a |al )?(la |mi |el )?(casa|pueblo|ciudad|quincena|sueldo|plata))|pagar (al|cuando) (recibir|reciba|llegue)(?! (a |al )?(la |mi |el )?(casa|pueblo|ciudad|quincena|sueldo|plata))|envios? (fisicos?|a domicilio)|hacen envios?)\b/.test(n);
+}
+
+// 27-dic: no quiere pagar por adelantado, o pide recibir primero ("no envío dinero adelantado", "mándeme la guía y yo le pago", "pago cuando me llegue")
+function pideRecibirPrimero(texto) {
+  if (esContraEntrega(texto)) return !/\b(envios? (fisicos?|a domicilio)|hacen envios?)\b/.test(normalizar(texto));
+  const n = normalizar(texto).replace(/[¿?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.split(' ').length > 60) return false;
+  const PAGO = '(pag\\w+|plata|platica|dinero|consign\\w+|transfer\\w+|transfier\\w+|cancel\\w+)';
+  if (new RegExp(`\\b${PAGO}\\b.{0,40}\\b(adelantad[oa]s?|adelanto|anticipad[oa]s?)\\b`).test(n) || new RegExp(`\\b(por adelantado|por adelanto|anticipadamente)\\b.{0,30}\\b${PAGO}\\b`).test(n)) return true;
+  if (/\b(pago|pagaria|pagare|cancelo|consigno|transfiero|le pago|te pago) (al|cuando|apenas|una vez|despues de|despues que) (ya )?(me |lo |la )?(recib\w+|llegu?e\w*|llega|tenga|tenerl[oa])\b(?! (a |al )?(la |mi |el )?(casa|pueblo|ciudad|quincena|sueldo|plata|pago))/.test(n)) return true;
+  if (/\b(primero (tengo que|debo|hay que|toca|me toca|yo) (pag\w+|consign\w+|transf\w+)|(debo|tengo que|hay que|toca) (pag\w+|consign\w+|transf\w+) primero)\b/.test(n)) return true;
+  if (/\bsi (me |usted |tu )?(la |lo |me la |me lo )?(envia|manda)s?( (la guia|el libro|primero|\w?rimero|usted))? (yo |ya |ahi )?(se la|se lo|te|le|la|lo) (pago|consigno|cancelo)\b/.test(n)) return true;
+  // Pide que le manden primero: no cuenta si lo que pide son las cuentas, la muestra o información
+  if (/\b(cuentas?|datos|numeros?|nequi|daviplata|llave|qr|link|enlace|muestras?|prueba|info|informacion|fotos?|imagen|imagenes|video|audio|precio)\b/.test(n)) return false;
+  const MANDA = '(mand[ae]\\w*|envi[ae]\\w*|pas[ae]m?e?l?[oa]?)', LUEGO = '(luego|despues|ahi si|ahi|entonces|ya|y yo|yo|le|te)';
+  if (new RegExp(`\\bprimero (me |que me |usted |tu )?(la |lo |me )?${MANDA}\\b`).test(n) || new RegExp(`\\b${MANDA} (\\w+ ){0,3}primero\\b`).test(n)) return true;
+  return new RegExp(`\\b${MANDA} (\\w+ ){0,6}(y|e|i|luego|despues)( ${LUEGO}){0,3} (me |le |la |lo )?(pago|pagaria|consigno|consignar|transfiero|cancelo)\\b`).test(n);
 }
 
 // 19-dic: el bot promete que una persona escribe, responde o revisa el chat (no cuenta si es condicional: "si algo no te abre, una persona te ayuda")
@@ -1887,5 +1907,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

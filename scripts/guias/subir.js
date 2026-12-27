@@ -53,6 +53,11 @@ if (!process.argv.includes('--solo-info')) {
     execFileSync('python3', [path.join(__dirname, 'vistas.py'), path.join(out, `${slug}_muestra.pdf`), tmp]);
     for (const i of [1, 2, 3]) if (fs.existsSync(path.join(tmp, `vista${i}.jpg`))) subir(`vista${i}.jpg`, path.join(tmp, `vista${i}.jpg`));
   } catch (e) { console.warn('Sin imágenes de la muestra:', e.message); }
+  // Unidad completa gratis para quien no quiere pagar por adelantado (src/guias/unidad.js)
+  try {
+    execFileSync('python3', [path.join(__dirname, 'unidad.py'), path.join(out, `${slug}.pdf`), path.join(tmp, 'unidad.pdf'), path.join(raiz, `${slug}.json`)]);
+    subir('unidad.pdf', path.join(tmp, 'unidad.pdf'));
+  } catch (e) { console.warn('Sin unidad gratis:', e.message); }
   const portada = ['png', 'jpg'].map((e) => path.join(raiz, 'img', slug, `ficha_portada.${e}`)).find((f) => fs.existsSync(f));
   if (portada) {
     const jpg = path.join(tmp, 'portada.jpg');

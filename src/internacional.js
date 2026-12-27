@@ -267,6 +267,8 @@ function textoDespuesMuestraGuia(phone, g, lead = {}) {
 function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   const tel = phone || lead.phone;
   const lleno = monto(g, tel, precioGuia(g, {}, tel));
+  const un = lead.unidadEnviada && lead.unidadGuia === g.slug && paso === 1 && require('./guias/unidad').de(lead);
+  if (un) return require('./guias/unidad').textoPregunta(un, `tu link de pago (${lleno})`);
   if (paso === 1) return `${lead.muestraEnviada || lead.paginasMuestra ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso tu link de pago (${lleno}).`;
   if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso el link? Responde *SÍ*.`;
   if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(enMxn(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío el link.`;
@@ -468,7 +470,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

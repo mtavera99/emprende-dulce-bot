@@ -287,7 +287,9 @@ async function _ejecutarRescate15(ahora = Date.now()) {
         continue;
       }
       if (r.tipo === 'pide_datos' && ik && ik.soloNombre && !lead.abNombre) store.saveLead(phone, { abNombre: 'control' });
-      const texto = ventas.textoRescate(r.tipo, lead.producto, { ...lead, phone });
+      const un = r.tipo === 'unidad' && require('./guias/unidad').de(lead);
+      if (r.tipo === 'unidad' && !un) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
+      const texto = un ? require('./guias/unidad').textoPregunta(un, internacional.esInternacional(phone, 'guias', lead) ? 'tu link de pago' : 'los datos de pago') : ventas.textoRescate(r.tipo, lead.producto, { ...lead, phone });
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RESCATE 15 MIN] ${texto}`, type: 'text' });
       store.saveLead(phone, { rescate: { ...r, enviado: true }, rescateEnviadoAt: ahora });

@@ -621,6 +621,12 @@ app.get('/api/guias', authPanel, (req, res) => {
   res.json(cat.listaTodas().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), pais: g.pais || null, mxn: g.mxn || null, usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
     archivos: cat.ARCHIVOS.filter((a) => cat.existe(g.slug, a)) })));
 });
+// 27-dic: unidad gratis a quien no paga por adelantado: cuántos la recibieron y cuántos compraron después (sin datos de clientes)
+app.get('/api/diagnostico-unidad', authPanel, (req, res) => {
+  const ls = store.getAllLeads().filter((l) => l.unidadEnviada);
+  const compro = (l) => !!store.compradorDe(l.phone, 'guias') && (l.unidadGuia === l.guia);
+  res.json({ recibieron: ls.length, compraron: ls.filter(compro).length, detalle: ls.sort((a, b) => b.unidadEnviada - a.unidadEnviada).slice(0, 60).map((l) => ({ at: new Date(l.unidadEnviada).toISOString(), guia: l.unidadGuia, compro: compro(l) })) });
+});
 // Prueba del link de pago de una guía para afuera (no le escribe a nadie)
 app.post('/api/guias-link-prueba/:slug', authPanel, async (req, res) => {
   try { res.json({ ok: true, ...(await require('./internacional').linkPrueba(req.params.slug)) }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
@@ -628,7 +634,7 @@ app.post('/api/guias-link-prueba/:slug', authPanel, async (req, res) => {
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
 app.get('/guias/:slug/:archivo', (req, res) => {
   const cat = require('./guias/catalogo');
-  if (!['portada.jpg', 'muestra.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
+  if (!['portada.jpg', 'muestra.pdf', 'unidad.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
   const f = cat.ruta(req.params.slug, req.params.archivo);
   if (!f || !fs.existsSync(f)) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=3600');

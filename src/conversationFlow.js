@@ -11,6 +11,7 @@ const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
 const temas = require('./guias/temas');
+const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
 const entregas = require('./entregas');
 const aporte = require('./aporte');
@@ -762,6 +763,11 @@ class ConversationFlow {
     if (lead.optOut && /^((ok\w*|vale|listo|gracias|muchas|mil|bueno|dale|bendiciones|amen|igualmente|feliz|buen|dia|tarde|noche|que|este|bien)\s*)*$/.test(ventas.normalizar(text) || '')) return null;
     if (lead.optOut) store.saveLead(phone, { optOut: false });
 
+    // 27-dic (dueño): no quiere pagar por adelantado → una unidad completa gratis (guías) o las pruebas de entrega; nunca las cuentas
+    if (pitchYaEnviado && !store.comprobantePendiente(phone) && ventas.pideRecibirPrimero(text)) {
+      if (producto === 'guias' && unidadGratis.de(lead)) return await this.enviarUnidadGratis(phone);
+      if (!ventas.esContraEntrega(text)) return await this.responderDesconfianza(phone, producto);
+    }
     // B0. Contra entrega o envío físico: todo es digital (19-dic; antes la IA contestaba otra cosa)
     if (pitchYaEnviado && ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(false));
 
@@ -1698,6 +1704,8 @@ Sofía:`;
       return await this.enviarPitchGuia(phone);
     }
     const n = ventas.normalizar(text);
+    // 27-dic: "Ok" a una despedida ("cuando quieras el resto me escribes") no pide el link, igual que en Colombia
+    if (ventas.esOkDeCierre(text, (this.ultimoDelBot(phone) || {}).text || '')) { store.marcarAtendido(phone, true); return; }
     if (ventas.esPedidoMuestra(text) || /^(muestra|la muestra|muestra gratis)$/.test(n)) return await this.enviarMuestraGuia(phone);
     // 27-dic: "Las dos cosas" a "¿la quieres ya o prefieres ver la muestra?": salen la muestra y el link (antes solo el link)
     if (!lead.muestraEnviada && ventas.pideMuestraYCuentas(text, (this.ultimoDelBot(phone) || {}).text || '')) {
@@ -1817,6 +1825,26 @@ Sofía:`;
     const rM = await this.decir(phone, `Ahí tienes la muestra 👆 con la portada y las primeras fichas.\n\nLa guía completa trae ${cat.tamano(g) || 'todas las fichas'} así, por *${ventas.cop(ventas.precioDe(store.getLead(phone)))}*. ¿Te paso los datos de pago? ${g.icono || '📘'}`);
     await this.audioMuestra(phone);
     return rM;
+  }
+
+  // 27-dic: una sola vez por cliente; después se le recuerda que ya la tiene
+  async enviarUnidadGratis(phone) {
+    const lead = store.getLead(phone) || {};
+    const u = unidadGratis.de(lead);
+    const intl = internacional.esInternacional(phone, 'guias', lead);
+    const monto = intl ? internacional.montoTexto(u.g, phone, internacional.precioGuia(u.g, lead, phone)) : `*${ventas.cop(ventas.precioDe(lead))}*`;
+    if (lead.unidadEnviada) {
+      if (lead.unidadGuia !== lead.guia) return await this.responderDesconfianza(phone, 'guias');
+      return await this.decir(phone, unidadGratis.textoYaEnviada(u, monto, !intl && !!ventas.linkPago('guias')));
+    }
+    await this.decir(phone, unidadGratis.textoIntro());
+    const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${u.g.slug}/unidad.pdf`, nombre: `Unidad gratis - ${u.titulo || u.g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Unidad completa, gratis' });
+    if (!ok) return await this.decir(phone, 'No pude enviarte el archivo en este momento 🙏 Escríbeme *mándame primero* en un minuto y te lo mando.');
+    // Si ya recibió casi todos los seguimientos, la pregunta "¿te sirvió?" sale a los ~45 min; si no, la hace el siguiente seguimiento
+    const pregunta = (lead.seguimientosEnviados || 0) >= 2 ? { rescate: { tipo: 'unidad', at: Date.now() + 30 * 60e3, enviado: false }, rescateEnviadoAt: null } : { rescate: null };
+    store.saveLead(phone, { unidadEnviada: Date.now(), unidadGuia: lead.guia, muestraEnviada: true, muestraEnviadaAt: Date.now(), step: 'MUESTRA_ENVIADA', status: 'INTERESADO', ...pregunta });
+    if (process.env.TARJETAS_ACTIVAS !== '0') await this.enviarTarjetasEntrega(phone, 2);
+    return await this.decir(phone, unidadGratis.textoFinal(u, monto));
   }
 
   textoContraEntrega(yaLaTiene) {

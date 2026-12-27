@@ -13,7 +13,7 @@ const path = require('path');
 const store = require('../store');
 
 const DIR = path.join(store.dataDir(), 'guias');
-const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'];
+const ARCHIVOS = ['info.json', 'guia.pdf', 'muestra.pdf', 'portada.jpg', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg', 'unidad.pdf'];
 
 // Ediciones de otro país (26-dic): info.json con "pais":"MX" y "base":"<slug de la guía colombiana>". Solo se llega a ellas por su
 // anuncio o desde un número de ese país: lista() no las trae, así un cliente de Colombia nunca las ve (ni en textos, ni en la lista

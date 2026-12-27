@@ -113,4 +113,12 @@ Antes de escalar: los cobros de ejemplo de Baterías son estimados (diagnóstico
 - **WhatsApp en todos.** Biblioteca de anuncios, búsqueda "aprendia.shop": México 210 anuncios leídos de ~1.800, Perú 30 de ~1.600, Venezuela 30 de ~930, Bolivia 30 de ~810. Los 300 tienen el botón "Enviar mensaje de WhatsApp" al mismo número de EE. UU. que usan en Colombia. En EE. UU., España y Alemania no se vieron anuncios suyos en la muestra leída.
 - **La página es secundaria:** el texto del anuncio trae el enlace, pero 9 de 14 enlaces de anuncios de México probados daban "Página no encontrada".
 - Cuando abre, la página ofrece "Pagar online" (Stripe), PayPal y "Prefiero WhatsApp". No se vio Whop, OXXO, SPEI ni Yape; Stripe muestra sus medios en el paso siguiente, que no se abrió (y desde Colombia podría mostrar otros).
-- **Sin saber:** qué medios de pago dan por WhatsApp en México, Perú, Venezuela y Bolivia (en Colombia: Nequi, Bancolombia, Bre-B y PayPal). No se les escribió.
+
+### Compra de prueba por WhatsApp (27-dic, 1:00 a 1:08 p. m., pedida por el dueño, sin pagar)
+Se les escribió desde el WhatsApp de BikerPro (número de Colombia).
+- **Contesta un bot en menos de un minuto.** Orden: resumen de la guía, página de muestra en imagen, ficha con el precio tachado (61.900 → 31.900 pesos) y botón "Sí, la quiero", y luego los medios de pago con pasos. Mandó los medios aunque ya había dicho "te va a atender una persona".
+- **El país sale del número que escribe:** a un número de Colombia le dijo que no tiene la guía de Ejidos (que anuncia en México) ni la edición México de Estructuras.
+- **Medios en Colombia:** QR y cuenta para Nequi, Bancolombia, Bre-B, PayPal y tarjeta. La tarjeta va a la página de la guía con el país y el chat en el enlace, "conserva la oferta 7 días".
+- **Afuera (lo dijo su bot):** desde un número de Colombia ofrece PayPal o tarjeta; si la persona escribe desde un WhatsApp de México o Perú, "le damos cuentas locales en su moneda (SPEI/OXXO en México, Yape/Plin en Perú)". No se vieron esas cuentas: haría falta escribir desde un número de allá.
+- **Anuncios a página:** ninguno. Perú 1.350 leídos de ~1.600, todos con botón de WhatsApp; con los de México, Venezuela, Bolivia van 1.620.
+- **Para nosotros:** ellos dan una cuenta en el chat; nosotros mandamos un enlace de Whop donde hay que llenar correo, nombre y dirección. Es la diferencia más clara. Falta averiguar cómo recibir SPEI/OXXO y Yape sin vivir allá.

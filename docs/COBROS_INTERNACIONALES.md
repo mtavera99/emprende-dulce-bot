@@ -135,3 +135,27 @@ Pedido del dueño: cobrar en el chat, como AprendIA, sin que el cliente llene el
 - **Perú:** desde febrero de 2026 Yape manda plata directo a Nequi en Colombia, en minutos (hasta S/ 3.000 por envío; quien paga necesita Yape con DNI). Falta la comisión, el tipo de cambio y el mínimo.
 - AprendIA, al pedirle la cuenta para pagar por transferencia desde México, respondió "te va a atender una persona"; al cierre de esta nota no había mandado la cuenta.
 - Fuentes: https://intercom.help/littio/es/articles/16809508-cuenta-mxn-clabe-spei · https://littio.co/terms-and-conditions · https://littio.co/en/global-account · https://developer.paypal.com/oxxopay · https://gestion.pe/tu-dinero/yape-habilita-envio-de-dinero-a-nequi-en-colombia-los-pasos-a-seguir-noticia/
+
+## Estados Unidos (investigado el 27-dic-2026; nada encendido)
+**AprendIA no está en Estados Unidos.** Biblioteca de anuncios de Meta, 27-dic:
+- Su tienda `aprendia.shop` sale en ~5.600 anuncios activos en el mundo y en **0** en EE. UU. Tres de sus páginas grandes también dan 0 allá (una de ellas tiene ~300 en México) y su frase fija "70 páginas, 50 fichas" da 0.
+- Su WhatsApp empieza por +1 213 (EE. UU.), pero le vende a Latinoamérica.
+
+**Sí hay otros vendiendo guías en español que se ven allá:** "guía visual" ~710 anuncios, "en PDF" ~2.500, "fichas ilustradas" ~87.
+- Muchos parecen campañas para todos los países a la vez (textos de Argentina y Brasil, "opciones de pago en tu país"): no prueba que le estén vendiendo a EE. UU.
+- De 200 leídos con "en PDF", 165 arrancaron en noviembre y diciembre y solo ~16 van a WhatsApp; el resto, a página con pago por tarjeta o Hotmart.
+- Precios vistos: US$4,90, US$9,90, US$10 (manual de comandos eléctricos de 300 páginas, por WhatsApp), US$12 (VRF/VRV, por WhatsApp), US$20.
+- Temas: psicología, electricidad, aire acondicionado, música, cosmetología, seguridad privada, costura, Biblia.
+
+**Mercado:** 68 millones de hispanos (2024), 22,7 millones nacidos afuera; 56 % de los adultos hispanos usa WhatsApp y 70 % Facebook (Pew, 2026).
+**Costo:** el CPM de EE. UU. está entre US$10 y US$25 según la fuente, contra ~US$2 nuestro en Colombia: entre 5 y 10 veces más. Sin dato específico para hispanos. Estimado propio, sin probar: chat de 3.000 a 6.000 pesos; a US$9,99 habría que cerrar entre 9 y 18 de cada 100 chats (Colombia cierra ~3).
+
+**Cuenta Littio de EE. UU.:** sirve para recibir ACH y wire, no para cobrarle al cliente de una guía.
+- US$2,99 por cada pago recibido (30 % de una venta de US$9,99) y de 1 a 3 días hábiles. Zelle no aparece en su ayuda.
+- Recibe de terceros hasta US$4.000 cada 24 horas. Lead Bank, a nombre del titular de Littio.
+- Uso razonable: pasar a Littio, en un solo envío, lo que se junte en PayPal o Whop.
+- Cobro al cliente: PayPal y Whop (tarjeta, Cash App); los dos ya están en el bot.
+
+**WhatsApp:** Meta no entrega plantillas de marketing a números de EE. UU.; no nos afecta porque no usamos plantillas y todo va dentro de las 24 horas.
+
+**Propuesta:** todavía no. Orden: Colombia → México (falta la primera venta) → EE. UU. con una sola guía a US$14,99 o más, por PayPal o tarjeta y con tope. Candidatas: Instalaciones Eléctricas y Aire Acondicionado, con edición propia (norma NEC, 120/240 V, precios en dólares).

@@ -180,7 +180,7 @@ Misma búsqueda, 3 p. m., 492 anuncios leídos de ~500: **343 anuncios activos d
 | Docente (4 reels) | 33.964 | 0 |
 | Arepas (5 reels en campaña aparte) | 25.490 | 0 |
 | **Las 5 guías** | **223.655** | **141.700 (0,63)** |
-- La excepción es Sanidad: los reels Visita y Carpeta (ideas distintas a los anuncios originales) gastaron 478.314 y vendieron 728.100 (1,52); los originales, 388.549 y 259.500 (0,67).
+- La excepción es Sanidad: los reels Visita y Carpeta (ideas distintas a los anuncios originales) gastaron 478.314 y vendieron 728.100 (1,52); los originales, 388.649 y 259.500 (0,67).
 - AprendIA no renueva cada semana: deja quietas las que venden y a algunas les suma **1** anuncio entre 3 y 19 días después, sin quitar el anterior.
 - Para nosotros: 1 anuncio con otra idea a la vez, solo en guías con 3 ventas o más, dentro de su misma campaña y sin subir presupuesto; el control por anuncio lo saca a los 15.000 sin venta.
 

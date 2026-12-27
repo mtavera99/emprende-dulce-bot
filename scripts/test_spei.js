@@ -60,6 +60,7 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   p = await cliente(); t = await nuevo(p, btn('intl_guia'));
   check(t.includes(CLABE) && /TIT\*\*\* PRU\*\*\*/.test(t) && !/Titular Prueba/.test(t) && /\$149 MXN/.test(t) && /whop/.test(t) && /OXXO/.test(t), 'cuenta, titular tapado, valor y link para OXXO/tarjeta', t);
   check(t.split('\n---\n').pop() === CLABE, 'la CLABE sale sola al final para copiarla');
+  check(/El número que sigue es la CLABE para tu transferencia\.\* [^\n]*:$/.test(t.split('\n---\n').slice(-2)[0]), 'justo antes se explica qué es ese número');
   check(!/Nequi|Daviplata|US\$|COP/.test(t), 'sin medios de Colombia');
   t = await nuevo(p, txt('Ok')); check(/Quedo pendiente/.test(t) && !/whop/.test(t), '"Ok": no repite las cuentas', t);
   t = await nuevo(p, txt('me pasa la cuenta')); check(t.includes(CLABE) && !/whop/.test(t), '"la cuenta": solo la cuenta', t);

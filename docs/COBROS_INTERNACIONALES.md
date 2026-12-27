@@ -99,3 +99,12 @@ Biblioteca de anuncios, búsqueda exacta "aprendia.shop", ordenada por impresion
 - Precio: 149 MXN (tachado 289), último seguimiento 119 MXN. El bot cobra en MXN a números +52; el CAPI y el panel usan el valor convertido.
 - Probar que Whop cree el link sin escribirle a nadie: `POST /api/guias-link-prueba/<slug>`. Verificado el 26-dic con las 3 guías: "MXN 149". Falta un pago real.
 - Cada edición es una guía aparte (`<slug>-mx`, con `pais`, `base` y `mxn` en su JSON) y solo se les muestra a números de México. Se arma con `guias-privadas/herramientas/mexico/armar_mx.js <base> pdf|reel` y la campaña con `campana.js <slug>-mx --paises MX`.
+
+## México: Baterías de Litio y Electrónica Práctica (27-dic-2026), EN PAUSA
+Aprobado por el dueño: prepararlas y dejarlas en pausa. Edición México (127 V, 911, NOM-001-SEDE, NOM-161, Ley Federal de Protección al Consumidor art. 59, 60, 77 y 81), 60 páginas, 149 MXN, subidas a Render y link de Whop probado.
+| Guía (slug) | Campaña | Conjunto ($7.500/día) | Anuncios 9x16 / 1x1 |
+| :-- | :-- | :-- | :-- |
+| Baterías de Litio (`baterias-litio-mx`) | 120251057580510743 | 120251057580680743 | 120251057580870743 / 120251057580920743 |
+| Electrónica Práctica (`electronica-practica-mx`) | 120251057580460743 | 120251057580550743 | 120251057580840743 / 120251057580900743 |
+
+Antes de escalar: los cobros de ejemplo de Baterías son estimados (diagnóstico, cambio de BMS, mano de obra) y armar un pack nuevo con celdas sueltas (~6.100 MXN) sale más caro que una batería ya armada (~3.500); la guía lo dice. Encenderlas lo aprueba el dueño.

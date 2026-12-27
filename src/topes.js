@@ -4,9 +4,12 @@
 // Antes lo hacía un programa en el Mac: el 27-dic el Mac se durmió y 5 guías se pasaron ~14.500 pesos.
 // Cada TOPES_MIN (10) minutos: si una campaña con tope lo alcanza SIN ventas, se pausa. Nunca prende ni sube nada.
 //
-// Reglas en DATA_DIR/topes.json: { campana, tope, guia?, desde? } (desde: solo cuentan ventas posteriores a esa fecha).
+// 27-dic (aprobado por el dueño): sinOtra = la guía que YA vendió se pausa si gasta eso sin otra venta (40.000 pesos).
+// Se cuenta desde el día siguiente a la última venta, hora de Colombia.
+//
+// Reglas en DATA_DIR/topes.json: { campana, tope?, sinOtra?, guia?, desde? } (desde: solo cuentan ventas posteriores a esa fecha).
 //   GET  /api/topes[?ahora=1]                              reglas, últimos datos e historial
-//   POST /api/topes?campana=&tope=&guia=&desde=            crea o cambia una regla
+//   POST /api/topes?campana=&tope=&sinOtra=&guia=&desde=  crea o cambia una regla
 //   POST /api/topes?campana=&quitar=1                      la quita
 // Ante la duda no se pausa: si Meta falla o no hay ventas legibles, se espera a la siguiente vuelta.
 // TOPES_ACTIVO=0 lo apaga. Usa META_ADS_TOKEN.
@@ -29,15 +32,20 @@ function guardar(d) {
   fs.renameSync(tmp, archivo());
 }
 
-function poner({ campana, tope, guia, desde }) {
+function poner({ campana, tope, sinOtra, guia, desde }) {
   if (!/^\d{10,25}$/.test(String(campana || ''))) throw new Error('campana inválida');
-  const t = Number(tope);
-  if (!(t >= 1000 && t <= 1000000)) throw new Error('tope inválido (1.000 a 1.000.000 pesos)');
+  const valor = (v, n) => {
+    if (v === undefined || v === '') return null;
+    if (!(Number(v) >= 1000 && Number(v) <= 1000000)) throw new Error(`${n} inválido (1.000 a 1.000.000 pesos)`);
+    return Number(v);
+  };
+  const t = valor(tope, 'tope'), so = valor(sinOtra, 'sinOtra');
+  if (!t && !so) throw new Error('falta tope o sinOtra');
   if (guia && !/^[a-z0-9-]{2,60}$/.test(guia)) throw new Error('guia inválida');
   const ms = desde ? Date.parse(desde) : null;
   if (desde && !Number.isFinite(ms)) throw new Error('desde inválido');
   const d = leer();
-  const regla = { campana: String(campana), tope: t, ...(guia ? { guia } : {}), ...(ms ? { desde: ms } : {}) };
+  const regla = { campana: String(campana), ...(t ? { tope: t } : {}), ...(so ? { sinOtra: so } : {}), ...(guia ? { guia } : {}), ...(ms ? { desde: ms } : {}) };
   d.reglas = d.reglas.filter((r) => r.campana !== regla.campana).concat(regla);
   guardar(d);
   return regla;
@@ -63,14 +71,24 @@ async function meta(ruta, params = {}, metodo = 'GET') {
 }
 
 // Ventas de esa campaña: por el ID del anuncio que trajo al cliente o por la guía vendida
-function ventasDe(regla, anuncios, pedidos) {
+function pedidosDe(regla, anuncios, pedidos) {
   const ids = new Set(anuncios.map(String));
   return pedidos.filter((p) => {
     if (regla.desde && (p.verifiedAt || p.createdAt || 0) < regla.desde) return false;
     const o = p.origen || store.origenDeLead(store.getLead(p.phone)) || {};
     const enDetalle = String(o.detalle || '').match(/\d{12,}/g) || [];
     return (regla.guia && p.guia === regla.guia) || ids.has(String(o.adId || '')) || enDetalle.some((x) => ids.has(x));
-  }).length;
+  });
+}
+const ventasDe = (regla, anuncios, pedidos) => pedidosDe(regla, anuncios, pedidos).length;
+
+const dia = (ms) => new Date(ms - 5 * 3600e3).toISOString().slice(0, 10);
+const gastoDe = (i) => Math.round(Number(((i.data || [])[0] || {}).spend) || 0);
+// Gasto desde el día siguiente a la última venta (el día de la venta no se cuenta: Meta no lo parte por hora aquí)
+async function gastoDesde(campana, ultimaVenta) {
+  const since = dia(ultimaVenta + 864e5), until = dia(Date.now());
+  if (since > until) return 0;
+  return gastoDe(await meta(`${campana}/insights`, { fields: 'spend', time_range: JSON.stringify({ since, until }) }));
 }
 
 let ultima = { at: 0, datos: [], errores: [] };
@@ -86,16 +104,23 @@ async function _vuelta() {
     try {
       const c = await meta(r.campana, { fields: 'name,effective_status,ads.limit(100){id}' });
       const i = await meta(`${r.campana}/insights`, { fields: 'spend', date_preset: 'maximum' });
-      const gasto = Math.round(Number(((i.data || [])[0] || {}).spend) || 0);
-      const ventas = ventasDe(r, ((c.ads || {}).data || []).map((a) => a.id), pedidos);
+      const gasto = gastoDe(i);
+      const suyos = pedidosDe(r, ((c.ads || {}).data || []).map((a) => a.id), pedidos), ventas = suyos.length;
       const x = { campana: r.campana, nombre: c.name, estado: c.effective_status, gasto, tope: r.tope, ventas };
-      if (c.effective_status === 'ACTIVE' && gasto >= r.tope && ventas === 0) {
+      let motivo = r.tope && ventas === 0 && gasto >= r.tope ? 'sin venta' : '';
+      if (r.sinOtra && ventas > 0) {
+        const ult = Math.max(...suyos.map((p) => p.verifiedAt || p.createdAt || 0));
+        if (!ult) throw new Error('venta sin fecha: no se pausa');
+        Object.assign(x, { sinOtra: r.sinOtra, ultimaVenta: dia(ult), desdeUltima: await gastoDesde(r.campana, ult) });
+        if (x.desdeUltima >= r.sinOtra) motivo = `${x.desdeUltima} sin otra venta desde ${x.ultimaVenta}`;
+      }
+      if (c.effective_status === 'ACTIVE' && motivo) {
         await meta(r.campana, { status: 'PAUSED' }, 'POST');
         x.estado = 'PAUSED'; x.pausada = true;
         const y = leer();
-        y.historial = [{ at: Date.now(), campana: r.campana, nombre: c.name, gasto, tope: r.tope }].concat(y.historial).slice(0, 100);
+        y.historial = [{ at: Date.now(), campana: r.campana, nombre: c.name, gasto, tope: r.tope, motivo }].concat(y.historial).slice(0, 100);
         guardar(y);
-        console.log(`[TOPES] Pausada por tope sin venta: ${c.name} (${gasto} de ${r.tope})`);
+        console.log(`[TOPES] Pausada por tope: ${c.name} (gasto ${gasto}; ${motivo})`);
       }
       datos.push(x);
     } catch (e) { errores.push(`${r.campana}: ${e.message}`); }

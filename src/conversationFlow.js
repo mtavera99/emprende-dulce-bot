@@ -2168,6 +2168,7 @@ Sofía:`;
         let buf = img && img.buffer ? img.buffer : null;
         try { if (!buf && imageObj && imageObj.id) buf = (await waService.downloadMedia(imageObj.id)).buffer; } catch (e) { console.error('[SPEI] No se pudo bajar el comprobante:', e.message); }
         const r = await internacional.recibirComprobanteMx(phone, buf, { mimeType: (img && img.mimeType) || 'image/jpeg', url: img && img.url });
+        if (r && r.oxxo) return await require('./oxxo').entregarYa(r.oxxo, this);
         if (r && r.pedidoId) {
           store.aprobarPedido(r.pedidoId, { reference: r.ref, aprobadoPor: 'ia_spei_auto' });
           return await this.enviarEntregaProducto(phone, settings, { pedidoId: r.pedidoId, producto: 'guias' });

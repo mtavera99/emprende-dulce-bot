@@ -502,14 +502,14 @@ app.post('/api/pedidos/:id/entregar', authPanel, async (req, res) => {
   try { await oxxo.entregarYa(pedido, conversationFlow); volver('📦 Guía entregada. El pago sigue pendiente de acreditación'); } catch (e) { volver('Error: ' + e.message); }
 });
 
-// Anotar a mano un ticket de OXXO: { mxn, pagado (ms), imagen, entregado: '1' }. No le escribe al cliente.
+// Anotar a mano un ticket de OXXO: { mxn, pagado (ms), imagen, referencia, entregado: '1' }. No le escribe al cliente.
 app.post('/api/chats/:id/oxxo', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, ''), lead = store.getLead(phone) || {}, b = req.body || {};
   const mxn = Number(b.mxn) || 0, imagen = /^\/panel\/media\/[\w.-]+$/.test(b.imagen || '') ? b.imagen : null;
   if (!lead.guia || !mxn) return res.status(400).json({ error: 'falta la guía del cliente o el valor (mxn)' });
   if (store.compradorDe(phone, 'guias')) return res.status(409).json({ error: 'ya tiene una venta registrada' });
   const montoUsd = require('./internacional').montoEnUsd({}, { mxn });
-  const p = require('./oxxo').registrar(phone, { guia: lead.guia, mxn, montoUsd, url: imagen, pagadoAt: Number(b.pagado) || Date.now(), entregado: b.entregado === '1' });
+  const p = require('./oxxo').registrar(phone, { guia: lead.guia, mxn, montoUsd, url: imagen, referencia: String(b.referencia || '').slice(0, 40) || null, pagadoAt: Number(b.pagado) || Date.now(), entregado: b.entregado === '1' });
   res.json({ ok: true, id: p.id, monto: p.amount, estado: p.status });
 });
 

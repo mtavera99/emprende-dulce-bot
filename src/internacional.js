@@ -513,8 +513,10 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   if (j && j.es_comprobante && j.tipo === 'ticket_oxxo') {
     if (j.estado === 'pendiente' || j.estado === 'rechazada') return anotado ? oxxo.textoRecibido(anotado.montoMxn) : null;
     const mxn = Number(j.monto) || precio;
-    oxxo.registrar(phone, { guia: g.slug, mxn, montoUsd: +(mxn / PAISES['52'].porUsd).toFixed(2), url, referencia: String(j.referencia || '').slice(0, 40) || null,
-      nota: mxn < precio - 1 ? `⚠️ la guía cuesta $${precio} MXN` : '' });
+    const d = oxxo.dudas(j, { precio, phone });
+    const ped = oxxo.registrar(phone, { guia: g.slug, mxn, montoUsd: +(mxn / PAISES['52'].porUsd).toFixed(2), url, referencia: String(j.referencia || '').slice(0, 40) || null, nota: d.join(' · ') });
+    // Se ve completo y válido: la guía sale de una
+    if (!d.length && !ped.entregadoAt && (store.getSettings() || {}).modoAutoEntregaLeona !== false) return { oxxo: ped };
     return oxxo.textoRecibido(mxn);
   }
   if (!j && anotado) return oxxo.textoRecibido(anotado.montoMxn);

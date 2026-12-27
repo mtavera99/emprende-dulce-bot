@@ -52,7 +52,10 @@ const oxxo = require(R + 'oxxo'), resumen = require(R + 'resumenNegocio'), panel
 let compras = 0; metaCapi.sendPurchase = async () => { compras++; };
 const DIA = 864e5;
 const pago = (p, id = 'pay_' + Math.random().toString(36).slice(2, 8)) => ({ id, total: 149, currency: 'mxn', metadata: { phone: p, producto: 'guias', guia: 'apicultura-mx', mxn: '149' } });
-const ticket = (x = {}) => ok({ tipo: 'ticket_oxxo', referencia: 'FOLIO1', cuenta_destino: '', beneficiario: 'D LOCAL MEXICO', ...x });
+const fechaMx = (ms) => { const d = new Date(ms - 6 * 3600e3).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}`; };
+let folio = 0;
+const valido = (x = {}) => ok({ tipo: 'ticket_oxxo', referencia: '8710170365392027010800' + (1000 + ++folio), cuenta_destino: '', beneficiario: 'D LOCAL MEXICO SA DE CV', fecha: fechaMx(Date.now() - 3600e3), ...x });
+const ticket = (x = {}) => valido({ beneficiario: '', ...x }); // le falta algo: la guía espera
 const hoy = () => resumen.calcular({}).hoy.total, ayer = () => resumen.calcular({}).ayer.total;
 const deP = (p) => store.pedidosDeTelefono(p);
 const espera = () => new Promise((r) => setTimeout(r, 5));
@@ -95,13 +98,30 @@ const espera = () => new Promise((r) => setTimeout(r, 5));
   await oxxo.acreditar(o, flow); check(deP(p)[0].status === 'VERIFICADO', '"Ya entró la plata": acreditado');
   i = env.length; await intl.procesarPago(pago(p), flow); check(deP(p).length === 1 && env.length === i, 'si Whop avisa después, no es otra venta');
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket({ monto: 100 }); await nuevo(p, img()); o = deP(p)[0];
-  check(/⚠️ la guía cuesta \$149/.test(o.notas), 'valor menor: queda el aviso');
+  check(/pagó \$100 y la guía cuesta \$149/.test(o.dudas) && !o.entregadoAt, 'valor menor: queda el aviso y no se entrega');
   const antes = hoy().ventas; store.descartarPedido(o.id); check(hoy().ventas === antes - 1, '"No entró": deja de contar');
 
-  console.log('5) Panel');
+  console.log('5) Ticket completo y válido: se entrega solo');
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = valido(); const usado = lectura.referencia; t = await nuevo(p, img()); o = deP(p)[0];
+  check(/\/acceso\//.test(t) && /Apicultura en México/.test(t) && /\/d\/\S+\/guia/.test(t) && o.status === 'POR_ACREDITAR' && o.entregadoAt && !o.dudas, 'recibe enlace y PDF, y el pago sigue pendiente de acreditación', t);
+  t = await nuevo(p, img()); check(deP(p).length === 1, 'el mismo ticket otra vez no crea otra venta', t);
+  i = env.length; await intl.procesarPago(pago(p), flow); check(deP(p)[0].status === 'VERIFICADO' && env.length === i, 'al avisar Whop queda acreditado sin repetir la entrega');
+  const malos = { 'código de otro cliente': { referencia: usado }, 'sin código': { referencia: '' }, 'código cortado': { referencia: '87101' }, 'valor menor': { monto: 100 }, 'sin valor': { monto: 0 },
+    'cobro de otra empresa': { beneficiario: 'TELCEL' }, 'ticket viejo': { fecha: '02/11/2026 10:00' }, 'sin fecha': { fecha: '' }, 'no dice pagado': { estado: 'no_se_ve' } };
+  for (const [nombre, x] of Object.entries(malos)) {
+    await espera(); const c = await cliente(); await nuevo(c, btn('intl_guia')); lectura = valido(x); t = await nuevo(c, img()); o = deP(c)[0];
+    check(o && o.status === 'POR_ACREDITAR' && !o.entregadoAt && o.dudas && !/\/acceso\//.test(t) && /ya quedó anotado/.test(t), `${nombre}: queda anotado y espera`, t + JSON.stringify(o)); store.descartarPedido(o.id);
+  }
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = valido({ referencia: '' }); await nuevo(p, img()); lectura = valido(); t = await nuevo(p, img());
+  check(deP(p).length === 1 && deP(p)[0].entregadoAt && /\/acceso\//.test(t), 'manda después una foto más clara: ahí se entrega', t);
+  await espera(); p = await cliente(); lectura = valido(); t = await nuevo(p, img()); check(!/\/acceso\//.test(t), 'sin haber recibido el link de pago: no se entrega', t); if (deP(p)[0]) store.descartarPedido(deP(p)[0].id);
+  store.updateSettings({ modoAutoEntregaLeona: false }); await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = valido(); t = await nuevo(p, img());
+  check(!/\/acceso\//.test(t), 'con la entrega automática apagada en el panel, espera', t); store.updateSettings({ modoAutoEntregaLeona: true }); store.descartarPedido(deP(p)[0].id);
+
+  console.log('6) Panel');
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img());
   const h = panel.render('', {});
-  check(/Incluye <b>1 de OXXO pendiente de acreditación/.test(h) && /OXXO pendientes de acreditación<\/span><span class="tag warn">1</.test(h) && /📦 Entregar la guía ya/.test(h), 'resumen y tarjeta del pago');
+  check(/Incluye <b>2 de OXXO pendientes de acreditación/.test(h) && /OXXO pendientes de acreditación<\/span><span class="tag warn">2</.test(h) && /📦 Entregar la guía ya/.test(h), 'resumen y tarjeta del pago');
   check(/OXXO · pendiente de acreditación/.test(h) && /✅ OXXO · acreditado/.test(h), 'en la lista de ventas: amarillo y verde');
   check(!/undefined|NaN/.test(h.replace(/<script[\s\S]*?<\/script>/g, '')), 'sin huecos en el panel');
   if (process.env.HTML) fs.writeFileSync(process.env.HTML, h);

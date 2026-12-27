@@ -724,7 +724,7 @@ function render(aviso = '', opciones = {}) {
       `}
       ${oxxos.length ? `
       <h2 class="titulo" style="margin-top:22px"><span>🏪 OXXO pendientes de acreditación</span><span class="tag warn">${oxxos.length}</span></h2>
-      <p class="meta" style="margin-bottom:10px">Ya mandaron el ticket y cuentan como venta del día en que pagaron. Cuando Whop avise pasan solos a acreditados.</p>
+      <p class="meta" style="margin-bottom:10px">Ya mandaron el ticket y cuentan como venta del día en que pagaron. Si el ticket se ve completo y válido, la guía se entrega sola. Cuando Whop avise pasan a acreditados.</p>
       <div class="card-list">
         ${oxxos.map(p => {
           const t = p.pagadoAt || p.createdAt, tarde = Date.now() - t > 48 * 3600e3;
@@ -736,7 +736,7 @@ function render(aviso = '', opciones = {}) {
             <div style="min-width:0">
               <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">$${esc(p.montoMxn)} MXN</b></div>
               <div class="chips">${chipProducto('guias', tituloGuia(p.guia))}<span class="tag ${tarde ? 'bad' : 'warn'}">${tarde ? 'Más de 2 días: revisar en Whop' : '🕐 Pendiente de acreditación'}</span><span class="tag ${p.entregadoAt ? 'ok' : ''}">${p.entregadoAt ? 'Guía entregada' : 'Guía sin entregar'}</span></div>
-              <div class="meta" style="margin:6px 0 8px">Pagó ${fechaHora(t)} · ≈ ${fmtCOP(p.amount)}${/⚠️/.test(p.notas || '') ? ` · ${esc(p.notas.slice(p.notas.indexOf('⚠️')))}` : ''}</div>
+              <div class="meta" style="margin:6px 0 8px">Pagó ${fechaHora(t)} · ≈ ${fmtCOP(p.amount)}${p.dudas && !p.entregadoAt ? `<br><b>Por revisar:</b> ${esc(p.dudas)}` : ''}</div>
             </div>
             <div class="pago-acc">
               ${p.entregadoAt ? '' : `<form method="POST" action="/api/pedidos/${esc(p.id)}/entregar?token=${esc(tk)}" class="full" onsubmit="return confirm('¿Entregarle la guía ya, sin esperar a Whop? El pago sigue pendiente de acreditación.');">

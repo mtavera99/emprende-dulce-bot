@@ -1582,6 +1582,11 @@ function pideRecibirPrimero(texto) {
   if (/\b(pago|pagaria|pagare|cancelo|consigno|transfiero|le pago|te pago) (al|cuando|apenas|una vez|despues de|despues que) (ya )?(me |lo |la )?(recib\w+|llegu?e\w*|llega|tenga|tenerl[oa])\b(?! (a |al )?(la |mi |el )?(casa|pueblo|ciudad|quincena|sueldo|plata|pago))/.test(n)) return true;
   if (/\b(primero (tengo que|debo|hay que|toca|me toca|yo) (pag\w+|consign\w+|transf\w+)|(debo|tengo que|hay que|toca) (pag\w+|consign\w+|transf\w+) primero)\b/.test(n)) return true;
   if (/\bsi (me |usted |tu )?(la |lo |me la |me lo )?(envia|manda)s?( (la guia|el libro|primero|\w?rimero|usted))? (yo |ya |ahi )?(se la|se lo|te|le|la|lo) (pago|consigno|cancelo)\b/.test(n)) return true;
+  // 27-dic: "sin ver no se puede, lo ponen a perder" (con errores de dedo) y "primero pago y no los vuelvo a ver"
+  const SINVER = 'sin ?[vb]er(l[oa]s?)?', COMPRA = '(pag\\w+|compr\\w+|consign\\w+|transf\\w+|(se ?)?pued[eo]|(se ?)?pude)';
+  if (new RegExp(`\\b${SINVER}\\b.{0,15}\\bno (se ?|le |les |lo |la )?${COMPRA}\\b`).test(n) || new RegExp(`\\bno (se ?|le |les |lo |la |voy a |puedo )*${COMPRA}\\b.{0,25}\\b${SINVER}\\b`).test(n)) return true;
+  if (/\b(lo|la|me|nos|uno|a uno|los) (pon\w+|dejan) a perder\b/.test(n)) return true;
+  if (new RegExp(`\\b${PAGO}\\b.{0,30}\\bno (te|le|les|los?|las?|se) (vuelv\\w+|volver\\w*) a ver\\b`).test(n)) return true;
   // Pide que le manden primero: no cuenta si lo que pide son las cuentas, la muestra o información
   if (/\b(cuentas?|datos|numeros?|nequi|daviplata|llave|qr|link|enlace|muestras?|prueba|info|informacion|fotos?|imagen|imagenes|video|audio|precio)\b/.test(n)) return false;
   const MANDA = '(mand[ae]\\w*|envi[ae]\\w*|pas[ae]m?e?l?[oa]?)', LUEGO = '(luego|despues|ahi si|ahi|entonces|ya|y yo|yo|le|te)';

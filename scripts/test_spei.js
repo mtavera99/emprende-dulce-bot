@@ -58,7 +58,7 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
 
   console.log('2) Datos de pago');
   p = await cliente(); t = await nuevo(p, btn('intl_guia'));
-  check(t.includes(CLABE) && /Titular Prueba/.test(t) && /\$149 MXN/.test(t) && /whop/.test(t) && /OXXO/.test(t), 'cuenta, titular, valor y link para OXXO/tarjeta', t);
+  check(t.includes(CLABE) && /TIT\*\*\* PRU\*\*\*/.test(t) && !/Titular Prueba/.test(t) && /\$149 MXN/.test(t) && /whop/.test(t) && /OXXO/.test(t), 'cuenta, titular tapado, valor y link para OXXO/tarjeta', t);
   check(t.split('\n---\n').pop() === CLABE, 'la CLABE sale sola al final para copiarla');
   check(!/Nequi|Daviplata|US\$|COP/.test(t), 'sin medios de Colombia');
   t = await nuevo(p, txt('Ok')); check(/Quedo pendiente/.test(t) && !/whop/.test(t), '"Ok": no repite las cuentas', t);
@@ -71,22 +71,30 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
 
   console.log('3) Comprobante');
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ referencia: 'ABC123' }); t = await nuevo(p, img());
-  let o = pend(p)[0];
-  check(/Recibí tu comprobante/.test(t) && !/apicultura-mx\/guia|Pago verificado/.test(t), 'lo recibe y NO entrega todavía', t);
-  check(o && o.montoMxn === 149 && o.amount > 20000 && o.amount < 30000 && o.guia === 'apicultura-mx' && /coinciden/.test(o.ocrData.reason), 'queda en Pagos por verificar con su valor', JSON.stringify(o));
+  let o = store.pedidosDeTelefono(p)[0];
+  check(/Apicultura en México/.test(t) && /acceso/.test(t) && !/19\.900/.test(t), 'cuadra: entrega sola la guía', t);
+  check(o && o.status !== 'PENDIENTE' && !pend(p).length && o.montoMxn === 149 && o.amount > 20000 && o.amount < 30000 && o.guia === 'apicultura-mx' && o.reference === 'ABC123' && o.aprobadoPor === 'ia_spei_auto', 'queda como venta aprobada con su valor', JSON.stringify(o));
+  t = await nuevo(p, img()); check(store.pedidosDeTelefono(p).length === 1, 'la misma captura otra vez no crea otra venta', t);
+  for (const b of ['MANUEL', 'TIT*** PRU***', 'Titular Segundo Prueba', 'Tit Pru', '']) {
+    const c = await cliente(); await nuevo(c, btn('intl_guia')); lectura = ok({ beneficiario: b }); await nuevo(c, img());
+    check((pend(c).length === 1) === (b === 'MANUEL'), `beneficiario "${b}": ${b === 'MANUEL' ? 'lo retiene' : 'entrega'}`);
+  }
+  // Retenido: el cliente espera y el dueño aprueba a mano
+  p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ beneficiario: 'Otra Persona' }); t = await nuevo(p, img()); o = pend(p)[0];
+  check(o && /no alcanzo a confirmar/i.test(t) && /TIT\*\*\* PRU/.test(t) && !/Titular Prueba/.test(t) && /no es el titular/.test(o.ocrData.reason), 'otro titular: lo retiene y no revela el nombre', t);
   t = await nuevo(p, txt('muchas gracias')); check(!t, '"gracias": no repite nada', t);
   t = await nuevo(p, txt('la quiero')); check(/Ya tengo tu comprobante/.test(t) && !t.includes(CLABE), 'no le vuelve a mandar la cuenta', t);
   const i = env.length; store.aprobarPedido(o.id, { aprobadoPor: 'operador' }); await flow.enviarEntregaProducto(p, store.getSettings(), { pedidoId: o.id, producto: 'guias' });
   t = env.slice(i).map((e) => e.t).join('\n'); check(/Apicultura en México/.test(t) && /acceso|guia/.test(t) && !/19\.900/.test(t), 'al aprobar, le llega la guía', t);
   check(llamadas.some((l) => /"Purchase"/.test(JSON.stringify(l.body)) && /"currency":"USD","value":7\.49/.test(JSON.stringify(l.body))), 'Meta recibe la compra por su valor');
-  const q = await cliente(); await nuevo(q, btn('intl_guia')); await nuevo(q, img());
+  const q = await cliente(); await nuevo(q, btn('intl_guia')); lectura = ok({ referencia: 'ABC123' }); await nuevo(q, img());
   check(/ya se usó en otra compra/.test(pend(q)[0].ocrData.reason), 'clave repetida de otro cliente: aviso en el panel');
-  for (const [x, re, m] of [[{ cuenta_destino: '****1111' }, /no coincide/, 'otra cuenta'], [{ monto: 49 }, /\$49 MXN/, 'valor menor'], [{ estado: 'pendiente' }, /confirmando/, 'programada']]) {
+  for (const [x, re, m] of [[{ cuenta_destino: '****1111' }, /no coincide/, 'otra cuenta'], [{ monto: 49 }, /\$49 MXN/, 'valor menor'], [{ estado: 'pendiente' }, /confirmando/, 'programada'], [{ monto: 0 }, /confirmando/, 'valor ilegible'], [{ beneficiario: '', cuenta_destino: '' }, /confirmando/, 'no se ve el destino']]) {
     p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok(x); t = await nuevo(p, img());
     check(re.test(t) && pend(p).length === 1 && !/coinciden/.test(pend(p)[0].ocrData.reason), `${m}: avisa y queda por revisar`, t);
   }
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ monto: 100 }); await nuevo(p, img()); lectura = ok({ monto: 49 }); t = await nuevo(p, img());
-  check(pend(p).length === 1 && pend(p)[0].montoMxn === 149 && !/cuesta/.test(t), 'dos pagos: se suman', t);
+  check(pend(p).length === 1 && pend(p)[0].montoMxn === 149 && !/cuesta/.test(t), 'dos pagos: se suman y los revisa una persona', t);
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ estado: 'rechazada' }); t = await nuevo(p, img());
   check(/no se completó/.test(t) && !pend(p).length, 'rechazada: se lo dice y no crea pago', t);
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ tipo: 'ticket_oxxo' }); t = await nuevo(p, img());
@@ -94,10 +102,13 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   lectura = { es_comprobante: false }; t = await nuevo(p, img()); check(!pend(p).length, 'una foto cualquiera no crea pago');
   lectura = null; t = await nuevo(p, img()); check(pend(p).length === 1 && /no se pudo leer/.test(pend(p)[0].ocrData.reason), 'si falla la lectura, queda por revisar');
 
+  store.updateSettings({ modoAutoEntregaLeona: false }); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok(); await nuevo(p, img());
+  check(pend(p).length === 1, 'con la entrega automática apagada en el panel, todo queda por revisar'); store.updateSettings({ modoAutoEntregaLeona: true });
+
   console.log('4) Textos y Colombia');
   const g = cat.get('apicultura-mx'), l = { intl: true, producto: 'guias', guia: 'apicultura-mx' }, A = '5215510000001';
   const ia = intl.reglasIAGuia(A, g, l);
-  check(!ia.includes(CLABE) && /los manda el sistema/.test(ia) && !/no está disponible/.test(ia), 'la IA sabe que hay transferencia y no escribe el número');
+  check(!ia.includes(CLABE) && !/Titular Prueba/.test(ia) && !/Titular Prueba/.test(intl.textoConfianzaGuia(A, g)) && /los manda el sistema/.test(ia) && !/no está disponible/.test(ia), 'la IA sabe que hay transferencia y no escribe el número');
   check([1, 2, 3, 4].every((x) => !/link/.test(intl.textoSeguimientoGuia(x, g, l, A))) && /captura/.test(intl.textoRescateGuia('datos', g, A)), 'seguimientos hablan de los datos de pago');
   check(/transferencia, OXXO, tarjeta/.test(intl.textoPitchGuia(A, g, l)), 'la presentación nombra la transferencia');
   const C = '573100000003'; await nuevo(C, txt('Hola', '11')); t = await nuevo(C, txt('me pasa la cuenta por favor'));

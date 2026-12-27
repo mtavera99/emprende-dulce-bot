@@ -634,7 +634,7 @@ app.post('/api/guias-link-prueba/:slug', authPanel, async (req, res) => {
 // Imagen de portada y muestra de una guía (públicas: se mandan por WhatsApp y se ven antes de pagar)
 app.get('/guias/:slug/:archivo', (req, res) => {
   const cat = require('./guias/catalogo');
-  if (!['portada.jpg', 'muestra.pdf', 'unidad.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
+  if (!/^unidad[1-7]\.pdf$/.test(req.params.archivo) && !['portada.jpg', 'muestra.pdf', 'unidad.pdf', 'pagina1.jpg', 'pagina2.jpg', 'pagina3.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'].includes(req.params.archivo)) return res.status(404).end();
   const f = cat.ruta(req.params.slug, req.params.archivo);
   if (!f || !fs.existsSync(f)) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=3600');
@@ -731,6 +731,21 @@ app.post('/api/chats/:id/muestra-imagenes', authPanel, (req, res) => {
   conversationFlow.enviarMuestraImagenes(phone)
     .then((ok) => { if (ok) store.saveLead(phone, { pidePersona: null }); res.status(ok ? 200 : 400).json({ ok }); })
     .catch((e) => res.status(500).json({ ok: false, error: e.message }));
+});
+
+// 27-dic: a mano, la unidad gratis de la guía a quien no quiere pagar sin ver (?n=5 manda otra unidad, si su PDF está subido)
+app.post('/api/chats/:id/unidad', authPanel, async (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  const lead = store.getLead(phone), n = Number(req.query.n) || null;
+  const u = lead && require('./guias/unidad').de({ ...lead, unidadGuia: lead.guia, unidadN: n });
+  if (!u || lead.unidadEnviada || (n && u.archivo !== `unidad${n}.pdf`)) return res.status(400).json({ ok: false, error: !u ? 'Chat sin guía o guía sin esa unidad' : lead.unidadEnviada ? 'Ya la recibió' : 'Esa unidad no está subida' });
+  try {
+    store.saveLead(phone, { unidadN: n, unidadGuia: lead.guia });
+    await conversationFlow.enviarUnidadGratis(phone);
+    const ok = !!(store.getLead(phone) || {}).unidadEnviada;
+    if (ok) store.saveLead(phone, { pidePersona: null });
+    res.status(ok ? 200 : 502).json({ ok, unidad: u.titulo });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 // 22-dic: rescate a mano: manda la muestra del kit con el nombre del negocio que el bot no reconoció

@@ -69,7 +69,9 @@ function cuentaMx() {
   const s = require('./store').getSettings() || {};
   const clabe = String(s.clabeMx || '').replace(/\D/g, '');
   const c = require('./comprobanteMx');
-  return c.clabeValida(clabe) ? { clabe, titular: s.clabeTitularMx || s.nequiTitular || '', banco: c.bancoDe(clabe) } : null;
+  const titular = s.clabeTitularMx || s.nequiTitular || '';
+  // titular = completo, solo para comparar; al cliente siempre le sale tapado
+  return c.clabeValida(clabe) ? { clabe, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(clabe) } : null;
 }
 function textoMetodos(mxn) {
   const loc = mxn ? metodosMx() : [], cta = mxn && cuentaMx();
@@ -164,7 +166,7 @@ function textoDespuesMuestra(phone) {
 }
 // Con OXXO el pago tarda más que con tarjeta: no se le dice "1 a 2 minutos"
 function textoAvisoPago(phone = '', g = null) {
-  if (enMxn(g, phone) && cuentaMx()) return `¡Gracias! 🙌 Si pagaste por *transferencia*, mándame aquí la captura del comprobante y te confirmo. ` +
+  if (enMxn(g, phone) && cuentaMx()) return `¡Gracias! 🙌 Si pagaste por *transferencia*, mándame aquí la captura del comprobante y te llega tu guía. ` +
     `Si pagaste con el link (OXXO o tarjeta), se confirma solo y tu guía te llega a este chat; en OXXO puede tardar, guarda tu ticket.`;
   if (enMxn(g, phone) && metodosMx().includes('oxxo')) return `¡Gracias! 🙌 El pago se confirma solo y tu guía te llega aquí. Con tarjeta o SPEI es en minutos; si pagaste en *OXXO*, puede tardar más en confirmarse (guarda tu ticket). ` +
     `Si pagaste con tarjeta y ya pasaron más de 5 minutos, escríbeme el *correo* con el que pagaste y lo reviso.`;
@@ -184,7 +186,7 @@ function textoConfianzaGuia(phone, g, { lineaCompras = '', entregas = '', vioMue
   return ['Te entiendo 🙏 Por internet roban mucho y está bien que preguntes. Así funciona con nosotros:',
     [lineaCompras ? `✅ ${lineaCompras.trim()}` : '',
       enMxn(g, phone) && cuentaMx()
-        ? `✅ Pagas por transferencia desde tu banco${cuentaMx().titular ? ` a nombre de *${cuentaMx().titular}*` : ''}, o con OXXO y tarjeta en la página segura de *Whop*. Nosotros nunca vemos los datos de tu tarjeta.`
+        ? `✅ Pagas por transferencia desde tu banco${cuentaMx().tapado ? ` a nombre de ${cuentaMx().tapado}` : ''}, o con OXXO y tarjeta en la página segura de *Whop*. Nosotros nunca vemos los datos de tu tarjeta.`
         : `✅ Pagas en la página segura de *Whop* (${textoMetodos(enMxn(g, phone))}). Nosotros nunca vemos los datos de tu tarjeta.`,
       '✅ Apenas se confirma el pago, la guía te llega aquí mismo en PDF.'].filter(Boolean).join('\n'),
     entregas, '¿Tienes alguna otra duda antes de decidir?'].filter(Boolean).join('\n\n');
@@ -267,8 +269,8 @@ function textoCuentaMx(g, precio, url, medio = null) {
   const c = cuentaMx(), oxxo = metodosMx().includes('oxxo');
   const datos = `🏦 *Por transferencia (SPEI):*\nCLABE: *${c.clabe}*\n` +
     (c.banco ? `Banco: *${c.banco}*${c.banco === 'STP' ? ' (en algunas apps sale como Cuenca)' : ''}\n` : '') +
-    (c.titular ? `A nombre de: *${c.titular}*\n` : '') + `Valor: *${pesosMx(precio)}*`;
-  const cierre = 'Cuando la hagas, mándame aquí la *captura del comprobante* y, apenas confirme que entró, te llega tu guía en PDF 🙌';
+    (c.tapado ? `A nombre de: ${c.tapado}\n` : '') + `Valor: *${pesosMx(precio)}*`;
+  const cierre = 'Cuando la hagas, mándame aquí la *captura del comprobante*, donde se vea el valor y a quién se la enviaste, y te llega tu guía en PDF 🙌';
   if (medio === 'spei' || !url) return `¡Claro! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n${datos}\n\n${cierre}` +
     (oxxo && url !== null ? '\n\nSi prefieres pagar en *OXXO*, dímelo y te paso los pasos.' : '');
   return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}* (pago único). Elige cómo pagar:\n\n${datos}\n${cierre}\n\n` +
@@ -313,7 +315,7 @@ function reglasIAGuia(phone, g, lead = {}) {
   const cta = mxn && cuentaMx();
   const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m) && !(m === 'spei' && cta)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
   return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : 'dólares'}.
-- ${cta ? 'Se paga por transferencia SPEI a nuestra cuenta (manda la captura y una persona confirma que entró antes de entregarle la guía) o con un link seguro (OXXO o tarjeta)' : `Se paga con un link seguro: ${textoMetodos(mxn)}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
+- ${cta ? 'Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)' : `Se paga con un link seguro: ${textoMetodos(mxn)}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
 ${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? '- El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja. Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n' : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: ${cta ? 'los manda el sistema. NUNCA digas que un pago ya entró o quedó confirmado: eso lo avisa el sistema' : 'todo se paga dentro del link'}.
 - Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía ${cta ? 'la cuenta y el link' : 'su link'}.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;
@@ -487,8 +489,8 @@ function montar(app, flow) {
   });
 }
 
-// Comprobante de una transferencia SPEI: pedido PENDIENTE en el panel (el dueño lo aprueba cuando ve la plata) y texto para el cliente.
-// null = no es un comprobante de transferencia (foto, ticket de OXXO, pago con el link)
+// Comprobante de una transferencia SPEI. Igual que en Colombia: si el titular y el valor cuadran, se aprueba y se entrega solo
+// ({ pedidoId, ref }); si algo no cuadra, queda PENDIENTE en el panel y devuelve el texto para el cliente. null = no es un comprobante de transferencia (foto, ticket de OXXO, pago con el link)
 async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}) {
   const store = require('./store'), cmx = require('./comprobanteMx');
   const c = cuentaMx(), lead = store.getLead(phone) || {}, g = guiaDe(phone, lead);
@@ -503,19 +505,24 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   // Pago en dos partes: el segundo comprobante (otra clave) completa el que quedó corto
   const prev = store.pedidosDeTelefono(phone).find((o) => o.status === 'PENDIENTE' && o.guia === g.slug && Number(o.montoMxn) > 0 && Number(o.montoMxn) < precio - 1 && ref && o.reference && o.reference !== ref);
   if (prev && j && Number(j.monto) > 0) j.monto = Number(j.monto) + Number(prev.montoMxn);
-  const e = cmx.evaluar(j, { precio, clabe: c.clabe, repetida: usado });
+  const e = cmx.evaluar(j, { precio, clabe: c.clabe, titular: c.titular, repetida: usado });
+  // Un pago en dos partes lo revisa una persona, como en Colombia
+  const auto = !!j && !e.avisos.length && !prev && (store.getSettings() || {}).modoAutoEntregaLeona !== false;
   const h = require('./ventas').horaColombia();
   const cuando = h >= 7 && h < 21 ? 'en un rato' : 'mañana temprano';
   store.marcarAtendido(phone, false);
   if (e.estado === 'rechazada') return `Recibí tu captura 🙌 Ahí sale que la transferencia *no se completó*. Revisa en tu banco y, si la vuelves a hacer, mándame el nuevo comprobante.`;
   const mxn = e.monto || precio;
   const montoUsd = +(mxn / PAISES['52'].porUsd).toFixed(2);
-  const nota = !j ? 'no se pudo leer' : e.avisos.length ? e.avisos.join(' · ') : 'el valor y la cuenta coinciden';
-  store.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: Math.round(montoUsd * num(process.env.INTL_TASA_COP, 3430)), paymentMethod: 'SPEI',
+  const nota = !j ? 'no se pudo leer' : e.avisos.length ? e.avisos.join(' · ') : 'el valor y el titular coinciden';
+  const ped = store.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: Math.round(montoUsd * num(process.env.INTL_TASA_COP, 3430)), paymentMethod: 'SPEI',
     moneda: 'USD', montoUsd, montoMxn: mxn, pais: 'MX', reference: ref, status: 'PENDIENTE', comprobanteUrl: url,
     ocrData: { bank: (j && j.banco) || 'SPEI', amount: mxn, moneda: 'MXN', reference: ref || '', sender: (j && j.ordenante) || '',
-      reason: `Antes de aprobar, mira en tu cuenta de México que haya entrado. En la imagen: ${nota}.` },
-    notas: `Transferencia SPEI ${pesosMx(mxn)}${prev ? ' (en dos pagos)' : ''} · guía ${g.slug}${e.avisos.length ? ` · ${e.avisos.join(' · ')}` : ''}` });
+      reason: auto ? `Aprobado solo: ${nota}.` : `Antes de aprobar, mira en tu cuenta de México que haya entrado. En la imagen: ${nota}.` },
+    notas: `${auto ? 'Aprobado solo por el comprobante. ' : ''}Transferencia SPEI ${pesosMx(mxn)}${prev ? ' (en dos pagos)' : ''} · guía ${g.slug}${e.avisos.length ? ` · ${e.avisos.join(' · ')}` : ''}` });
+  if (auto) return { pedidoId: ped.id, ref: ref || `SPEI-${Date.now().toString().slice(-6)}` };
+  if (usado) return `Recibí tu comprobante 🙌 Esa clave de rastreo ya aparece en otra compra, así que una persona lo revisa ${cuando} y te confirma por aquí. Si hiciste otra transferencia, mándame esa captura.`;
+  if (e.otroTitular) return `Recibí tu comprobante 🙌 No alcanzo a confirmar que el destino sea nuestra cuenta, a nombre de ${c.tapado}. Una persona lo revisa ${cuando} y te confirma por aquí.`;
   if (e.otraCuenta) return `Recibí tu comprobante 🙌 La cuenta de destino que veo no coincide con la nuestra, que termina en *${c.clabe.slice(-4)}*. Una persona lo revisa ${cuando} y te confirma por aquí. ¿Me dices a qué cuenta la enviaste?`;
   if (e.corto) return `Recibí tu comprobante 🙌 Veo un valor de *${pesosMx(e.monto)}* y la guía cuesta *${pesosMx(precio)}*. Una persona lo revisa ${cuando} y te confirma por aquí.`;
   return `¡Recibí tu comprobante! 🙌 Estamos confirmando que el pago haya entrado. Apenas quede, te llega tu guía en PDF por este chat (${cuando}). No tienes que enviar nada más.`;

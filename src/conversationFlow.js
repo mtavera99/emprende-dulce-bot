@@ -1857,7 +1857,7 @@ Sofía:`;
       return await this.decir(phone, unidadGratis.textoYaEnviada(u, monto, !intl && !!ventas.linkPago('guias')));
     }
     await this.decir(phone, unidadGratis.textoIntro());
-    const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${u.g.slug}/unidad.pdf`, nombre: `Unidad gratis - ${u.titulo || u.g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Unidad completa, gratis' });
+    const ok = await this.enviarDocumento(phone, { url: `${ventas.host()}/guias/${u.g.slug}/${u.archivo}`, nombre: `Unidad gratis - ${u.titulo || u.g.titulo}.pdf`.replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, ''), caption: '🎁 Unidad completa, gratis' });
     if (!ok) return await this.decir(phone, 'No pude enviarte el archivo en este momento 🙏 Escríbeme *mándame primero* en un minuto y te lo mando.');
     // Si ya recibió casi todos los seguimientos, la pregunta "¿te sirvió?" sale a los ~45 min; si no, la hace el siguiente seguimiento
     const pregunta = (lead.seguimientosEnviados || 0) >= 2 ? { rescate: { tipo: 'unidad', at: Date.now() + 30 * 60e3, enviado: false }, rescateEnviadoAt: null } : { rescate: null };
@@ -2067,11 +2067,15 @@ Sofía:`;
 
     if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell && !leadImg.esperaProducto) {
       store.marcarAtendido(phone, false);
-      // 27-dic: México, transferencia a la cuenta propia: el comprobante queda en "Pagos por verificar"
+      // 27-dic: México, transferencia a la cuenta propia: si cuadra se entrega solo; si no, queda en "Pagos por verificar"
       if (internacional.enMxn(internacional.guiaDe(phone, leadImg), phone) && internacional.cuentaMx()) {
         let buf = img && img.buffer ? img.buffer : null;
         try { if (!buf && imageObj && imageObj.id) buf = (await waService.downloadMedia(imageObj.id)).buffer; } catch (e) { console.error('[SPEI] No se pudo bajar el comprobante:', e.message); }
         const r = await internacional.recibirComprobanteMx(phone, buf, { mimeType: (img && img.mimeType) || 'image/jpeg', url: img && img.url });
+        if (r && r.pedidoId) {
+          store.aprobarPedido(r.pedidoId, { reference: r.ref, aprobadoPor: 'ia_spei_auto' });
+          return await this.enviarEntregaProducto(phone, settings, { pedidoId: r.pedidoId, producto: 'guias' });
+        }
         if (r) return await this.decir(phone, r);
       }
       return await this.decir(phone, internacional.textoImagen(phone, internacional.guiaDe(phone, leadImg)));

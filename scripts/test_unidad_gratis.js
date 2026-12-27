@@ -22,9 +22,9 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
 const CU = /Estas son las cuentas|LINK WHOP/;
 (async () => {
   console.log('1. Detección');
-  for (const x of ['No envío dinero adelantado', '¿Es contra entrega?', 'Primero mándame la guía y luego le pago', 'Pago cuando me llegue', 'Plata adelantada no', 'Si la envía se la pago', 'Mándela primero', 'primero debo pagar?', 'Me la manda y yo le consigno'])
+  for (const x of ['No envío dinero adelantado', '¿Es contra entrega?', 'Primero mándame la guía y luego le pago', 'Pago cuando me llegue', 'Plata adelantada no', 'Si la envía se la pago', 'Mándela primero', 'primero debo pagar?', 'Me la manda y yo le consigno', 'Sinber no sepude lo ponen a perder', 'Sin ver no compro', 'No pago nada sin verlo', 'A primero pago .. jajaja y no los vuelvo a ver'])
     check(v.pideRecibirPrimero(x), `"${x}"`);
-  for (const x of ['Mándame la cuenta y te pago', 'Primero envíame la muestra', 'Gracias por adelantado', 'Más adelante', 'Pago cuando llegue a la casa', 'Primero quiero ver', 'Cuando me llegaría', '¿Hacen envíos físicos?', 'Envíame los datos y pago ya', 'Quiero la guía', 'Ya pagué, mándame la guía', '¿Cuánto cobro de anticipo?'])
+  for (const x of ['Mándame la cuenta y te pago', 'Primero envíame la muestra', 'Gracias por adelantado', 'Más adelante', 'Pago cuando llegue a la casa', 'Primero quiero ver', 'Cuando me llegaría', '¿Hacen envíos físicos?', 'Envíame los datos y pago ya', 'Quiero la guía', 'Ya pagué, mándame la guía', '¿Cuánto cobro de anticipo?', 'no puedo ver el pdf', 'No se puede ver', 'Sin ver la muestra no sé'])
     check(!v.pideRecibirPrimero(x), `"${x}" no cuenta`);
   console.log('2. Guía en Colombia');
   let p = '573140000001'; await t(p, 'Hola', '11'); let r = await t(p, 'No envío dinero adelantado');
@@ -40,10 +40,16 @@ const CU = /Estas son las cuentas|LINK WHOP/;
   env = []; await seg.ejecutarRescate15(Date.now() + 20 * 60e3); check(!env.some((x) => /¿Te sirvió/.test(x)), 'a los 20 minutos todavía no pregunta');
   env = []; await seg.ejecutarRescate15(Date.now() + 50 * 60e3); check(env.filter((x) => /¿Te sirvió/.test(x)).length === 1, 'ya sin seguimientos: pregunta una vez a los ~45 min');
   env = []; await seg.ejecutarRescate15(Date.now() + 60 * 60e3); check(!env.some((x) => /¿Te sirvió/.test(x)), 'no la repite');
+  p = '573140000006'; await t(p, 'Hola', '11'); await t(p, 'Primero deme la prueba'); await t(p, 'no me ha llegado nada'); store.saveLead(p, { status: 'ESPERA_PAGO' });
+  r = await t(p, 'Sinber no sepude lo ponen a perder'); check(/unidad\.pdf/.test(r) && !CU.test(r), 'después de reenviar la muestra: unidad, no "ya te la mandé"');
+  fs.writeFileSync(path.join(process.env.DATA_DIR, 'guias', 'empanadas-negocio', 'unidad5.pdf'), 'x');
+  p = '573140000007'; await t(p, 'Hola', '11'); store.saveLead(p, { unidadN: 5, unidadGuia: 'empanadas-negocio' }); env = []; await flow.enviarUnidadGratis(p); r = env.join('\n');
+  check(/Unidad gratis - Quinta\.pdf \S+\/unidad5\.pdf/.test(r) && /\*Quinta\* completa/.test(r), 'a mano: otra unidad escogida');
   console.log('3. Sin unidad, kits y México');
   p = '573140000004'; await t(p, 'Hola', '13'); r = await t(p, 'No envío dinero adelantado'); check(!CU.test(r) && r.length > 50, 'guía sin unidad: confianza, no cuentas');
   p = '573140000005'; store.saveLead(p, { producto: 'sanidad', productoFijado: true, step: 'MUESTRA_ENVIADA', muestraEnviada: true, pitchPendiente: false, status: 'INTERESADO' }); store.agregarMensaje(p, { from: 'bot', text: '¿Te paso los datos de pago?', type: 'text' });
   r = await t(p, 'yo no pago por adelantado'); check(!CU.test(r) && !/unidad/.test(r) && /Te entiendo/.test(r), 'Sanidad: confianza, sin unidad ni cuentas');
+  p = '5215510000078'; await t(p, 'Hola', '12'); await t(p, 'Haber la muestra'); r = await t(p, 'A primero pago .. jajaja jajaja y no los vuelvo a ver'); check(/unidad\.pdf/.test(r) && /149/.test(r) && !CU.test(r), 'México: "primero pago y no los vuelvo a ver" recibe la unidad');
   p = '5215510000077'; await t(p, 'Hola', '12'); r = await t(p, '¿Es contra entrega?'); check(/unidad\.pdf/.test(r) && /149/.test(r) && !CU.test(r) && !/31\.900/.test(r), 'México: unidad con precio en pesos mexicanos');
   r = await t(p, 'Ok'); check(!CU.test(r), 'México: "Ok" no manda el link');
   r = await t(p, 'La quiero'); check(/LINK WHOP/.test(r), 'México: "la quiero" manda el link');

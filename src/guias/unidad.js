@@ -6,9 +6,12 @@ const INDICE = 2; // unidad 3
 
 function de(lead) {
   const g = lead && lead.guia && cat.get(lead.guia);
-  if (!g || !cat.existe(g.slug, 'unidad.pdf')) return null;
+  // unidadN: otra unidad escogida a mano para ese cliente (p. ej. pidió ver "los cortes"); su PDF es unidad<N>.pdf
+  const n = lead && Number(lead.unidadN), otra = n && g && lead.unidadGuia === g.slug && cat.existe(g.slug, `unidad${n}.pdf`);
+  const archivo = otra ? `unidad${n}.pdf` : 'unidad.pdf';
+  if (!g || !cat.existe(g.slug, archivo)) return null;
   const unidades = g.unidades || [];
-  return { g, titulo: unidades[INDICE] || '', resto: Math.max(0, unidades.length - 1) };
+  return { g, archivo, titulo: unidades[otra ? n - 1 : INDICE] || '', resto: Math.max(0, unidades.length - 1) };
 }
 const nombre = (u) => (u.titulo ? `*${u.titulo}*` : 'esa unidad');
 const elResto = (u) => (u.resto ? `las otras ${u.resto} unidades` : 'el resto');

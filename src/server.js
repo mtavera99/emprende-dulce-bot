@@ -903,13 +903,16 @@ app.get('/api/diagnostico-errores', authPanel, (req, res) => {
   res.json({ errores: require('./whatsappService').errores });
 });
 
-// 27-dic: topes de gasto de las guías en prueba (src/topes.js). Solo pausa; nunca prende campañas
+// 27-dic: topes de gasto de las guías en prueba (src/topes.js). Pausa por tope y mete el relevo de la fila
 app.get('/api/topes', authPanel, async (req, res) => {
   const topes = require('./topes');
   try {
     if (String(req.query.ahora || '') === '1') await topes.vuelta();
     res.set('Cache-Control', 'no-store').json(topes.resumen());
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/relevos', authPanel, (req, res) => {
+  try { res.json({ ok: true, ...require('./topes').ponerFila(req.body || {}) }); } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.post('/api/topes', authPanel, (req, res) => {
   const topes = require('./topes');

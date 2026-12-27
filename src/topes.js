@@ -2,10 +2,15 @@
 // Topes de gasto de las guías en prueba (27-dic, pedido del dueño)
 // ----------------------------------------------------------------------------
 // Antes lo hacía un programa en el Mac: el 27-dic el Mac se durmió y 5 guías se pasaron ~14.500 pesos.
-// Cada TOPES_MIN (10) minutos: si una campaña con tope lo alcanza SIN ventas, se pausa. Nunca prende ni sube nada.
+// Cada TOPES_MIN (10) minutos: si una campaña con tope lo alcanza SIN ventas, se pausa. Nunca sube presupuestos.
 //
 // 27-dic (aprobado por el dueño): sinOtra = la guía que YA vendió se pausa si gasta eso sin otra venta (40.000 pesos).
 // Se cuenta desde el día siguiente a la última venta, hora de Colombia.
+//
+// 27-dic (aprobado por el dueño): RELEVOS. Cuando esta vuelta pausa una guía de Colombia ([CO]), entra la siguiente de la fila:
+// una por cada pausa, con el presupuesto que ya tiene (máx. RELEVO_MAX_DIA) y solo con los anuncios anotados en la fila.
+// Lo que se apague a mano no llama relevo. Sin fila o con los relevos apagados, solo se pausa.
+//   POST /api/relevos  {"fila":[{"campana","conjunto","anuncios":[],"guia"}]}  reemplaza la fila;  {"activos":false} los apaga
 //
 // Reglas en DATA_DIR/topes.json: { campana, tope?, sinOtra?, guia?, desde? } (desde: solo cuentan ventas posteriores a esa fecha).
 //   GET  /api/topes[?ahora=1]                              reglas, últimos datos e historial
@@ -22,9 +27,10 @@ const G = 'https://graph.facebook.com/v21.0/';
 const archivo = () => path.join(store.dataDir(), 'topes.json');
 const token = () => String(process.env.META_ADS_TOKEN || '').trim();
 
+const VACIO = () => ({ reglas: [], historial: [], fila: [], relevosActivos: true, porEntrar: 0 });
 function leer() {
-  try { const d = JSON.parse(fs.readFileSync(archivo(), 'utf8')); return { reglas: d.reglas || [], historial: d.historial || [] }; }
-  catch (e) { if (e.code === 'ENOENT') return { reglas: [], historial: [] }; throw e; }
+  try { const d = JSON.parse(fs.readFileSync(archivo(), 'utf8')); return { ...VACIO(), ...d }; }
+  catch (e) { if (e.code === 'ENOENT') return VACIO(); throw e; }
 }
 function guardar(d) {
   const tmp = `${archivo()}.tmp`;
@@ -56,6 +62,48 @@ function quitar(campana) {
   d.reglas = d.reglas.filter((r) => r.campana !== String(campana));
   guardar(d);
   return antes - d.reglas.length;
+}
+
+const ID = /^\d{10,25}$/;
+function ponerFila({ fila, activos }) {
+  const d = leer();
+  if (fila !== undefined) {
+    if (!Array.isArray(fila) || fila.length > 40) throw new Error('fila inválida');
+    d.fila = fila.map((x) => {
+      const y = { campana: String(x.campana || ''), conjunto: String(x.conjunto || ''), anuncios: (x.anuncios || []).map(String), guia: String(x.guia || '') };
+      if (!ID.test(y.campana) || !ID.test(y.conjunto) || !y.anuncios.length || !y.anuncios.every((a) => ID.test(a)) || !/^[a-z0-9-]{2,60}$/.test(y.guia)) throw new Error(`relevo inválido: ${y.guia || y.campana}`);
+      return y;
+    });
+    if (new Set(d.fila.map((x) => x.campana)).size !== d.fila.length) throw new Error('campaña repetida en la fila');
+  }
+  if (activos !== undefined) { d.relevosActivos = activos === true; if (!d.relevosActivos) d.porEntrar = 0; }
+  guardar(d);
+  return { fila: d.fila, relevosActivos: d.relevosActivos, porEntrar: d.porEntrar };
+}
+
+// Entra la siguiente de la fila. La campaña se prende de última: si algo falla antes, no gasta y se reintenta en la otra vuelta.
+async function entrarRelevos(errores) {
+  for (let n = 0; n < 5; n++) {
+    const d = leer(), r = d.fila[0];
+    if (!d.relevosActivos || d.porEntrar < 1 || !r) return;
+    try {
+      const c = await meta(r.campana, { fields: 'name,effective_status,adsets{id,daily_budget},ads.limit(100){id}' });
+      const sacar = (extra) => { const y = leer(); y.fila = y.fila.filter((x) => x.campana !== r.campana); extra(y); guardar(y); };
+      if (c.effective_status === 'ACTIVE') { sacar(() => {}); continue; } // ya la prendieron a mano: no gasta el turno
+      const conj = ((c.adsets || {}).data || []).find((x) => x.id === r.conjunto), ads = ((c.ads || {}).data || []).map((x) => x.id);
+      const max = Number(process.env.RELEVO_MAX_DIA) || 7500;
+      if (!conj || !r.anuncios.every((a) => ads.includes(a))) throw new Error('el conjunto o los anuncios no son de esa campaña');
+      if (!(Number(conj.daily_budget) > 0 && Number(conj.daily_budget) <= max)) throw new Error(`presupuesto ${conj.daily_budget} por encima de ${max}`);
+      // Sin tope no entra: si no tiene regla, se le pone la de prueba
+      if (!d.reglas.some((x) => x.campana === r.campana)) poner({ campana: r.campana, tope: 15000, sinOtra: 40000, guia: r.guia });
+      for (const id of [...r.anuncios, r.conjunto, r.campana]) await meta(id, { status: 'ACTIVE' }, 'POST');
+      sacar((y) => {
+        y.porEntrar = Math.max(0, y.porEntrar - 1);
+        y.historial = [{ at: Date.now(), campana: r.campana, nombre: c.name, relevo: true, motivo: 'entra de relevo' }].concat(y.historial).slice(0, 100);
+      });
+      console.log(`[TOPES] Entra de relevo: ${c.name}`);
+    } catch (e) { errores.push(`relevo ${r.guia}: ${e.message}`); return; }
+  }
 }
 
 async function meta(ruta, params = {}, metodo = 'GET') {
@@ -120,12 +168,14 @@ async function _vuelta() {
         x.estado = 'PAUSED'; x.pausada = true;
         const y = leer();
         y.historial = [{ at: Date.now(), campana: r.campana, nombre: c.name, gasto, tope: r.tope, motivo }].concat(y.historial).slice(0, 100);
+        if (y.relevosActivos && y.fila.length && /^\[CO\]/.test(c.name || '')) y.porEntrar += 1;
         guardar(y);
         console.log(`[TOPES] Pausada por tope: ${c.name} (gasto ${gasto}; ${motivo})`);
       }
       datos.push(x);
     } catch (e) { errores.push(`${r.campana}: ${e.message}`); }
   }
+  if (token()) await entrarRelevos(errores);
   if (errores.length) console.warn('[TOPES]', errores.join(' | '));
   ultima = { at: Date.now(), datos, errores };
   return ultima;
@@ -141,4 +191,4 @@ function iniciar() {
   setInterval(correr, min * 60e3);
 }
 
-module.exports = { poner, quitar, vuelta, resumen, iniciar, ventasDe, meta };
+module.exports = { ponerFila, poner, quitar, vuelta, resumen, iniciar, ventasDe, meta };

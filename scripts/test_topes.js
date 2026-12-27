@@ -15,12 +15,12 @@ const camps = {
 const posts = [], rangos = [];
 global.fetch = async (url, o = {}) => {
   const id = (String(url).match(/v21\.0\/(\d+)/) || [])[1], c = camps[id];
-  if (o.method === 'POST') { posts.push([id, String(o.body)]); c.st = 'PAUSED'; return { ok: true, status: 200, json: async () => ({ success: true }) }; }
+  if (o.method === 'POST') { posts.push([id, String(o.body)]); if (c && c.noPrende) return { ok: false, status: 500, json: async () => ({ error: { message: 'no prende' } }) }; if (c) c.st = String(o.body).replace('status=', ''); return { ok: true, status: 200, json: async () => ({ success: true }) }; }
   if (c.falla) return { ok: false, status: 500, json: async () => ({ error: { message: 'caído' } }) };
   const tr = new URL(url).searchParams.get('time_range');
   if (tr) { rangos.push([id, JSON.parse(tr)]); return { ok: true, status: 200, json: async () => ({ data: c.desde ? [{ spend: c.desde }] : [] }) }; }
   if (/insights/.test(url)) return { ok: true, status: 200, json: async () => ({ data: [{ spend: c.spend }] }) };
-  return { ok: true, status: 200, json: async () => ({ name: c.name, effective_status: c.st, ads: { data: c.ads.map((x) => ({ id: x })) } }) };
+  return { ok: true, status: 200, json: async () => ({ name: c.name, effective_status: c.st, ...(c.conj ? { adsets: { data: [{ id: c.conj, daily_budget: c.ppto }] } } : {}), ads: { data: c.ads.map((x) => ({ id: x })) } }) };
 };
 const store = require('../src/store'), topes = require('../src/topes');
 console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.warn = () => {};
@@ -69,5 +69,30 @@ let n = 0, f = 0; const check = (c, m) => { n++; console.log((c ? '  ✔ ' : '  
   topes.poner({ campana: '20000000005', tope: 15000, sinOtra: 40000, guia: 'g-5' }); await topes.vuelta();
   check(camps['20000000005'].st === 'PAUSED', 'con las dos reglas y sin ventas aplica el tope de prueba');
   let e2 = 0; try { topes.poner({ campana: '20000000005' }); } catch (_) { e2++; } check(e2 === 1, 'exige algún tope');
+  // Relevos: por cada guía de Colombia que pausa el servidor entra la siguiente de la fila
+  for (const x of topes.resumen().reglas) topes.quitar(x.campana);
+  const sale = (k, name) => { const id = `3000000000${k}`; camps[id] = { name, st: 'ACTIVE', spend: '16000', ads: [`92000000000${k}`] }; topes.poner({ campana: id, tope: 15000, guia: `s-${k}` }); return id; };
+  const entra = (k, x = {}) => { const id = `4000000000${k}`; camps[id] = { name: `[CO] Relevo ${k}`, st: 'PAUSED', spend: '0', conj: `5000000000${k}`, ppto: '7500', ads: [`9300000000${k}1`, `9300000000${k}2`, `9300000000${k}9`], ...x }; return { campana: id, conjunto: `5000000000${k}`, anuncios: [`9300000000${k}1`, `9300000000${k}2`], guia: `r-${k}` }; };
+  const st = (r) => camps[r.campana].st, F = () => topes.resumen().fila.length;
+  const a = entra(1), b = entra(2), c3 = entra(3), caro = entra(4, { ppto: '50000' }), e5 = entra(5);
+  topes.ponerFila({ fila: [a, b, c3] }); posts.length = 0; await topes.vuelta();
+  check(!posts.length && F() === 3, 'si no se apaga nada, no entra nadie');
+  const s1 = sale(1, '[CO] Sale 1'); posts.length = 0; await topes.vuelta();
+  check(camps[s1].st === 'PAUSED' && st(a) === 'ACTIVE' && st(b) === 'PAUSED' && F() === 2, 'sale una, entra una');
+  check(posts.slice(1).map((x) => x[0]).join() === [...a.anuncios, a.conjunto, a.campana].join() && !posts.some((x) => /9$/.test(x[0]) && x[0].startsWith('93')), 'prende solo sus anuncios buenos y la campaña de última', JSON.stringify(posts));
+  const ra = topes.resumen().reglas.find((x) => x.campana === a.campana);
+  check(ra && ra.tope === 15000 && ra.sinOtra === 40000, 'el relevo entra con su tope');
+  check(topes.resumen().historial[0].relevo === true, 'queda en el historial');
+  await topes.vuelta(); check(st(b) === 'PAUSED', 'en la vuelta siguiente no entra otra');
+  sale(2, '[MX] Sale México'); await topes.vuelta(); check(st(b) === 'PAUSED' && F() === 2, 'una pausa de México no llama relevo de Colombia');
+  camps[b.campana].noPrende = true; sale(3, '[CO] Sale 3'); const w1 = await topes.vuelta();
+  check(st(b) === 'PAUSED' && F() === 2 && /relevo r-2: Meta 500/.test(w1.errores.join()), 'si Meta falla, el turno queda guardado');
+  delete camps[b.campana].noPrende; await topes.vuelta(); check(st(b) === 'ACTIVE' && st(c3) === 'PAUSED' && F() === 1, 'y entra en la vuelta siguiente, una sola');
+  topes.ponerFila({ fila: [caro] }); sale(4, '[CO] Sale 4'); const w2 = await topes.vuelta(); check(st(caro) === 'PAUSED' && /presupuesto 50000/.test(w2.errores.join()), 'no prende una con presupuesto de más');
+  camps[c3.campana].st = 'ACTIVE'; topes.ponerFila({ fila: [c3, e5] }); await topes.vuelta(); check(st(e5) === 'ACTIVE' && F() === 0, 'si la primera ya estaba prendida, pasa a la otra');
+  const g6 = entra(6); sale(5, '[CO] Sale 5'); await topes.vuelta(); topes.ponerFila({ fila: [g6] }); await topes.vuelta(); check(st(g6) === 'PAUSED', 'lo que se apagó con la fila vacía no se acumula');
+  topes.ponerFila({ activos: false }); sale(6, '[CO] Sale 6'); await topes.vuelta(); check(st(g6) === 'PAUSED' && F() === 1, 'con los relevos apagados solo pausa');
+  topes.ponerFila({ activos: true }); await topes.vuelta(); check(st(g6) === 'PAUSED', 'al volver a encenderlos no entra por pausas viejas');
+  let e3 = 0; for (const x of [[{ ...a, campana: 'x' }], [{ ...a, anuncios: [] }], [a, a], 'x']) try { topes.ponerFila({ fila: x }); } catch (_) { e3++; } check(e3 === 4 && F() === 1, 'rechaza filas inválidas');
   console.log(f ? `\n✘ ${f} fallos de ${n}` : `\n✔ ${n} comprobaciones bien`); process.exit(f ? 1 : 0);
 })();

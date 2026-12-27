@@ -327,6 +327,7 @@ app.get('/webhook', (req, res) => {
 // ----------------------------------------------------------------------------
 // 3. Webhook de Meta: Recepción de eventos y mensajes (POST)
 // ----------------------------------------------------------------------------
+const entrantes = require('./entrantes');
 const ultimosReferral = []; // diagnóstico de ctwa_clid (en memoria, sin datos personales)
 app.post('/webhook', async (req, res) => {
   // Respuesta inmediata 200 OK a Meta para evitar reintentos duplicados
@@ -371,7 +372,8 @@ app.post('/webhook', async (req, res) => {
         waService.markAsRead(message.id).catch(() => {});
       }
 
-      await conversationFlow.handleIncomingMessage(from, message);
+      if (entrantes.repetido(message.id)) return;
+      await entrantes.atender(conversationFlow, from, message);
     }
   } catch (error) {
     console.error('[SERVER ERROR] Error procesando evento de webhook:', error);
@@ -1051,7 +1053,7 @@ app.get('/api/payment-ledger', authPanel, (req, res) => {
 // ----------------------------------------------------------------------------
 // 7. Arranque del Servidor y del Motor de Seguimiento
 // ----------------------------------------------------------------------------
-app.listen(PORT, () => {
+const servidor = app.listen(PORT, () => {
   console.log(`==================================================================`);
   console.log(`🚀 Emprende Dulce WhatsApp Bot iniciado en puerto ${PORT}`);
   console.log(`🔗 Webhook Meta:    http://localhost:${PORT}/webhook`);
@@ -1064,6 +1066,9 @@ app.listen(PORT, () => {
   require('./vigilante').iniciar();
   require('./topes').iniciar();
   try { accesos.migrarVentas(); } catch (e) { console.error('[ACCESOS] Migración:', e.message); }
+  // 27-dic: contesta lo que quedó a medias en el reinicio (src/entrantes.js)
+  setTimeout(() => entrantes.recuperar(conversationFlow).catch((e) => console.error('[ENTRANTES]', e.message)), 3000);
 });
+process.on('SIGTERM', entrantes.alCerrar(servidor));
 
 module.exports = app;

@@ -859,6 +859,10 @@ app.post('/api/chats/:id/muestra', authPanel, async (req, res) => {
   const lead = store.getLead(phone);
   const nombre = String(req.query.nombre || '').replace(/\s+/g, ' ').trim().slice(0, 80);
   const kits = require('./kits');
+  // 28-dic: también las guías (sin nombre): sale el PDF de muestra
+  if (lead && lead.producto === 'guias' && lead.guia) {
+    try { await conversationFlow.enviarMuestraGuia(phone); return res.json({ ok: true }); } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
+  }
   if (!lead || !nombre || !kits.esKit(lead.producto) || !kits.info(lead.producto, lead).soloNombre) return res.status(400).json({ ok: false, error: 'Falta el nombre o el chat no es de Sanidad ni Bomberos' });
   try { await conversationFlow.enviarMuestraChat(phone, lead.producto, { nombre, nit: '__________' }); res.json({ ok: true }); } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });

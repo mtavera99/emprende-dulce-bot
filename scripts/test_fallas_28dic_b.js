@@ -1,0 +1,37 @@
+// 28-dic: la IA ofrece "la muestra gratis en PDF" con sus palabras y el cliente dice "Sí": sale la muestra, no las cuentas (México y Colombia).
+//   node scripts/test_fallas_28dic_b.js   (carpeta de datos temporal; no envía ni cobra nada real)
+const fs = require('fs'), os = require('os'), path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'f28b-'));
+Object.assign(process.env, { GEMINI_API_KEY: 'x', GEMINI_BASE_URL: 'http://fake', PANEL_TOKEN: 'prueba', BOT_WHATSAPP: '573000000000', SILENCIO_DESDE: '23', SILENCIO_HASTA: '23',
+  WHOP_API_KEY: 'x', WHOP_ACCOUNT_ID: 'biz_x', WHOP_PRODUCT_ID: 'p', WHOP_PRODUCT_ID_GUIAS: 'g', WHOP_METODOS_MX: 'oxxo,spei' });
+for (const k of ['META_ACCESS_TOKEN', 'META_CAPI_TOKEN', 'META_CAPI_TOKEN_CHATS', 'META_ADS_TOKEN', 'AI_PROVIDER', 'GEMINI_AUDIO_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY']) delete process.env[k];
+const guia = (slug, x, archivos) => { const G = path.join(process.env.DATA_DIR, 'guias', slug); fs.mkdirSync(G, { recursive: true });
+  fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '📘', precio: 31900, paginas: 60, fichas: 49, ...x })); for (const f of archivos) fs.writeFileSync(path.join(G, f), 'x'); };
+const F = ['guia.pdf', 'muestra.pdf', 'portada.jpg', 'vista1.jpg', 'vista2.jpg', 'vista3.jpg'];
+guia('bambu-mx', { titulo: 'Construcción con Bambú', pais: 'MX', mxn: 149, mxnDescuento: 119, keywords: 'bambu', metaIds: ['111'] }, F);
+guia('acordeones', { titulo: 'Reparación de Acordeones', keywords: 'acordeon', metaIds: ['222'] }, [...F, 'unidad.pdf']);
+global.fetch = async (u) => { const r = (d) => ({ ok: true, status: 200, json: async () => d, text: async () => '', arrayBuffer: async () => 0 });
+  return /checkout_configurations/.test(String(u)) ? r({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' }) : r({ candidates: [{ content: { parts: [{ text: global.RIA || 'RESPUESTA IA' }] }, finishReason: 'STOP' }] }); };
+const R = path.join(__dirname, '../src/'), wa = require(R + 'whatsappService');
+let env = []; const e = (f) => async (...a) => { env.push(f(...a)); return {}; };
+wa.sendTextMessage = e((to, t) => t); wa.sendImage = e((to, u) => 'img ' + u); wa.sendAudio = e(() => 'audio'); wa.sendDocument = e((to, u) => 'doc ' + u);
+wa.sendButtons = wa.sendInteractiveButtons = e((to, b) => 'btn ' + b); wa.sendList = e(() => 'lista'); wa.markAsRead = async () => {}; wa.sendTemplate = async () => ({});
+const flow = require(R + 'conversationFlow'), store = require(R + 'store'), v = require(R + 'ventas'), intl = require(R + 'internacional'), ox = require(R + 'oxxoPagina');
+let mal = 0, n = 0; const di = console.log; const check = (ok, t) => { n++; di(ok ? '  ✅' : '  ❌', t); if (!ok) { mal++; di('     ', env.join('\n').slice(0, 700)); } };
+console.log = (...a) => (/^\s*\[/.test(String(a[0])) ? null : di(...a)); console.warn = console.error = () => {};
+const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, { type: 'text', text: { body: b }, ...(ref ? { referral: { source_id: ref, headline: 'Guía' } } : {}) }); return env.join('\n'); };
+(async () => {
+  const OFRECE = ['La guía cuesta *$149 MXN* en pago único. ¿Quiere ver primero la muestra gratis en PDF, o le cuento más de algún tema? 🥡', '¿Te gustaría ver la muestra gratis con el nombre de tu negocio?',
+    '¿Le envío gratis la muestra para que la revise?', '¿Te gustaría que te genere la planilla de muestra gratis con el nombre de tu bar?', '¿Te envío la muestra gratis?', 'Escribe *MUESTRA* y te las envío gratis 🎁'];
+  for (const x of OFRECE) check(v.ofrecioMuestraGratis(x), 'ofrece la muestra: ' + x.slice(-70));
+  for (const x of ['¿Te paso los datos de pago o prefieres ver la muestra?', '¿La aprovechas de una vez por los $149 pesos o prefieres revisar primero la muestra?', '¿Pudiste ver la muestra?', '¿Ya viste la muestra que te envié?',
+    'Ahí tienes la muestra 👆 ¿Te gustó? ¿Quieres la guía completa?', '¿La quieres completa?', 'La muestra está arriba. ¿Te paso los datos?']) check(!v.ofrecioMuestraGratis(x), 'no es solo la muestra: ' + x.slice(-70));
+  const IA = OFRECE[0];
+  for (const [ref, pais, tel] of [['111', 'México', '52155000003'], ['222', 'Colombia', '57300555003']]) {
+    let i = 0; const nuevo = async () => { const p = tel + String(10 + i++).slice(-2); await t(p, '¡Hola! Quiero más información', ref); const l = store.getLead(p) || {}; if (l.muestraEnviada) store.saveLead(p, { muestraEnviada: false, step: 'PITCH_ENVIADO' }); global.RIA = IA; await t(p, 'Tengo una inquietud sobre el material que ofrecen'); global.RIA = ''; return p; };
+    for (const x of ['Si', 'Sí por favor', 'Claro']) { const p = await nuevo(); const r = await t(p, x); check(/doc .*muestra/.test(r) && !/CLABE|Nequi|whop/.test(r.replace(/^doc.*$/m, '')), `${pais}: "${x}" a la oferta de la IA → muestra, no cuentas`); }
+    const p = await nuevo(); check(/whop|\/ox\/|CLABE|Nequi/.test(await t(p, 'La quiero comprar, pásame los datos de pago')), `${pais}: pedir los datos sigue mandando las cuentas`);
+    check(/whop|\/ox\/|CLABE|Nequi/.test(await (async () => { const q = tel + '90'; await t(q, '¡Hola! Quiero más información', ref); store.saveLead(q, { muestraEnviada: true }); return t(q, 'Quiero comprar'); })()), `${pais}: comprar sigue igual`);
+  }
+  di(`\n${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);
+})();

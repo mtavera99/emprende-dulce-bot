@@ -1355,7 +1355,13 @@ function esPedidoPago(texto) {
 // Lo último que se le preguntó fue si quiere la muestra gratis (presentación o seguimientos)
 function ofrecioMuestraGratis(texto) {
   const tx = String(texto || '');
-  return /Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis|muestra gratis\?|ver primero una muestra/i.test(tx) && !/te paso los datos|Responde \*1\* o \*2\*/i.test(tx);
+  if (/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return false;
+  if (/Escribe \*MUESTRA\*|te armo gratis|Te la armo\?|te envio gratis|te envío gratis|muestra gratis\?|ver primero una muestra/i.test(tx)) return true;
+  // 28-dic: la IA lo pregunta con otras palabras ("¿Quiere ver primero la muestra gratis en PDF, o le cuento más?"). Si la misma pregunta
+  // también ofrece comprar o los datos de pago, el "sí" no es solo para la muestra
+  const q = normalizar((tx.match(/¿[^¿?]*\?/g) || []).pop() || '');
+  return /\bmuestra\b/.test(q) && /\b(ver|verla|revisar\w*|mirar\w*|echar\w*|envi\w+|mand\w+|compart\w+|pas[oe]\w*|prefier\w+|gustaria|quier\w+|arm\w+|gener\w+)\b/.test(q) &&
+    !/\b(datos|pag\w+|compr\w+|llev\w+|aprovech\w+|adquir\w+|pesos|mxn|cuentas?|link|enlace|complet[ao]|pudiste|pudo|viste|vio|llego|abrio|pareci\w*)\b|\$/.test(q);
 }
 // 26-dic: "Si por fa", "Claro qe si", "Yo deseo", "Si me gustaría": es un sí a la muestra aunque no esté en la lista de esAfirmacion
 function aceptaMuestra(texto) {

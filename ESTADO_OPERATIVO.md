@@ -420,8 +420,8 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   | Calderas y vapor (`calderas-vapor-mx`) | 120251074349580743 | 120251074349670743 | 120251074350780743 / 120251074351140743 | ACTIVA |
   | NOM-012 camiones (`nom-012-camiones-mx`) | 120251074425920743 | 120251074425960743 | 120251074426110743 / 120251074426340743 | ACTIVA |
   | Transformadores (`transformadores-mx`) | 120251074484100743 | 120251074484270743 | 120251074484500743 / 120251074484780743 | ACTIVA |
-  | Identificación vehicular (`identificacion-vehicular-mx`) | 120251074396380743 | 120251074396580743 | por cambiar / 120251074397090743 | espera el 9x16 corregido |
-  | Ejidos (`ejidos-agrario-mx`) | en la fábrica | | | espera |
+  | Identificación vehicular (`identificacion-vehicular-mx`) | 120251074396380743 | 120251074396580743 | nuevo por llegar / 120251074397090743 | ACTIVA solo con el 1x1; NO prender el 9x16 viejo 120251074396810743 (el libro tapa "ROBO") |
+  | Ejidos (`ejidos-agrario-mx`) | 120251074550300743 | 120251074550390743 | nuevo por llegar / 120251074550860743 | ACTIVA solo con el 1x1; NO prender el 9x16 viejo 120251074550810743 (el libro tapa "EJIDAL") |
   Antes de escalar, por confirmar: precios de ejemplo (Consolas, Calderas, Camiones, Transformadores), multas y licencias (Camiones), valores de pruebas y límite de PCB (Transformadores), vigencia de la NOM-001-SSP-2008 (Identificación).
 - **27-dic tarde (pedido del dueño): PayPal en todos los pagos** (`src/paypal.js`). Usa el botón clásico con el ID de comercio de la cuenta, sin llaves de API: el bot manda un enlace corto `/pp/<token>` con el valor exacto y PayPal avisa a `POST /webhooks/paypal`; si cuadran cuenta, moneda y valor, la entrega sale sola.
   - **Se enciende o apaga en el panel** (Más → Configuración → "PayPal: ID de comercio"). Vacío = apagado.

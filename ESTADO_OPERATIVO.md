@@ -413,6 +413,16 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
 - **28-dic (pedido del dueño): usar a AprendIA como dato, país por país.** `node cruce.js` (en `guias-privadas/herramientas/aprendia/`) cruza sus anuncios de Colombia y México con nuestras ventas. Si ellos apagan una guía en un país y a nosotros no nos vende ahí, se apaga; si nos vende, sigue; si la sostienen mucho tiempo, es candidata para ese país. La vigilancia de la noche ya lee México.
 - **28-dic ~1:45 p. m. (aprobado por el dueño): Tostión y Derecho Administrativo pasan al final de la fila de relevos**, porque AprendIA ya no las tiene en Colombia. Fila: Diseño Estructural, Vivero, Acueducto, Maestro de Ceremonias, Teoría del Caso, Tostión y Derecho Administrativo.
 - **28-dic: tanda `mx1-28dic` encargada a la fábrica, solo México y EN PAUSA:** NOM-012 (camiones), Ejidos, Identificación vehicular, Calderas y vapor, Transformadores y Consolas. Encenderlas lo aprueba el dueño.
+- **28-dic ~2:55 p. m. (aprobado por el dueño): las 6 guías nuevas de México van prendidas ADEMÁS de las 6 que ya había** (12 en total), $7.500/día cada una, tope de $30.000 sin venta y $40.000 sin otra venta. Colombia queda igual.
+  | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 | Estado |
+  | :-- | :-- | :-- | :-- | :-- |
+  | Consolas (`consolas-mx`) | 120251074149400743 | 120251074149860743 | 120251074151450743 / 120251074152170743 | ACTIVA |
+  | Calderas y vapor (`calderas-vapor-mx`) | 120251074349580743 | 120251074349670743 | 120251074350780743 / 120251074351140743 | ACTIVA |
+  | NOM-012 camiones (`nom-012-camiones-mx`) | 120251074425920743 | 120251074425960743 | 120251074426110743 / 120251074426340743 | ACTIVA |
+  | Transformadores (`transformadores-mx`) | 120251074484100743 | 120251074484270743 | 120251074484500743 / 120251074484780743 | ACTIVA |
+  | Identificación vehicular (`identificacion-vehicular-mx`) | 120251074396380743 | 120251074396580743 | por cambiar / 120251074397090743 | espera el 9x16 corregido |
+  | Ejidos (`ejidos-agrario-mx`) | en la fábrica | | | espera |
+  Antes de escalar, por confirmar: precios de ejemplo (Consolas, Calderas, Camiones, Transformadores), multas y licencias (Camiones), valores de pruebas y límite de PCB (Transformadores), vigencia de la NOM-001-SSP-2008 (Identificación).
 - **27-dic tarde (pedido del dueño): PayPal en todos los pagos** (`src/paypal.js`). Usa el botón clásico con el ID de comercio de la cuenta, sin llaves de API: el bot manda un enlace corto `/pp/<token>` con el valor exacto y PayPal avisa a `POST /webhooks/paypal`; si cuadran cuenta, moneda y valor, la entrega sale sola.
   - **Se enciende o apaga en el panel** (Más → Configuración → "PayPal: ID de comercio"). Vacío = apagado.
   - México: sale junto a la CLABE y OXXO, en pesos mexicanos. Colombia y demás: el mensaje de las cuentas lo menciona y el link sale si el cliente escribe "PayPal"; ahí cobra en dólares (PayPal no maneja pesos colombianos) con la tasa `INTL_TASA_COP`.

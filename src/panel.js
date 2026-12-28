@@ -745,6 +745,8 @@ function seccionConfig(D) {
           <div><label class="lbl">Llave / Bre-B / Transfiya</label><input type="text" name="llaveNumero" value="${esc(settings.llaveNumero || settings.nequiNumero)}"></div>
           <div><label class="lbl">🇲🇽 CLABE de México (Littio, 18 números)</label><input type="text" name="clabeMx" value="${esc(settings.clabeMx || '')}" inputmode="numeric" autocomplete="off" placeholder="Vacía = solo link de pago"></div>
           <div><label class="lbl">🇲🇽 Titular de la cuenta de México</label><input type="text" name="clabeTitularMx" value="${esc(settings.clabeTitularMx || settings.nequiTitular || '')}"></div>
+          <div><label class="lbl">🇲🇽 OXXO con un botón: correo para el código</label><input type="email" name="oxxoCorreo" value="${esc(settings.oxxoCorreo || '')}" autocomplete="off" placeholder="Vacío = apagado"></div>
+          <div><label class="lbl">🇲🇽 OXXO: dirección en México (calle | colonia | ciudad | estado | código postal)</label><input type="text" name="oxxoDireccion" value="${esc(settings.oxxoDireccion || '')}" autocomplete="off" placeholder="Opcional"></div>
           <div><label class="lbl">PayPal: ID de comercio (13 letras y números)</label><input type="text" name="paypalComercio" value="${esc(settings.paypalComercio || '')}" autocomplete="off" autocapitalize="characters" placeholder="Vacío = sin PayPal"></div>
           <div><label class="lbl">Línea de WhatsApp (bot)</label><input type="text" name="botWhatsApp" value="${esc(settings.botWhatsApp)}" inputmode="tel"></div>
           <div><label class="lbl">Producto si no viene de un anuncio</label>

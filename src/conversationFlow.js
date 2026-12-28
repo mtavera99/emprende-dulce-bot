@@ -11,6 +11,7 @@ const metaCapi = require('./metaCapi');
 const kits = require('./kits');
 const internacional = require('./internacional');
 const paypal = require('./paypal');
+const oxxoPagina = require('./oxxoPagina');
 const temas = require('./guias/temas');
 const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
@@ -1748,13 +1749,16 @@ Sofía:`;
       if (/tengo tu comprobante|Recibí tu comprobante/.test((this.ultimoDelBot(phone) || {}).text || '') && ventas.esAcuse(text)) return store.marcarAtendido(phone, false);
       return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
     }
-    if (cuentaMx && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
-      return await this.decir(phone, '¡Perfecto! 🙌 Quedo pendiente: cuando hagas la transferencia, mándame aquí la captura.');
+    if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
+      return await this.decir(phone, lead.intlPasos === 'oxxo' ? '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.' : '¡Perfecto! 🙌 Quedo pendiente: cuando pagues, mándame aquí la captura o la foto del ticket.');
     }
     if (internacional.enMxn(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
       const medio = internacional.pideMedioMx(text, conLink);
       const directa = medio === 'spei' && !!cuentaMx; // con cuenta propia, pedirla otra vez no es enredo: se le repite
+      // Ya sacó su código de OXXO y lo pide otra vez: se le repite
+      const codigo = medio === 'oxxo' && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
+      if (codigo) return await this.decir(phone, oxxoPagina.textoCodigo(codigo));
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && !directa && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
       if (directa && !ventas.esAvisoPago(text)) return await this.enviarLinkGuiaIntl(phone, 'spei');
       if (medio && lead.intlPasos !== medio && internacional.metodosMx().includes(medio)) return await this.enviarLinkGuiaIntl(phone, medio);
@@ -1775,12 +1779,13 @@ Sofía:`;
     const cuenta = internacional.enMxn(g, phone) && medio !== 'oxxo' ? internacional.cuentaMx() : null;
     if (cuenta && store.comprobantePendiente(phone)) return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
     const soloCuenta = (url) => ({ url, precio: internacional.precioGuia(g, lead, phone), moneda: 'MXN' });
+    const conOxxo = internacional.enMxn(g, phone) && medio !== 'spei' && oxxoPagina.listo();
     let link;
     try {
       link = cuenta && medio === 'spei' ? soloCuenta('') : await internacional.linkPagoGuia(phone, lead);
     } catch (e) {
       console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
-      if (cuenta) link = soloCuenta(null);
+      if (cuenta || conOxxo) link = soloCuenta(null);
     }
     if (!link) {
       store.marcarAtendido(phone, false);
@@ -1788,9 +1793,10 @@ Sofía:`;
     }
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
+    const ox = conOxxo ? oxxoPagina.crear(phone, { guia: g.slug, mxn: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
     const pp = medio ? null : this.cobroPaypal(phone);
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     if (lead.capiIcProducto !== 'guias') {

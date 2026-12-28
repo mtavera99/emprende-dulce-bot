@@ -307,6 +307,7 @@ require('./kits').montar(app);
 // Webhook de Whop: pagos internacionales en dólares → venta + entrega automática por WhatsApp
 require('./internacional').montar(app, conversationFlow);
 require('./paypal').montar(app, conversationFlow); // /pp/:token y /webhooks/paypal
+require('./oxxoPagina').montar(app, conversationFlow, authPanel); // /ox/:token: código de OXXO con un botón
 // Recuperación de leads de la caída 2→5 dic (simulacro con GET; envío con POST ...&enviar=1)
 require('./recuperacion').montar(app, authPanel);
 
@@ -923,7 +924,7 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx, paypalComercio } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx, paypalComercio, oxxoCorreo, oxxoDireccion } = req.body;
   const ppId = paypalComercio === undefined ? undefined : String(paypalComercio).trim().toUpperCase();
   const ppMalo = !!ppId && !require('./paypal').comercioValido(ppId);
   // Cuenta de México (SPEI): vacía = apagada; una CLABE con un dígito mal no se guarda (la plata se iría a otra cuenta)
@@ -945,6 +946,8 @@ app.post('/api/settings', authPanel, (req, res) => {
     clabeMx: clabeMala ? undefined : clabe,
     clabeTitularMx: clabeTitularMx || undefined,
     paypalComercio: ppMalo ? undefined : ppId,
+    oxxoCorreo: oxxoCorreo === undefined || (oxxoCorreo.trim() && !require('./oxxoPagina').correoValido(oxxoCorreo)) ? undefined : oxxoCorreo.trim(),
+    oxxoDireccion: oxxoDireccion === undefined ? undefined : String(oxxoDireccion).trim(),
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'
   });
   res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(ppMalo ? '⚠️ El ID de comercio de PayPal NO quedó guardado: son 13 letras y números. Lo demás sí se guardó.' : clabeMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);

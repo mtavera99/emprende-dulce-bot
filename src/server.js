@@ -840,6 +840,18 @@ app.post('/api/chats/:id/unidad', authPanel, async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// 27-dic: a mano, los datos de pago de México (CLABE, OXXO y tarjeta) a un número de otro país que está en México
+app.post('/api/chats/:id/datos-mx', authPanel, async (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, ''), intl = require('./internacional');
+  const lead = store.getLead(phone), g = lead && intl.guiaDe(phone, lead);
+  if (!g || !(Number(g.mxn) > 0)) return res.status(400).json({ ok: false, error: 'La guía de este chat no tiene precio en pesos mexicanos' });
+  try {
+    store.saveLead(phone, { paisDicho: 'MX', intl: true, pais: 'MX' });
+    await conversationFlow.enviarLinkGuiaIntl(phone);
+    res.json({ ok: true, enMxn: intl.enMxn(g, phone), conCuenta: !!intl.cuentaMx() });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // 22-dic: rescate a mano: manda la muestra del kit con el nombre del negocio que el bot no reconoció
 app.post('/api/chats/:id/muestra', authPanel, async (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');

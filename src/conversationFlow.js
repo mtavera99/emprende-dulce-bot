@@ -1719,6 +1719,12 @@ Sofía:`;
   // Guía con precio en dólares para un número fuera de Colombia: pitch en USD → link de Whop → entrega automática por webhook
   async atenderGuiaIntl(phone, text, pitchYaEnviado) {
     const lead = store.getLead(phone) || {};
+    // 27-dic: número de otro país, pero está en México: precio en pesos mexicanos, transferencia y OXXO (antes repetía el link en dólares)
+    const g0 = internacional.guiaDe(phone, lead);
+    if (g0 && Number(g0.mxn) > 0 && !internacional.enMxn(g0, phone) && internacional.diceQueEstaEnMexico(text)) {
+      store.saveLead(phone, { paisDicho: 'MX', intl: true, pais: 'MX' });
+      if (lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone)) return await this.enviarLinkGuiaIntl(phone);
+    }
     if (!lead.intl) { const p = internacional.pais(phone); store.saveLead(phone, { intl: true, pais: p && p.codigo }); }
     if (!pitchYaEnviado) {
       if (ventas.esPedidoMuestra(text)) { store.saveLead(phone, { status: 'INTERESADO', pitchPendiente: false }); return await this.enviarMuestraGuia(phone); }

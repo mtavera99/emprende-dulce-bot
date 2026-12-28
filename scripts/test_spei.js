@@ -114,6 +114,15 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   check(/transferencia, OXXO, tarjeta/.test(intl.textoPitchGuia(A, g, l)), 'la presentación nombra la transferencia');
   const C = '573100000003'; await nuevo(C, txt('Hola', '11')); t = await nuevo(C, txt('me pasa la cuenta por favor'));
   check(!t.includes(CLABE) && !/SPEI|OXXO/.test(t), 'Colombia no cambia', t);
+  console.log('Número de Estados Unidos que está en México');
+  const U = '13055500001'; await nuevo(U, txt('¡Hola! Quiero más información', '12')); store.saveLead(U, { intlDescuento: true });
+  t = await nuevo(U, btn('intl_guia')); check(/US\$5\.99/.test(t) && !t.includes(CLABE), 'primero paga en dólares', t);
+  t = await nuevo(U, txt('estoy en México como puedo pagar'));
+  check(t.includes(CLABE) && /\$119 MXN/.test(t) && /OXXO/.test(t) && !/US\$/.test(t), '"estoy en México como puedo pagar": pesos mexicanos con su descuento, transferencia y OXXO', t);
+  t = await nuevo(U, txt('en Oxxo como es')); check(/referencia/.test(t) && !/US\$/.test(t), 'después pide OXXO: sigue en pesos', t);
+  const U2 = '13055500002'; await nuevo(U2, txt('Hola', '12')); t = await nuevo(U2, txt('Vivo en la ciudad de México, me la mandas?')); t += await nuevo(U2, btn('intl_guia')); check(/\$149 MXN/.test(t) && t.includes(CLABE), 'lo dice antes de pedir el pago', t);
+  const U3 = '13055500003'; await nuevo(U3, txt('Hola', '12')); t = await nuevo(U3, txt('como puedo pagar')); check(/US\$7\.99/.test(t) && !t.includes(CLABE), 'los demás de Estados Unidos no cambian', t);
+  check(['estoy en Mexico', 'Vivo aquí en México', 'ahorita ando en México'].every(intl.diceQueEstaEnMexico) && !['soy de México', 'no estoy en México', 'mandan a México?', 'estoy en Texas', 'la guía de México'].some(intl.diceQueEstaEnMexico), 'solo cuenta si dice que está allá');
   console.log(fallos ? `\n✘ ${fallos} fallos de ${n}` : `\n✔ ${n} comprobaciones bien`);
   process.exit(fallos ? 1 : 0);
 })().catch((e) => { process.stdout.write(String(e.stack)); process.exit(1); });

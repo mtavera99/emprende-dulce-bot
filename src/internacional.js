@@ -49,7 +49,8 @@ function activo() { return process.env.INTERNACIONAL_ACTIVO !== '0'; }
 function pais(phone) {
   const d = String(phone || '').replace(/\D/g, '');
   if (!d || d.startsWith('57')) return null;
-  const pre = PREFIJOS.find((p) => d.startsWith(p));
+  // 27-dic: número de Estados Unidos (u otro país) de alguien que dijo que está en México: paga como en México
+  const pre = (require('./store').getLead(d) || {}).paisDicho === 'MX' ? '52' : PREFIJOS.find((p) => d.startsWith(p));
   return pre ? { prefijo: pre, ...PAISES[pre] } : null;
 }
 
@@ -59,6 +60,11 @@ function guiaDe(phone, lead) {
   const l = lead || require('./store').getLead(phone) || {};
   const g = l.guia && require('./guias/catalogo').get(l.guia);
   return g && (Number(g.usd) > 0 || enMxn(g, phone)) ? g : null;
+}
+// "Estoy en México, ¿cómo puedo pagar?" ("soy de México" no cuenta: puede vivir afuera)
+function diceQueEstaEnMexico(texto) {
+  const n = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\b(estoy|vivo|resido|radico|me encuentro|ando|estamos|vivimos)( \w+){0,2} en (el |la )?(ciudad de |estado de )?mexico\b/.test(n) && !/\bno (estoy|vivo|resido|radico|me encuentro|ando)\b/.test(n);
 }
 // ¿Esta guía se le cobra en pesos mexicanos a este número?
 function enMxn(g, phone) { const p = pais(phone); return !!(g && Number(g.mxn) > 0 && p && p.codigo === 'MX'); }
@@ -564,7 +570,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

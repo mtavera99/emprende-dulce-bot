@@ -164,6 +164,8 @@ Misma búsqueda, 3 p. m., 492 anuncios leídos de ~500: **343 anuncios activos d
 - **Las que sobreviven quedan con ~3 anuncios:** casi todas las lanzadas del 1 al 15-dic que siguen vivas tienen 2 de salida y 1 agregado entre 3 y 19 días después. Los 7 anuncios por guía se ven desde el 17-dic.
 - Meta no muestra gasto ni ventas.
 - **Vigilancia:** tarea programada `aprendia-vigilancia-7-dias`, 8 a. m. y 6 p. m. hasta el 2-ene (necesita el Mac prendido y la app abierta). Lector y comparador en `guias-privadas/herramientas/aprendia/`; lecturas y bitácora en `guias-privadas/fabrica/aprendia/diario/` (fuera de Git).
+- **Desde el 28-dic también México** (en la lectura de la noche) y cruce con lo nuestro: `node cruce.js` compara por país los anuncios de AprendIA con nuestras ventas y pauta, y sugiere apagar, seguir o probar. Regla del dueño: si ellos la apagan en un país y a nosotros no nos vende ahí, se apaga; si a nosotros sí nos vende, sigue; si la sostienen mucho tiempo en un país, es candidata para ese país. En México solo se lee la parte de arriba (~960 de ~1.700): "no aparece" no siempre es apagada. La pestaña tiene que estar al frente.
+- **28-dic, 1 p. m.:** Colombia 329 anuncios y 76 guías (prendieron 23, apagaron 8; nueva: Estatuto Comunal; reforzadas: redes y maquetas, precios y paquetes, detallado de autos). México ~1.700 anuncios, 65 nuevos el 26-dic, casi todos a guías viejas. Nuestra Acordeones: ellos la apagaron en Colombia, a nosotros nos vendió 3 en 7 días.
 
 ### Cuántos anuncios por guía nos convienen (22-dic, gasto por anuncio del 5 al 22-dic)
 - En 23 campañas nuestras con 3 anuncios o más, los 2 primeros se llevan el **92 % del gasto** (mediana). Los demás casi no se prueban.

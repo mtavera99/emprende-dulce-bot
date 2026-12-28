@@ -100,14 +100,19 @@ Biblioteca de anuncios, búsqueda exacta "aprendia.shop", ordenada por impresion
 - Probar que Whop cree el link sin escribirle a nadie: `POST /api/guias-link-prueba/<slug>`. Verificado el 26-dic con las 3 guías: "MXN 149". Falta un pago real.
 - Cada edición es una guía aparte (`<slug>-mx`, con `pais`, `base` y `mxn` en su JSON) y solo se les muestra a números de México. Se arma con `guias-privadas/herramientas/mexico/armar_mx.js <base> pdf|reel` y la campaña con `campana.js <slug>-mx --paises MX`.
 
-## México: Baterías de Litio y Electrónica Práctica (27-dic-2026), EN PAUSA
+## México: Baterías de Litio, Electrónica Práctica y DJ (27 y 28-dic-2026)
+**Baterías y Electrónica ENCENDIDAS el 28-dic ~1:10 p. m. (aprobado por el dueño)**, tope de 30.000 pesos sin venta.
 Aprobado por el dueño: prepararlas y dejarlas en pausa. Edición México (127 V, 911, NOM-001-SEDE, NOM-161, Ley Federal de Protección al Consumidor art. 59, 60, 77 y 81), 60 páginas, 149 MXN, subidas a Render y link de Whop probado.
 | Guía (slug) | Campaña | Conjunto ($7.500/día) | Anuncios 9x16 / 1x1 |
 | :-- | :-- | :-- | :-- |
 | Baterías de Litio (`baterias-litio-mx`) | 120251057580510743 | 120251057580680743 | 120251057580870743 / 120251057580920743 |
 | Electrónica Práctica (`electronica-practica-mx`) | 120251057580460743 | 120251057580550743 | 120251057580840743 / 120251057580900743 |
+| DJ desde Cero (`dj-desde-cero-mx`), ENCENDIDA el 28-dic ~1:35 p. m. | 120251073039910743 | 120251073040080743 | 120251073040660743 / 120251073041650743 |
 
 Antes de escalar: los cobros de ejemplo de Baterías son estimados (diagnóstico, cambio de BMS, mano de obra) y armar un pack nuevo con celdas sueltas (~6.100 MXN) sale más caro que una batería ya armada (~3.500); la guía lo dice. Encenderlas lo aprueba el dueño.
+
+### Guías hechas solo para México (tanda `mx1-28dic`, pedida por el dueño el 28-dic)
+Temas que AprendIA sostiene arriba en México y que no tenemos. Puesto por vistas, días al aire y anuncios de ellos, lectura del 28-dic: NOM-012 pesos y dimensiones (2, 52, 6), Ejidos y derecho agrario (3, 66, 7), Identificación vehicular (4, 64, 5), Calderas y vapor (10, 93, 4), Transformadores (16, 90, 4) y Consolas (55, 84, 7). Las hace la fábrica con contenido propio y normas verificadas; quedan EN PAUSA y encenderlas lo aprueba el dueño. Siguen en la lista: Audiencia inicial, car audio, inyección de plásticos, escoltas e IPH. El puesto y los días no son ventas.
 
 ## AprendIA: ¿WhatsApp o página en los otros países? (27-dic-2026)
 - **WhatsApp en todos.** Biblioteca de anuncios, búsqueda "aprendia.shop": México 210 anuncios leídos de ~1.800, Perú 30 de ~1.600, Venezuela 30 de ~930, Bolivia 30 de ~810. Los 300 tienen el botón "Enviar mensaje de WhatsApp" al mismo número de EE. UU. que usan en Colombia. En EE. UU., España y Alemania no se vieron anuncios suyos en la muestra leída.

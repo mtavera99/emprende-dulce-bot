@@ -61,15 +61,15 @@ const CO = (i) => `5730000${String(10000 + i)}`, MX = (i) => `5215500${String(10
   store.aprobarPedido(store.crearPedido(CO(20), { producto: 'guias', amount: 24900 }).id); await espera(100); check(!llegan.length, 'sin celulares suscritos no manda nada');
   check(!avisos.suscribir({ endpoint: 'http://x', keys: sub.keys }) && !avisos.suscribir({ endpoint: 'https://x', keys: {} }) && avisos.suscribir(sub, 'Android'), 'solo acepta suscripciones válidas');
   store.aprobarPedido(store.crearPedido(CO(21), { producto: 'guias', amount: 24900 }).id); await espera(150);
-  check(llegan.length === 1 && /💰 Venta · \$24\.900/.test(llegan[0].d.titulo) && /🇨🇴/.test(llegan[0].d.texto) && /Hoy: 4 ventas/.test(llegan[0].d.texto), 'una venta aprobada sola avisa una vez', JSON.stringify(llegan.map((x) => x.d)));
+  check(llegan.length === 1 && /^✅ Pago aprobado · \$24\.900/.test(llegan[0].d.titulo) && /🇨🇴/.test(llegan[0].d.texto) && /Hoy: 4 ventas/.test(llegan[0].d.texto), 'una venta aprobada sola avisa una vez', JSON.stringify(llegan.map((x) => x.d)));
   check(!JSON.stringify(llegan[0].d).includes(CO(21)), 'el aviso de venta no lleva el teléfono');
   const [t, k] = llegan[0].op.headers.Authorization.replace('vapid t=', '').split(', k='), [h, c, s] = t.split('.');
   const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: Buffer.from(k, 'base64url').subarray(1, 33).toString('base64url'), y: Buffer.from(k, 'base64url').subarray(33).toString('base64url') }, format: 'jwk' });
   check(crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')) && JSON.parse(Buffer.from(c, 'base64url')).aud === 'https://push.ejemplo.test', 'firma válida');
-  llegan = []; const pend = store.crearPedido(MX(22), { producto: 'guias', amount: 25691, montoMxn: 149 }); await espera(150); check(llegan.length === 1 && /💸 Pago por verificar · \$149 MXN/.test(llegan[0].d.titulo), 'pago por verificar');
-  store.actualizarPedido(pend.id, { ocrData: {} }); await espera(120); check(llegan.length === 1, 'no repite el mismo aviso'); store.aprobarPedido(pend.id); await espera(80); check(llegan.length === 2 && /Venta/.test(llegan[1].d.titulo), 'y avisa cuando se aprueba');
+  llegan = []; const pend = store.crearPedido(MX(22), { producto: 'guias', amount: 25691, montoMxn: 149 }); await espera(150); check(llegan.length === 1 && /Pago por verificar · \$149 MXN$/.test(llegan[0].d.titulo), 'pago por verificar');
+  store.actualizarPedido(pend.id, { ocrData: {} }); await espera(120); check(llegan.length === 1, 'no repite el mismo aviso'); store.aprobarPedido(pend.id); await espera(80); check(llegan.length === 2 && /✅ Pago aprobado/.test(llegan[1].d.titulo), 'y avisa cuando se aprueba');
   store.actualizarPedido(v1.id, { verifiedAt: Date.now() - 864e5, nota: 1 }); await espera(80); check(llegan.length === 2, 'un cambio en una venta vieja no avisa');
-  llegan = []; store.saveLead(CO(30), { pidePersona: Date.now() }); store.saveLead(CO(30), { pidePersona: Date.now() + 5 }); await espera(30); check(llegan.length === 1 && /espera que le escribas/.test(llegan[0].d.titulo), 'cliente que espera a una persona, una vez');
+  llegan = []; store.saveLead(CO(30), { pidePersona: Date.now() }); store.saveLead(CO(30), { pidePersona: Date.now() + 5 }); await espera(30); check(llegan.length === 1 && /Un cliente te espera/.test(llegan[0].d.titulo), 'cliente que espera a una persona, una vez');
   avisos.cambiarTipos({ persona: false }); store.saveLead(CO(31), { pidePersona: Date.now() }); await espera(30); check(llegan.length === 1, 'se puede apagar un tipo');
   estado = 410; await avisos.probar(); check(avisos.resumen().equipos.length === 0, 'si el celular quitó el permiso, se borra');
 

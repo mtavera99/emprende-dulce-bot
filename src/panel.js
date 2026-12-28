@@ -809,8 +809,8 @@ function render(aviso = '', opciones = {}) {
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Novika">
   <link rel="manifest" href="/panel/app.webmanifest?token=${encodeURIComponent(tk)}">
-  <link rel="apple-touch-icon" href="/panel-icono-180.png">
-  <link rel="icon" type="image/png" href="/panel-icono-192.png">
+  <link rel="apple-touch-icon" href="/panel-icono-180.png?v=2">
+  <link rel="icon" type="image/png" href="/panel-icono-192.png?v=2">
   <title>Novika · Panel</title>
   <style>${ESTILOS}</style>
 </head>
@@ -819,7 +819,7 @@ function render(aviso = '', opciones = {}) {
   <header>
     <div class="hdr">
       <div class="brand">
-        <img class="logo" src="/panel-icono-192.png" alt="" width="34" height="34">
+        <img class="logo" src="/panel-icono-192.png?v=2" alt="" width="34" height="34">
         <span>Novika<small>${esc(numBot)} · <span id="alDia">al día</span></small></span>
       </div>
       <div class="hdr-acc">

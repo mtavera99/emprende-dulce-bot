@@ -9,13 +9,13 @@ const SW = leer('sw.js');
 const VOZ = leer('voz.js');
 if (/<\/(script|style)/i.test(ESTILOS + GUION + VOZ)) throw new Error('panel-ui: el texto no puede cerrar la etiqueta');
 
-// Ícono de la app: barras que suben sobre el verde de la marca. Se dibuja aquí (sin archivos de imagen en Git).
+// Ícono de la app y de los avisos: la N de Novika sobre su azul (redibujada del logo de la página de Facebook)
 const iconos = {};
 function icono(lado) {
   if (![180, 192, 512].includes(lado)) return null;
   if (!iconos[lado]) {
     const { Resvg } = require('@resvg/resvg-js');
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><rect x="25" y="54" width="13" height="21" rx="4" fill="#fff" opacity=".75"/><rect x="43.5" y="41" width="13" height="34" rx="4" fill="#fff" opacity=".88"/><rect x="62" y="26" width="13" height="49" rx="4" fill="#34d399"/></svg>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="52 45 640 640"><defs><radialGradient id="g" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#064a7d"/><stop offset="1" stop-color="#021e3c"/></radialGradient><linearGradient id="v" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#d4f512"/><stop offset="1" stop-color="#6fd321"/></linearGradient></defs><rect x="52" y="45" width="640" height="640" fill="url(#g)"/><path d="M165 215Q165 193 187 193H238Q259 193 274 210L567 537H450Q414 537 388 506L277 386V537H187Q165 537 165 515Z" fill="#fff"/><path d="M400 193H495Q579 193 579 278V527L436 360Q400 316 400 268Z" fill="url(#v)"/></svg>';
     iconos[lado] = new Resvg(svg, { font: { loadSystemFonts: false }, fitTo: { mode: 'width', value: lado } }).render().asPng();
   }
   return iconos[lado];
@@ -23,9 +23,9 @@ function icono(lado) {
 
 function manifiesto(tk) {
   return {
-    name: 'Novika · Panel', short_name: 'Novika', lang: 'es', id: '/panel', scope: '/panel', start_url: `/panel?token=${encodeURIComponent(tk)}`,
+    name: 'Novika', short_name: 'Novika', lang: 'es', id: '/panel', scope: '/panel', start_url: `/panel?token=${encodeURIComponent(tk)}`,
     display: 'standalone', background_color: '#0b0f17', theme_color: '#0b0f17',
-    icons: [192, 512].map((n) => ({ src: `/panel-icono-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })).concat([{ src: '/panel-icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }])
+    icons: [192, 512].map((n) => ({ src: `/panel-icono-${n}.png?v=2`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })).concat([{ src: '/panel-icono-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' }])
   };
 }
 

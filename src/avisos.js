@@ -109,23 +109,25 @@ function nombreProducto(prod, guia) {
   if (prod === 'guias' && guia) { const g = require('./guias/catalogo').get(guia); if (g && g.titulo) return g.titulo; }
   return require('./productCatalog').infoProducto(prod).etiqueta;
 }
-const valor = (o) => (o.montoMxn ? `$${o.montoMxn} MXN (${cop(o.amount)})` : cop(o.amount));
+const valor = (o) => (o.montoMxn ? `$${o.montoMxn} MXN` : cop(o.amount));
+// En la pantalla del celular cabe poco: "Home Studio: graba, mezcla y…" sale como "Home Studio"
+const corto = (t) => String(t || '').split(/: | \(/)[0];
 
 function vanHoy() {
   const desde = require('./resumenNegocio').periodos().hoy.desde;
   const v = store().todosLosPedidos().filter((o) => ['VERIFICADO', 'ENTREGADO', 'POR_ACREDITAR'].includes(o.status) && (o.verifiedAt || o.pagadoAt || o.createdAt || 0) >= desde);
-  return `Hoy: ${v.length} ${v.length === 1 ? 'venta' : 'ventas'}, ${cop(v.reduce((s, o) => s + (Number(o.amount) || 0), 0))}`;
+  return `Hoy: ${v.length} ${v.length === 1 ? 'venta' : 'ventas'} · ${cop(v.reduce((s, o) => s + (Number(o.amount) || 0), 0))}`;
 }
 
 function avisoDePedido(o, ahora = Date.now()) {
   if (!o) return null;
   const nuevo = (t) => ahora - (t || 0) <= RECIENTE;
-  const que = `${require('./paises').deTelefono(o.phone).bandera} ${nombreProducto(o.producto, o.guia || (store().getLead(o.phone) || {}).guia)}`;
-  if (o.status === 'PENDIENTE') return nuevo(o.updatedAt || o.createdAt) ? { tipo: 'revisar', titulo: `💸 Pago por verificar · ${valor(o)}`, texto: que, url: '/panel#pendientes' } : null;
-  if (o.status === 'POR_ACREDITAR') return nuevo(o.createdAt) ? { tipo: 'venta', titulo: `🕐 Venta por OXXO · ${valor(o)}`, texto: `${que}\nFalta que se acredite. ${vanHoy()}`, url: '/panel#pendientes' } : null;
+  const que = `${require('./paises').deTelefono(o.phone).bandera} ${corto(nombreProducto(o.producto, o.guia || (store().getLead(o.phone) || {}).guia))}`;
+  if (o.status === 'PENDIENTE') return nuevo(o.updatedAt || o.createdAt) ? { tipo: 'revisar', titulo: `🟡 Pago por verificar · ${valor(o)}`, texto: `${que}\nToca para revisarlo`, url: '/panel#pendientes' } : null;
+  if (o.status === 'POR_ACREDITAR') return nuevo(o.createdAt) ? { tipo: 'venta', titulo: `🕐 OXXO por acreditar · ${valor(o)}`, texto: `${que}\n${vanHoy()}`, url: '/panel#pendientes' } : null;
   if (o.status !== 'VERIFICADO' && o.status !== 'ENTREGADO') return null;
-  if (o.acreditadoAt) return nuevo(o.acreditadoAt) ? { tipo: 'venta', titulo: `✅ Pago de OXXO acreditado · ${valor(o)}`, texto: que, url: '/panel#pedidos' } : null;
-  return nuevo(o.verifiedAt || o.createdAt) ? { tipo: 'venta', titulo: `${o.aporte ? '💚 Aporte' : '💰 Venta'} · ${valor(o)}`, texto: `${que}\n${vanHoy()}`, url: '/panel#pedidos' } : null;
+  if (o.acreditadoAt) return nuevo(o.acreditadoAt) ? { tipo: 'venta', titulo: `✅ OXXO acreditado · ${valor(o)}`, texto: `${que}\nYa entró la plata`, url: '/panel#pedidos' } : null;
+  return nuevo(o.verifiedAt || o.createdAt) ? { tipo: 'venta', titulo: `✅ ${o.aporte ? 'Aporte' : 'Pago'} aprobado · ${valor(o)}`, texto: `${que}\n${vanHoy()}`, url: '/panel#pedidos' } : null;
 }
 
 // Lo llama store.js cuando un pedido nace o cambia; decide con el estado que tenga unos segundos después
@@ -152,13 +154,13 @@ function persona(phone) {
   const l = store().getLead(phone) || {};
   const cual = l.producto ? nombreProducto(l.producto, l.guia) : 'Sin producto definido';
   const etiqueta = `persona-${crypto.createHash('sha256').update(String(phone)).digest('hex').slice(0, 8)}`;
-  enviar('persona', { tipo: 'persona', titulo: '🙋 Un cliente espera que le escribas', texto: `${require('./paises').deTelefono(phone).bandera} ${cual}`, url: `/panel/chat?id=${encodeURIComponent(phone)}`, etiqueta }).catch(() => {});
+  enviar('persona', { tipo: 'persona', titulo: '🙋 Un cliente te espera', texto: `${require('./paises').deTelefono(phone).bandera} ${corto(cual)}\nToca para abrir el chat`, url: `/panel/chat?id=${encodeURIComponent(phone)}`, etiqueta }).catch(() => {});
 }
 
 function resumen() {
   const e = estado();
   return { publica: e.vapid.publica, tipos: e.tipos, nombres: TIPOS, equipos: e.subs.map((s) => ({ equipo: s.equipo, desde: s.at, ultimo: s.ultimo || null, error: s.error || null })) };
 }
-function probar() { return enviar(null, { tipo: 'prueba', titulo: '🔔 Los avisos quedaron activos', texto: `Así te va a llegar cada venta. ${vanHoy()}`, url: '/panel', etiqueta: 'prueba' }); }
+function probar() { return enviar(null, { tipo: 'prueba', titulo: '✅ Avisos activos', texto: `Así te llega cada pago aprobado\n${vanHoy()}`, url: '/panel', etiqueta: 'prueba' }); }
 
 module.exports = { TIPOS, cifrar, firma, suscribir, quitar, cambiarTipos, enviar, probar, pedido, persona, avisoDePedido, resumen, _prueba: (f, esperas) => { enviarHttp = f; if (esperas) ESPERAS = esperas; } };

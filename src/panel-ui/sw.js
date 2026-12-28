@@ -8,7 +8,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { /* aviso sin datos */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.titulo || 'Novika', { body: d.texto || '', icon: '/panel-icono-192.png', badge: '/panel-icono-192.png', tag: d.etiqueta || undefined, renotify: !!d.etiqueta, data: { url: d.url || '/panel' }, lang: 'es' }),
+    self.registration.showNotification(d.titulo || 'Novika', { body: d.texto || '', icon: '/panel-icono-192.png?v=2', badge: '/panel-icono-192.png?v=2', tag: d.etiqueta || undefined, renotify: !!d.etiqueta, data: { url: d.url || '/panel' }, lang: 'es' }),
     paginas().then((l) => l.forEach((c) => c.postMessage({ refrescar: true })))
   ]));
 });

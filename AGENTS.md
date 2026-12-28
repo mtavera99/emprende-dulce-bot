@@ -21,7 +21,8 @@ Flujo: lead de pauta → pitch y datos de pago → el comprador envía comproban
 | `metaCapi.js` | Eventos a Meta Conversions API (InitiateCheckout, Purchase) |
 | `panel.js`, `panel-chat.js`, `exportarChats.js` | Panel admin (`/panel?token=...`) y chats |
 | `seguimiento.js` | Seguimientos escalonados (prueba gratis → descuento → cierre) y plantillas HSM por producto |
-| `store.js` | Persistencia JSON en `DATA_DIR` |
+| `store.js` | Persistencia JSON en `DATA_DIR`. Chats y leads se guardan con diario (`disco.js`): `*.json` + `*.json.diario` |
+| `panel-estilo.js`, `panel-ui/`, `paises.js`, `avisos.js`, `notaVoz.js` | Estilos y guion del panel, país por prefijo, avisos al celular (Web Push), notas de voz grabadas en el panel |
 | `saldo-ia.js` | Control de saldo/consumo de IA |
 | `vigilante.js`, `claudeApoyo.js` | Revisa chats cada 20 min con Claude y deja avisos en `/api/vigilante` (no le escribe a clientes) |
 

@@ -7,6 +7,9 @@ const saldoIA = require('./saldo-ia');
 const resumenNegocio = require('./resumenNegocio');
 const pautaMeta = require('./pautaMeta');
 const catalogoGuias = require('./guias/catalogo');
+const paises = require('./paises');
+const avisosCel = require('./avisos');
+const { ESTILOS, GUION } = require('./panel-estilo');
 
 // ============================================================================
 // Panel de administración (HTML generado en el servidor, sin librerías externas)
@@ -89,26 +92,11 @@ function hace(ms) {
   return `hace ${Math.floor(h / 24)} d`;
 }
 
-function fechaHora(ms) {
-  if (!ms) return '—';
-  return new Date(ms).toLocaleString('es-CO', {
-    timeZone: 'America/Bogota',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-function horaCorta(ms) {
-  if (!ms) return '';
-  return new Date(ms).toLocaleTimeString('es-CO', {
-    timeZone: 'America/Bogota',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  });
-}
+const F_FECHA = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', hour12: true });
+const F_HORA = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit', hour12: true });
+const F_DIA = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' });
+function fechaHora(ms) { return ms ? F_FECHA.format(ms) : '—'; }
+function horaCorta(ms) { return ms ? F_HORA.format(ms) : ''; }
 
 function conToken(url, tk) {
   if (!url || !String(url).startsWith('/panel/media/')) return url;
@@ -121,19 +109,21 @@ function origenTexto(p) {
 }
 
 // ---------------------------------------------------------------------------
-// Pauta de Meta para los 3 períodos. Nunca frena el panel más de ~3,5 s:
-// si Meta tarda, se muestra lo que haya en caché y se avisa "cargando".
+// Pauta de Meta para los 3 períodos. No frena el panel: se muestra el último dato guardado y se pide el nuevo por detrás;
+// la página vuelve a preguntar a los pocos segundos (viejo / cargando).
 // ---------------------------------------------------------------------------
-async function cargarPauta(esperaMs = 3500) {
+async function cargarPauta(esperaMs = 0) {
   try {
     if (!pautaMeta.conectada()) return {};
     const P = resumenNegocio.periodos();
     const ids = Object.keys(P);
     const todas = Promise.all(ids.map((k) => pautaMeta.obtener(P[k].fDesde, P[k].fHasta)));
+    todas.catch(() => {});
     const r = await Promise.race([todas, new Promise((ok) => setTimeout(() => ok(null), esperaMs))]);
     const out = {};
     ids.forEach((k, i) => {
-      out[k] = r ? r[i] : (pautaMeta.enCache(P[k].fDesde, P[k].fHasta) || { conectada: true, filas: [], total: 0, cargando: true });
+      const g = r ? r[i] : pautaMeta.enCache(P[k].fDesde, P[k].fHasta);
+      out[k] = r ? g : g ? { ...g, viejo: true } : { conectada: true, filas: [], total: 0, cargando: true };
     });
     return out;
   } catch (e) {
@@ -141,6 +131,7 @@ async function cargarPauta(esperaMs = 3500) {
     return {};
   }
 }
+const pautaPendiente = (pautas) => Object.values(pautas || {}).some((p) => p && (p.viejo || p.cargando));
 
 // ---------------------------------------------------------------------------
 // Bloques del resumen
@@ -179,7 +170,7 @@ function estadoPauta(R) {
   const p = R.pauta;
   if (!p || !p.conectada) return `<div class="nota"><span class="dot off"></span><span><b>Pauta: sin conectar.</b> Para ver gasto, ROAS y costo por venta agrega <code>META_ADS_TOKEN</code> y <code>META_AD_ACCOUNT</code> en Render.</span></div>`;
   if (p.error) return `<div class="nota mal"><span class="dot bad"></span><span><b>Pauta: no se pudo leer Meta.</b> ${esc(p.error)}</span></div>`;
-  if (!p.at) return `<div class="nota"><span class="dot warn"></span><span><b>Pauta: cargando…</b> Meta está tardando; aparece al recargar.</span></div>`;
+  if (!p.at) return `<div class="nota"><span class="dot warn"></span><span><b>Pauta: cargando…</b> Meta está tardando; aparece sola en unos segundos.</span></div>`;
   return `<div class="nota"><span class="dot ok"></span><span>Pauta de Meta leída ${hace(p.at)}${p.sinAsignar ? ` · ${fmtCOP(p.sinAsignar)} en campañas sin producto asignado` : ''}.</span></div>`;
 }
 
@@ -239,12 +230,21 @@ function bloqueResumen(R, metricas, pendientes) {
       ${kpi('Pidieron datos de pago', fmtPct(T.pctDatos), `${T.datosPago} de ${T.chats} chats`)}
       ${kpi('Muestras entregadas', T.muestras, T.chats ? `${fmtPct(T.pctMuestra)} de los chats` : '')}
       ${kpi('Chats nuevos', T.chats, conPauta && T.costoChat ? `${fmtCOP(T.costoChat)} c/u` : '')}
-      ${conPauta ? kpi('Libre (ventas − pauta)', fmtLibre(libreDe(T)), `${fmtCOP(T.recaudo)} vendidos − ${fmtCOP(T.pauta)} de pauta`, libreDe(T) >= 0 ? 'ok' : 'bad') : ''}
       ${conPauta ? kpi('Costo por venta', T.costoVenta ? fmtCOP(T.costoVenta) : '—', T.ventas ? `${T.ventas} ventas` : 'sin ventas', '') : ''}
-      ${conPauta ? kpi('Pauta gastada', fmtCOP(T.pauta), `ROAS ${fmtRoas(T.roas)}`, T.roas != null && T.roas < 1 ? 'bad' : '') : ''}
     </div>
 
     ${estadoPauta(R)}
+
+    ${R.paises && R.paises.length ? `
+    <h3 class="h3">Por país</h3>
+    <div class="list-grid">
+      ${R.paises.map((b) => `
+        <div class="card fila pais ${b.ventas === 0 && b.pauta ? 'cero' : ''}">
+          <div class="fila-top"><button type="button" class="g-tit enlace" data-chats-pais="${b.codigo}"><span class="bandera">${b.bandera}</span>${esc(b.nombre)}</button><b class="monto">${fmtCOP(b.recaudo)}</b></div>
+          ${b.mxn ? `<div class="meta">$${esc(b.mxn.toLocaleString('es-MX'))} pesos mexicanos</div>` : ''}
+          ${statsFila(b, conPauta)}
+        </div>`).join('')}
+    </div>` : ''}
 
     <h3 class="h3">Embudo</h3>
     <div class="card embudo">
@@ -285,54 +285,119 @@ function bloqueResumen(R, metricas, pendientes) {
   `;
 }
 
-function render(aviso = '', opciones = {}) {
-  const tk = panelToken();
-  const numBot = numeroDelBot() || 'Línea de WhatsApp sin configurar (BOT_WHATSAPP en Render)';
-  const metricas = store.metricas();
-  const pendientes = store.pedidosPendientes();
-  const oxxos = require('./oxxo').lista();
-  const cuandoPago = (p) => p.verifiedAt || p.pagadoAt || p.createdAt || 0;
-  const confirmados = oxxos.length ? [...store.pedidosVerificados(), ...oxxos].sort((a, b) => cuandoPago(b) - cuandoPago(a)) : store.pedidosVerificados();
-  const convs = store.todasLasConversaciones();
-  const settings = store.getSettings();
-  const bankTxs = paymentVerifier.getAllTransactions();
-  const unclaimedTxs = bankTxs.filter(t => t.status === 'UNCLAIMED');
+// ===========================================================================
+// 27-dic: el panel abría armando TODOS los chats de una vez (6 MB). Ahora la página trae el resumen y cada pestaña se pide
+// aparte (/panel/parte/<nombre>); los chats y las ventas llegan de a 40 y los filtros los resuelve el servidor.
+// ===========================================================================
+const POR_PAGINA = 40;
 
-  let resumen = null;
-  try {
-    resumen = resumenNegocio.calcular(opciones.pautas || {});
-  } catch (e) {
-    console.error('[PANEL] Error calculando el resumen:', e);
-  }
-
-  // Lista de chats ordenada por último mensaje
-  const chatsLista = Object.entries(convs)
+function chatsOrdenados() {
+  return Object.entries(store.todasLasConversaciones())
     .filter(([tel]) => tel && tel !== 'undefined' && tel !== 'null' && !tel.startsWith('prueba-'))
     .map(([tel, c]) => {
       const msgs = c.messages || [];
       const ultimo = msgs.length ? msgs[msgs.length - 1] : null;
-      return {
-        tel,
-        c,
-        msgs,
-        cuando: c.ultimoDelCliente || (ultimo && ultimo.timestamp) || 0
-      };
+      return { tel, c, msgs, cuando: c.ultimoDelCliente || (ultimo && ultimo.timestamp) || 0 };
     })
     .sort((a, b) => b.cuando - a.cuando);
+}
 
-  const { dia } = require('./fechas');
-  const hoyBogota = dia(Date.now());
-  const esHoy = (ms) => dia(ms) === hoyBogota;
-  const chatsHoy = chatsLista.filter(x => esHoy(x.cuando));
-  const chatsMasViejos = chatsLista.filter(x => !esHoy(x.cuando));
-  const sinAtender = chatsLista.filter(x => esperaRespuesta(x.c)).length;
-  // 16-dic: clientes que pidieron un combo (la IA los dejó en pausa para atención manual), últimas 48 h
-  const piden = chatsLista.filter(x => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && !x.c.atendido && !(l.pideComboAtendido > l.pideCombo); });
+const cuandoPago = (p) => p.verifiedAt || p.pagadoAt || p.createdAt || 0;
+function ventasConfirmadas() {
+  const oxxos = require('./oxxo').lista();
+  return [...store.pedidosVerificados(), ...oxxos].sort((a, b) => cuandoPago(b) - cuandoPago(a));
+}
 
-  const esperan = chatsLista.filter(x => esperaPersona(store.getLead(x.tel) || {}, x.c));
+// Lo que comparten las pestañas (contadores y avisos de arriba)
+function datosBase() {
+  const chatsLista = chatsOrdenados();
+  const bankTxs = paymentVerifier.getAllTransactions();
+  return {
+    tk: panelToken(),
+    settings: store.getSettings(),
+    pendientes: store.pedidosPendientes(),
+    oxxos: require('./oxxo').lista(),
+    confirmados: ventasConfirmadas(),
+    chatsLista,
+    sinAtender: chatsLista.filter((x) => esperaRespuesta(x.c)).length,
+    // 16-dic: clientes que pidieron un combo (la IA los dejó en pausa para atención manual), últimas 48 h
+    piden: chatsLista.filter((x) => { const l = store.getLead(x.tel) || {}; return l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && !x.c.atendido && !(l.pideComboAtendido > l.pideCombo); }),
+    esperan: chatsLista.filter((x) => esperaPersona(store.getLead(x.tel) || {}, x.c)),
+    bankTxs,
+    unclaimedTxs: bankTxs.filter((t) => t.status === 'UNCLAIMED')
+  };
+}
+const contadores = (D) => ({ pendientes: D.pendientes.length, sinAtender: D.sinAtender, chats: D.chatsLista.length, ventas: D.confirmados.length, banco: D.unclaimedTxs.length });
 
-  const VENTAS_VISIBLES = 40;
-  const ventaCard = (p) => {
+function contarPorPais(telefonos) {
+  const n = {};
+  for (const t of telefonos) { const c = paises.deTelefono(t).codigo; n[c] = (n[c] || 0) + 1; }
+  return Object.keys(n).map((c) => ({ ...paises.porCodigo(c), n: n[c] })).sort((a, b) => b.n - a.n);
+}
+
+// --- Listas por páginas -----------------------------------------------------
+const plano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cuantas = (v) => Math.min(Math.max(Number(v) || POR_PAGINA, POR_PAGINA), 1000);
+const botonMas = (quedan, n) => (quedan > 0 ? `<button type="button" class="btn btn-ghost mas-filas" data-mas="${n + POR_PAGINA}">Ver más (${quedan})</button>` : '');
+
+function listaChats(f = {}, D = null) {
+  const tk = panelToken();
+  const n = cuantas(f.n);
+  const q = plano(f.q).trim();
+  const digitos = q.replace(/\D/g, '');
+  const esNumero = digitos.length >= 3 && digitos.length === q.replace(/[\s+()-]/g, '').length;
+  const filas = (D ? D.chatsLista : chatsOrdenados()).filter((x) => {
+    const lead = store.getLead(x.tel) || {};
+    if (f.pais && paises.deTelefono(x.tel).codigo !== f.pais) return false;
+    if (f.prod && (lead.producto || 'ninguno') !== f.prod) return false;
+    if (f.estado === 'esperan' && !esperaRespuesta(x.c) && !esperaPersona(lead, x.c)) return false;
+    if (f.estado === 'cuentas' && lead.status !== 'ESPERA_PAGO') return false;
+    if (f.estado === 'pagaron' && lead.status !== 'PAGADO') return false;
+    if (f.estado === 'pausa' && !x.c.pausado) return false;
+    if (!q) return true;
+    if (esNumero && x.tel.includes(digitos)) return true;
+    const ult = x.msgs.length ? x.msgs[x.msgs.length - 1].text : '';
+    return plano(`${x.c.perfil?.nombre || ''} ${x.c.perfil?.username || ''} ${productCatalog.infoProducto(lead.producto).etiqueta} ${lead.guia ? tituloGuia(lead.guia) : ''} ${ult || ''}`).includes(q);
+  });
+  if (!filas.length) return { total: 0, html: '<div class="vacio">No hay chats con ese filtro.</div>' };
+  const P = resumenNegocio.periodos();
+  let grupo = '';
+  let html = '';
+  for (const x of filas.slice(0, n)) {
+    const g = x.cuando >= P.hoy.desde ? 'Hoy' : x.cuando >= P.ayer.desde ? 'Ayer' : 'Anteriores';
+    if (g !== grupo) { html += `${grupo ? '</div>' : ''}<div class="grupo">${g}</div><div class="card-list">`; grupo = g; }
+    html += renderFilaChat(x, tk);
+  }
+  return { total: filas.length, html: `${html}</div>${botonMas(filas.length - n, n)}` };
+}
+
+// Ventas agrupadas por día, con el total de cada uno
+function listaVentas(f = {}) {
+  const tk = panelToken();
+  const n = cuantas(f.n);
+  const filas = ventasConfirmadas().filter((p) => !f.pais || paises.deTelefono(p.phone).codigo === f.pais);
+  if (!filas.length) return { total: 0, html: '<div class="vacio">No hay ventas confirmadas aún.</div>' };
+  const P = resumenNegocio.periodos();
+  const porDia = {};
+  for (const p of filas) {
+    const d = porDia[resumenNegocio.fechaCO(cuandoPago(p))] || (porDia[resumenNegocio.fechaCO(cuandoPago(p))] = { n: 0, v: 0 });
+    d.n += 1; d.v += Number(p.amount) || 0;
+  }
+  let grupo = '';
+  let html = '';
+  for (const p of filas.slice(0, n)) {
+    const k = resumenNegocio.fechaCO(cuandoPago(p));
+    if (k !== grupo) {
+      const nombre = k === P.hoy.fDesde ? 'Hoy' : k === P.ayer.fDesde ? 'Ayer' : F_DIA.format(cuandoPago(p));
+      html += `${grupo ? '</div>' : ''}<div class="grupo con-total"><span>${esc(nombre)}</span><span>${porDia[k].n} ${porDia[k].n === 1 ? 'venta' : 'ventas'} · ${fmtCOP(porDia[k].v)}</span></div><div class="card-list ventas">`;
+      grupo = k;
+    }
+    html += ventaCard(p, tk);
+  }
+  return { total: filas.length, html: `${html}</div>${botonMas(filas.length - n, n)}` };
+}
+
+function ventaCard(p, tk) {
     const prod = p.producto || 'helados';
     const guia = prod === 'guias' ? (p.guia || (store.getLead(p.phone) || {}).guia) : null;
     const o = origenTexto(p);
@@ -343,8 +408,8 @@ function render(aviso = '', opciones = {}) {
         <div class="venta-top">
           ${p.comprobanteUrl ? `<a href="${esc(conToken(p.comprobanteUrl, tk))}" target="_blank" class="venta-img"><img src="${esc(conToken(p.comprobanteUrl, tk))}" alt="Comprobante" loading="lazy"></a>` : '<div class="venta-img vacia">🧾</div>'}
           <div class="venta-main">
-            <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">${fmtCOP(p.amount)}</b></div>
-            <div class="chips">${chipProducto(prod, guia ? tituloGuia(guia) : '')}<span class="tag ${aprob[0]}">${esc(aprob[1])}</span></div>
+            <div class="fila-top"><a class="tel" href="/panel/chat?id=${esc(p.phone)}&token=${esc(tk)}">+${esc(p.phone)}</a><b class="monto">${fmtCOP(p.amount)}${p.montoMxn ? `<small class="mxn">$${esc(p.montoMxn)} MXN</small>` : ''}</b></div>
+            <div class="chips"><span class="tag">${paises.deTelefono(p.phone).bandera} ${esc(paises.deTelefono(p.phone).nombre)}</span>${chipProducto(prod, guia ? tituloGuia(guia) : '')}<span class="tag ${aprob[0]}">${esc(aprob[1])}</span></div>
             <div class="meta">${fechaHora(cuandoPago(p))} · ${esc(o.canal)}${o.detalle ? ` · ${esc(o.detalle)}` : ''} · Ref <code>${esc(p.reference || (p.status === 'POR_ACREDITAR' ? p.ticket || 'ticket' : 'MANUAL-OK'))}</code></div>
           </div>
         </div>
@@ -369,289 +434,16 @@ function render(aviso = '', opciones = {}) {
           </details>
         </div>
       </div>`;
-  };
+}
 
-  const host = process.env.RENDER_EXTERNAL_URL || 'https://emprende-dulce-bot.onrender.com';
 
-  return `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
-  <title>Panel del bot · Productos digitales</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f4f6fb; --card: #ffffff; --card2: #f1f4f9; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
-      --green: #059669; --green-bg: #d1fae5; --amber: #b45309; --amber-bg: #fef3c7; --red: #dc2626; --red-bg: #fee2e2;
-      --blue: #2563eb; --blue-bg: #dbeafe; --violet: #7c3aed; --accent: #10b981; --on-accent: #052e1c;
-      --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 14px rgba(15,23,42,.05);
-      --nav: rgba(255,255,255,.92); --input: #ffffff;
-      --hero1: #0f766e; --hero2: #1e3a8a;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0b0f17; --card: #141b27; --card2: #1a2333; --border: #253247; --text: #eef2f7; --muted: #94a3b8;
-        --green: #34d399; --green-bg: rgba(52,211,153,.14); --amber: #fbbf24; --amber-bg: rgba(251,191,36,.14); --red: #f87171; --red-bg: rgba(248,113,113,.14);
-        --blue: #60a5fa; --blue-bg: rgba(96,165,250,.14); --violet: #a78bfa; --accent: #34d399; --on-accent: #052e1c;
-        --shadow: 0 1px 2px rgba(0,0,0,.3); --nav: rgba(13,19,29,.94); --input: #0b0f17;
-        --hero1: #065f46; --hero2: #1e3a8a;
-      }
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { -webkit-text-size-adjust: 100%; }
-    body { font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
-    a { color: inherit; }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; background: var(--card2); padding: 1px 5px; border-radius: 5px; }
-    small { font-weight: 500; color: var(--muted); font-size: .78em; }
-
-    /* Encabezado */
-    header { position: sticky; top: 0; z-index: 50; background: var(--nav); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--border); padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; }
-    .hdr { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .brand { font-weight: 800; font-size: 1.05rem; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand .logo { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; display: grid; place-items: center; font-size: 1rem; flex-shrink: 0; }
-    .brand { flex: 1 1 auto; } .brand > * { min-width: 0; }
-    .brand small { display: block; font-weight: 500; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hdr-acc { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-    .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); display: grid; place-items: center; font-size: 1.1rem; text-decoration: none; cursor: pointer; color: var(--text); }
-    .pill-leona { height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 0 12px; font-weight: 700; font-size: .8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .pill-leona.on { background: var(--green-bg); border-color: transparent; color: var(--green); }
-
-    /* Pestañas (escritorio) */
-    nav.tabs { max-width: 1180px; margin: 0 auto; display: none; gap: 6px; padding: 12px 16px 0; }
-    nav.tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; font-size: .88rem; font-weight: 600; text-decoration: none; color: var(--muted); }
-    nav.tabs a:hover { background: var(--card2); color: var(--text); }
-    nav.tabs a.active { background: var(--text); color: var(--bg); }
-    .cnt { background: var(--red); color: #fff; font-size: .7rem; font-weight: 800; border-radius: 999px; padding: 1px 7px; }
-    .cnt.gris { background: var(--card2); color: var(--muted); }
-
-    /* Barra inferior (móvil) */
-    .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--nav); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--border); display: flex; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
-    .bn { flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: .7rem; font-weight: 700; border-radius: 12px; position: relative; }
-    .bn .ico { font-size: 1.3rem; line-height: 1; }
-    .bn.active { color: var(--text); background: var(--card2); }
-    .bn .cnt { position: absolute; top: 2px; left: 52%; font-size: .62rem; padding: 0 5px; border: 2px solid var(--bg); }
-
-    .container { max-width: 1180px; margin: 0 auto; padding: 14px 14px 24px; }
-    .aviso { background: var(--green-bg); color: var(--green); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-weight: 600; font-size: .9rem; }
-    .tab-sec { display: none; }
-    .tab-sec.on { display: block; animation: fade .18s ease; }
-    @keyframes fade { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-
-    h2.titulo { font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .h3 { font-size: 1rem; font-weight: 800; margin: 22px 0 10px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
-    .vacio { background: var(--card); border: 1px dashed var(--border); border-radius: 16px; padding: 22px; text-align: center; color: var(--muted); font-size: .9rem; }
-    .meta { font-size: .8rem; color: var(--muted); }
-
-    /* Botones (mínimo 44 px de alto) */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 16px; border-radius: 12px; font-size: .9rem; font-weight: 700; text-decoration: none; cursor: pointer; border: 1px solid transparent; font-family: inherit; }
-    .btn-green { background: var(--accent); color: var(--on-accent); }
-    .btn-red { background: var(--red); color: #fff; }
-    .btn-amber { background: var(--amber-bg); color: var(--amber); }
-    .btn-ghost { background: var(--card2); color: var(--text); border-color: var(--border); }
-    .btn-sm { min-height: 40px; padding: 8px 12px; font-size: .82rem; }
-    .btn:active { transform: scale(.98); }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .btn-row form { margin: 0; }
-    input, select, textarea { font: inherit; font-size: 16px; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-height: 44px; width: 100%; }
-    input[type=checkbox] { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
-    label.lbl { display: block; font-size: .75rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .03em; }
-
-    /* Selector de período */
-    .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; gap: 4px; position: sticky; top: calc(66px + env(safe-area-inset-top, 0px)); z-index: 20; }
-    .seg button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; }
-    .seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
-    .per { display: none; margin-top: 12px; }
-    .per.on { display: block; }
-
-    /* Tarjeta principal */
-    .hero { background: linear-gradient(135deg, var(--hero1), var(--hero2)); color: #fff; border-radius: 20px; padding: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; box-shadow: 0 8px 24px rgba(15,23,42,.18); }
-    .hero-lbl { font-size: .78rem; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: .05em; }
-    .hero-num { font-size: 2.3rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.1; margin-top: 2px; }
-    .hero-sub { font-size: .9rem; opacity: .9; margin-top: 2px; }
-    .hero-oxxo { font-size: .8rem; margin-top: 6px; color: #fde68a; line-height: 1.35; }
-    .hero-side { display: flex; gap: 8px; }
-    .hero-side div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 12px; min-width: 84px; }
-    .hero-side span { display: block; font-size: .7rem; font-weight: 700; opacity: .85; text-transform: uppercase; }
-    .hero-side b { font-size: 1.15rem; }
-    .hero .t-ok { color: #a7f3d0; } .hero .t-bad { color: #fecaca; }
-
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
-    .kpi-lbl { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .kpi-num { font-size: 1.45rem; font-weight: 850; letter-spacing: -.02em; margin-top: 2px; overflow-wrap: anywhere; }
-    .kpi-sub { font-size: .76rem; color: var(--muted); }
-    .kpi.ok .kpi-num { color: var(--green); } .kpi.bad .kpi-num { color: var(--red); } .kpi.warn .kpi-num { color: var(--amber); }
-    .t-ok { color: var(--green); } .t-bad { color: var(--red); }
-
-    .nota { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: .82rem; color: var(--muted); background: var(--card2); border-radius: 12px; padding: 10px 12px; }
-    .nota.mal { background: var(--red-bg); color: var(--red); }
-    .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--muted); }
-    .dot.ok { background: var(--green); } .dot.warn { background: var(--amber); } .dot.bad { background: var(--red); }
-
-    .embudo { padding: 14px; display: grid; gap: 12px; }
-    .emb-top { display: flex; justify-content: space-between; font-size: .88rem; margin-bottom: 5px; }
-    .bar { height: 10px; background: var(--card2); border-radius: 999px; overflow: hidden; }
-    .bar div { height: 100%; border-radius: 999px; }
-
-    .list-grid { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-    .list-grid > *, .kpi-grid > *, .card { min-width: 0; }
-    html, body { max-width: 100%; overflow-x: clip; }
-    .fila { padding: 12px 14px; border-left: 4px solid var(--c, var(--border)); }
-    .fila.cero { border-left-color: var(--red); }
-    .fila-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
-    .g-tit { font-weight: 750; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .fila-top .monto { flex: 0 0 auto; }
-    .monto { font-size: 1.05rem; font-weight: 850; white-space: nowrap; }
-    .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .8rem; color: var(--muted); }
-    .stats b { color: var(--text); }
-    .stats b.t-ok { color: var(--green); } .stats b.t-bad { color: var(--red); }
-    .tags, .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .tag { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--card2); color: var(--muted); white-space: nowrap; }
-    .tag.ok { background: var(--green-bg); color: var(--green); } .tag.warn { background: var(--amber-bg); color: var(--amber); }
-    .tag.bad { background: var(--red-bg); color: var(--red); } .tag.info { background: var(--blue-bg); color: var(--blue); }
-    .chip-prod { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 750; padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-    .chip-prod i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
-
-    /* Alertas rápidas */
-    .alertas { display: grid; gap: 8px; margin-bottom: 12px; }
-    .alerta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; text-decoration: none; font-weight: 700; font-size: .9rem; min-height: 52px; }
-    .alerta.warn { background: var(--amber-bg); color: var(--amber); }
-    .alerta.info { background: var(--blue-bg); color: var(--blue); }
-
-    /* Pagos por verificar */
-    .pago { padding: 14px; display: grid; gap: 12px; position: relative; }
-    .thumb { width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: var(--card2); display: grid; place-items: center; cursor: zoom-in; position: relative; color: var(--muted); font-size: .85rem; }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .thumb .lupa { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: .7rem; padding: 3px 8px; border-radius: 8px; font-weight: 700; }
-    .ocr { background: var(--card2); border-radius: 12px; padding: 10px 12px; font-size: .84rem; border-left: 3px solid var(--blue); }
-    .pago-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .pago-acc form { margin: 0; } .pago-acc .btn { width: 100%; }
-    .pago-acc .full { grid-column: 1 / -1; }
-    .tel { font-weight: 800; text-decoration: none; font-size: 1rem; }
-
-    /* Chats */
-    .buscador { position: sticky; top: calc(66px + env(safe-area-inset-top, 0px)); z-index: 20; background: var(--bg); padding: 4px 0 8px; }
-    .filtros-prod { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 6px; scrollbar-width: none; }
-    .filtros-prod::-webkit-scrollbar { display: none; }
-    .filtros-prod button { flex-shrink: 0; min-height: 38px; background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .filtros-prod button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); }
-    .filtros-prod button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
-    .grupo { font-size: .75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 2px 8px; }
-    .card-list { display: grid; gap: 8px; }
-    .chat-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
-    .chat-row:active { background: var(--card2); }
-    .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.15rem; flex-shrink: 0; background: var(--card2); border: 2px solid var(--c); }
-    .chat-main { flex: 1; min-width: 0; }
-    .r1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-    .r1 b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    .r1 span { font-size: .74rem; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
-    .r2 { font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-    .r3 { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
-    .r3 .tag, .r3 .chip-prod { font-size: .68rem; padding: 2px 8px; }
-    .nuevo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 4px; }
-
-    /* Ventas */
-    .resumen-prod { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .rp { padding: 12px; border-top: 4px solid var(--c); }
-    .rp .monto { display: block; margin-top: 6px; }
-    .venta { padding: 12px; }
-    .venta-top { display: flex; gap: 12px; min-width: 0; }
-    .venta-img { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; flex-shrink: 0; background: var(--card2); display: grid; place-items: center; font-size: 1.4rem; }
-    .venta-img img { width: 100%; height: 100%; object-fit: cover; }
-    .venta-main { flex: 1; min-width: 0; }
-    .venta-main .meta { margin-top: 6px; overflow-wrap: anywhere; }
-    .venta-acc { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-    details.mini summary { cursor: pointer; font-size: .82rem; font-weight: 700; color: var(--muted); min-height: 32px; display: flex; align-items: center; list-style: none; }
-    details.mini summary::-webkit-details-marker { display: none; }
-    .form-inline { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-    .form-inline select { flex: 1; min-width: 160px; width: auto; }
-    details.mas > summary { list-style: none; cursor: pointer; }
-    details.mas > summary::-webkit-details-marker { display: none; }
-
-    .anuncio { padding: 12px 14px; }
-    .anuncio .t { font-weight: 700; font-size: .9rem; overflow-wrap: anywhere; }
-
-    /* Banco */
-    .tx { padding: 12px 14px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-    .tx-main { min-width: 0; }
-    .form-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
-
-    /* Ajustes */
-    .diag { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
-    .diag div > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-    .diag div { display: flex; gap: 10px; align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: .84rem; }
-    .diag .mal { border-color: var(--red); background: var(--red-bg); }
-    .menu-mas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .menu-mas a { padding: 14px; text-decoration: none; font-weight: 750; display: flex; flex-direction: column; gap: 4px; min-height: 72px; }
-    .menu-mas a span { font-size: .78rem; color: var(--muted); font-weight: 500; }
-    .codigo { background: var(--card2); border-radius: 12px; padding: 12px; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; overflow-wrap: anywhere; color: var(--green); }
-
-    /* Modal de zoom */
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
-    .modal.active { display: flex; }
-    .modal img { max-width: 100%; max-height: 88vh; border-radius: 12px; }
-    .modal-close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 16px; font-size: 2rem; color: #fff; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; }
-
-    @media (min-width: 560px) {
-      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .resumen-prod { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (min-width: 900px) {
-      body { padding-bottom: 32px; }
-      .bottom-nav { display: none; }
-      nav.tabs { display: flex; }
-      .container { padding: 18px 16px 40px; }
-      .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-      .list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .pago { grid-template-columns: 180px 1fr 220px; align-items: start; }
-      .thumb { height: 180px; }
-      .pago-acc { grid-template-columns: 1fr; }
-      .resumen-prod { grid-template-columns: repeat(4, 1fr); }
-      .card-list.ventas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .menu-mas { grid-template-columns: repeat(4, 1fr); }
-      .seg { max-width: 420px; top: 74px; }
-      .buscador { top: 74px; }
-    }
-  </style>
-</head>
-<body>
-
-  <header>
-    <div class="hdr">
-      <div class="brand">
-        <span class="logo">📊</span>
-        <span>Panel del bot<small>📱 ${esc(numBot)}</small></span>
-      </div>
-      <div class="hdr-acc">
-        <form method="POST" action="/api/settings/toggle-leona?token=${esc(tk)}" style="margin:0" onsubmit="return confirm('¿Cambiar la auto-entrega con IA (Leona)?');">
-          <button type="submit" class="pill-leona ${settings.modoAutoEntregaLeona !== false ? 'on' : ''}" title="Auto-entrega con IA: aprueba comprobantes y entrega sola">
-            🦁 ${settings.modoAutoEntregaLeona !== false ? 'Auto' : 'Manual'}
-          </button>
-        </form>
-        <a href="/panel?token=${esc(tk)}" class="icon-btn" id="btnRecargar" title="Actualizar">↻</a>
-      </div>
-    </div>
-    <nav class="tabs" id="tabNav">
-      <a href="#resumen">📊 Resumen</a>
-      <a href="#pendientes">💸 Pagos ${pendientes.length ? `<span class="cnt">${pendientes.length}</span>` : ''}</a>
-      <a href="#chats">💬 Chats <span class="cnt gris">${chatsLista.length}</span></a>
-      <a href="#pedidos">📋 Ventas <span class="cnt gris">${confirmados.length}</span></a>
-      <a href="#ledger">💰 Banco ${unclaimedTxs.length ? `<span class="cnt" style="background:var(--green)">${unclaimedTxs.length}</span>` : ''}</a>
-      <a href="#config">⚙️ Ajustes</a>
-    </nav>
-  </header>
-
-  <div class="container">
-    ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
-
-    <!-- ===================== RESUMEN DEL NEGOCIO ===================== -->
-    <section id="sec-resumen" class="tab-sec">
+// --- Pestañas ---------------------------------------------------------------
+function seccionResumen(D, pautas) {
+  const { tk, pendientes, oxxos, sinAtender, piden, esperan } = D;
+  const metricas = store.metricas();
+  let resumen = null;
+  try { resumen = resumenNegocio.calcular(pautas || {}); } catch (e) { console.error('[PANEL] Error calculando el resumen:', e); }
+  return `
       ${pendientes.length || oxxos.length || sinAtender || piden.length || esperan.length ? `
       <div class="alertas">
         ${pendientes.length ? `<a href="#pendientes" class="alerta warn" data-ir="pendientes"><span>💸 ${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'} por verificar</span><span>Revisar →</span></a>` : ''}
@@ -661,6 +453,7 @@ function render(aviso = '', opciones = {}) {
         ${piden.length ? `<a href="/panel/chat?id=${esc(piden[0].tel)}&token=${esc(tk)}" class="alerta warn"><span>🛍️ ${piden.length} ${piden.length === 1 ? 'cliente quiere' : 'clientes quieren'} un combo</span><span>Atender →</span></a>` : ''}
         ${sinAtender ? `<a href="#chats" class="alerta info" data-ir="chats"><span>💬 ${sinAtender} ${sinAtender === 1 ? 'chat' : 'chats'} con mensaje sin respuesta</span><span>Ver →</span></a>` : ''}
       </div>` : ''}
+      <div class="alerta info invita" id="invitaAvisos" hidden><span>🔔 Recibe un aviso en este equipo con cada venta</span><button type="button" class="btn btn-green btn-sm" id="btnInvita">Activar</button><button type="button" class="cerrar" id="cierraInvita" aria-label="Cerrar">✕</button></div>
       ${resumen ? `
       <div class="seg" role="tablist">
         <button type="button" data-per="hoy">Hoy</button>
@@ -676,10 +469,12 @@ function render(aviso = '', opciones = {}) {
         ${kpi('Leads totales', metricas.leadsTotales, `${metricas.leadsHoy} hoy`)}
         ${kpi('Cierre histórico', `${String(metricas.tasaCierre).replace('.', ',')} %`, 'ventas / leads')}
       </div>
-    </section>
+    `;
+}
 
-    <!-- ===================== PAGOS POR VERIFICAR ===================== -->
-    <section id="sec-pendientes" class="tab-sec">
+function seccionPendientes(D) {
+  const { tk, pendientes, oxxos } = D;
+  return `
       <h2 class="titulo"><span>💸 Pagos por verificar</span><span class="tag ${pendientes.length ? 'warn' : 'ok'}">${pendientes.length}</span></h2>
       ${pendientes.length === 0 ? `
         <div class="vacio"><div style="font-size:2.2rem">🎉</div><b>No hay pagos pendientes</b><p class="meta" style="margin-top:4px">Todos los comprobantes ya fueron atendidos.</p></div>
@@ -753,42 +548,42 @@ function render(aviso = '', opciones = {}) {
           </div>`;
         }).join('')}
       </div>` : ''}
-    </section>
+    `;
+}
 
-    <!-- ===================== CHATS ===================== -->
-    <section id="sec-chats" class="tab-sec">
-      <h2 class="titulo"><span>💬 Chats</span><span class="meta">${chatsLista.length} en total · ${chatsHoy.length} hoy</span></h2>
+function seccionChats(D, _pautas, filtro = {}) {
+  const { chatsLista } = D;
+  const hoy0 = resumenNegocio.periodos().hoy.desde;
+  const chatsHoy = chatsLista.filter((x) => x.cuando >= hoy0).length;
+  const porAtender = chatsLista.filter((x) => esperaRespuesta(x.c) || esperaPersona(store.getLead(x.tel) || {}, x.c)).length;
+  const porPais = contarPorPais(chatsLista.map((x) => x.tel));
+  const cuenta = {};
+  chatsLista.forEach((x) => { const p = (store.getLead(x.tel) || {}).producto || 'ninguno'; cuenta[p] = (cuenta[p] || 0) + 1; });
+  const porProd = Object.entries(cuenta).filter(([id]) => id === 'ninguno' || productCatalog.PRODUCTOS[id]).sort((a, b) => b[1] - a[1]);
+  return `
+      <h2 class="titulo"><span>💬 Chats</span><span class="meta">${chatsLista.length} en total · ${chatsHoy} hoy</span></h2>
       <div class="buscador">
-        <input type="search" id="chatSearch" placeholder="🔍 Buscar por teléfono, nombre o guía" oninput="filtrarChats()" autocomplete="off">
-        <div class="filtros-prod" style="margin-top:8px">
-          <button type="button" class="on" onclick="filtrarProducto('todos', this)">Todos</button>
-          ${(() => {
-            const cuenta = {};
-            chatsLista.forEach(x => { const p = (store.getLead(x.tel) || {}).producto || 'ninguno'; cuenta[p] = (cuenta[p] || 0) + 1; });
-            return Object.keys(productCatalog.PRODUCTOS)
-              .filter(id => cuenta[id])
-              .sort((a, b) => cuenta[b] - cuenta[a])
-              .map(id => { const i = productCatalog.infoProducto(id); return `<button type="button" style="--c:${i.color}" onclick="filtrarProducto('${esc(id)}', this)"><i></i>${i.emoji} ${esc(i.etiqueta)} ${cuenta[id]}</button>`; }).join('')
-              + (cuenta.ninguno ? `<button type="button" onclick="filtrarProducto('ninguno', this)">❔ Sin identificar ${cuenta.ninguno}</button>` : '');
-          })()}
+        <input type="search" id="chatSearch" placeholder="🔍 Buscar por teléfono, nombre o guía" autocomplete="off">
+        <div class="filtros-prod" data-grupo="estado" style="margin-top:8px">
+          <button type="button" data-valor="" class="on">Todos</button>
+          <button type="button" data-valor="esperan">🙋 Por atender${porAtender ? ` ${porAtender}` : ''}</button>
+          <button type="button" data-valor="cuentas">💳 Con cuentas</button>
+          <button type="button" data-valor="pagaron">💰 Pagaron</button>
+          <button type="button" data-valor="pausa">⏸️ En pausa</button>
+        </div>
+        <div class="dos-sel">
+          <select id="fPais" aria-label="País"><option value="">🌎 Todos los países</option>${porPais.map((x) => `<option value="${x.codigo}">${x.bandera} ${esc(x.nombre)} (${x.n})</option>`).join('')}</select>
+          <select id="fProd" aria-label="Producto"><option value="">Todos los productos</option>${porProd.map(([id, n]) => { const i = productCatalog.infoProducto(id); return `<option value="${esc(id)}">${id === 'ninguno' ? '❔ Sin identificar' : `${i.emoji} ${esc(i.etiqueta)}`} (${n})</option>`; }).join('')}</select>
         </div>
       </div>
+      <div id="lista-chats">${listaChats(filtro, D).html}</div>
+    `;
+}
 
-      <div class="grupo">Hoy (${chatsHoy.length})</div>
-      <div class="card-list" id="chatsListHoy">
-        ${chatsHoy.length ? chatsHoy.map(item => renderFilaChat(item, tk)).join('') : '<div class="vacio">Todavía no hay chats hoy.</div>'}
-      </div>
-
-      ${chatsMasViejos.length > 0 ? `
-        <div class="grupo">Anteriores (${chatsMasViejos.length})</div>
-        <div class="card-list" id="chatsListOld">
-          ${chatsMasViejos.map(item => renderFilaChat(item, tk)).join('')}
-        </div>
-      ` : ''}
-    </section>
-
-    <!-- ===================== VENTAS ===================== -->
-    <section id="sec-pedidos" class="tab-sec">
+function seccionPedidos(D, _pautas, filtro = {}) {
+  const { tk, confirmados } = D;
+  const porPais = contarPorPais(confirmados.map((p) => p.phone));
+  return `
       <h2 class="titulo"><span>📋 Ventas</span><a href="/api/pedidos/csv?token=${esc(tk)}" class="btn btn-ghost btn-sm">⬇️ CSV</a></h2>
 
       ${(() => {
@@ -838,19 +633,19 @@ function render(aviso = '', opciones = {}) {
         </details>`;
       })()}
 
-      <h3 class="h3">Últimas ventas <small>${confirmados.length}</small></h3>
-      ${confirmados.length === 0 ? '<div class="vacio">No hay ventas confirmadas aún.</div>' : `
-        <div class="card-list ventas">${confirmados.slice(0, VENTAS_VISIBLES).map(ventaCard).join('')}</div>
-        ${confirmados.length > VENTAS_VISIBLES ? `
-        <details class="mas" style="margin-top:10px">
-          <summary class="btn btn-ghost" style="width:100%">Ver las ${confirmados.length - VENTAS_VISIBLES} ventas anteriores</summary>
-          <div class="card-list ventas" style="margin-top:8px">${confirmados.slice(VENTAS_VISIBLES).map(ventaCard).join('')}</div>
-        </details>` : ''}
-      `}
-    </section>
+      <h3 class="h3">Ventas día por día</h3>
+      <div class="filtros-prod" data-grupo="paisVentas">
+        <button type="button" data-valor="" class="on">🌎 Todos ${confirmados.length}</button>
+        ${porPais.map((x) => `<button type="button" data-valor="${x.codigo}">${x.bandera} ${esc(x.nombre)} ${x.n}</button>`).join('')}
+      </div>
+      <div id="lista-ventas">${listaVentas(filtro).html}</div>
+    `;
+}
 
-    <!-- ===================== BANCO ===================== -->
-    <section id="sec-ledger" class="tab-sec">
+function seccionLedger(D) {
+  const { tk, bankTxs, unclaimedTxs } = D;
+  const host = process.env.RENDER_EXTERNAL_URL || 'https://emprende-dulce-bot.onrender.com';
+  return `
       <h2 class="titulo"><span>💰 Banco · Nequi / Daviplata / Bre-B</span>
         <form method="POST" action="/api/payment-ledger/simulate?token=${esc(tk)}" style="margin:0">
           <button type="submit" class="btn btn-amber btn-sm">⚡ Simular pago Nequi ($10.000)</button>
@@ -905,10 +700,15 @@ function render(aviso = '', opciones = {}) {
           <div><b>Opción 2 · Bancolombia / pasarelas con correo.</b> Google Apps Script escucha los correos de transferencia y hace el POST. O valida en 1 toque desde <a href="#pendientes" data-ir="pendientes">Pagos</a>.</div>
         </div>
       </details>
-    </section>
+    `;
+}
 
-    <!-- ===================== AJUSTES ===================== -->
-    <section id="sec-config" class="tab-sec">
+function seccionConfig(D) {
+  const { tk, settings, bankTxs, unclaimedTxs, confirmados } = D;
+  const metricas = { discoPersistente: store.esDiscoPersistente(), rutaDisco: store.dataDir() };
+  const av = avisosCel.resumen();
+  const avisosN = av.equipos.length;
+  return `
       <h2 class="titulo"><span>⚙️ Más</span></h2>
       <div class="menu-mas">
         <a href="#ledger" class="card" data-ir="ledger">💰 Banco<span>${bankTxs.length} transacciones${unclaimedTxs.length ? ` · ${unclaimedTxs.length} disponibles` : ''}</span></a>
@@ -917,9 +717,20 @@ function render(aviso = '', opciones = {}) {
         <a href="#pedidos" class="card" data-ir="pedidos">📋 Ventas<span>${confirmados.length} confirmadas</span></a>
       </div>
 
+      <h3 class="h3" id="avisos">🔔 Avisos al celular</h3>
+      <div class="card avisos-caja">
+        <p class="meta" id="avisosEstado">Te llega una notificación cuando entra una venta, aunque el panel esté cerrado.</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-green" id="btnAvisos">🔔 Activar en este equipo</button>
+          <button type="button" class="btn btn-ghost" id="btnProbar" ${avisosN ? '' : 'hidden'}>Mandar una prueba</button>
+        </div>
+        <div class="avisos-tipos">${Object.entries(av.nombres).map(([k, n]) => `<label><input type="checkbox" data-aviso="${k}" ${av.tipos[k] === false ? '' : 'checked'}> ${esc(n)}</label>`).join('')}</div>
+        <div class="meta">${avisosN ? `${avisosN === 1 ? 'Los recibe' : 'Los reciben'}: ${av.equipos.map((e) => `${esc(e.equipo || 'un equipo')}${e.error ? ' (⚠️ el último no salió)' : ''}`).join(', ')}.` : 'Ningún equipo los recibe todavía.'}</div>
+      </div>
+
       <h3 class="h3">🩺 Diagnóstico de Render <small>solo dice si cada clave existe</small></h3>
       <div class="diag">${diagnostico().map(d => `<div class="${d.ok ? '' : (d.grave ? 'mal' : '')}"><span>${d.ok ? '✅' : (d.grave ? '❌' : '⚠️')}</span><span><b>${esc(d.nombre)}</b><br><span class="meta">${esc(d.que)}</span></span></div>`).join('')}</div>
-      <div class="meta" style="margin-top:8px">💾 ${metricas.discoPersistente ? 'Disco persistente activo (' + esc(metricas.rutaDisco) + ')' : 'Disco local efímero (configura DATA_DIR o /var/data)'} · Se refresca cada 45 s (nunca mientras escribes)</div>
+      <div class="meta" style="margin-top:8px">💾 ${metricas.discoPersistente ? 'Disco persistente activo (' + esc(metricas.rutaDisco) + ')' : 'Disco local efímero (configura DATA_DIR o /var/data)'} · El panel se actualiza solo cada 30 s (nunca mientras escribes)</div>
 
       <h3 class="h3">Configuración del bot</h3>
       <form method="POST" action="/api/settings?token=${esc(tk)}" class="card" style="padding:16px">
@@ -955,14 +766,91 @@ function render(aviso = '', opciones = {}) {
         </details>
         <button type="submit" class="btn btn-green" style="margin-top:16px;width:100%">💾 Guardar cambios</button>
       </form>
-    </section>
+    `;
+}
+
+const SECCIONES = { resumen: seccionResumen, pendientes: seccionPendientes, chats: seccionChats, pedidos: seccionPedidos, ledger: seccionLedger, config: seccionConfig };
+
+// Una pestaña suelta: la pide la página al abrirla y cada 30 s mientras está a la vista
+function parte(nombre, { pautas = {}, filtro = {} } = {}) {
+  if (nombre === 'lista-chats' || nombre === 'lista-ventas') {
+    const D = filtro.cnt ? datosBase() : null;
+    return { ...(nombre === 'lista-chats' ? listaChats(filtro, D) : listaVentas(filtro)), ...(D ? { contadores: contadores(D) } : {}) };
+  }
+  if (!Object.prototype.hasOwnProperty.call(SECCIONES, nombre)) return null;
+  const D = datosBase();
+  return { html: SECCIONES[nombre](D, pautas, filtro), contadores: contadores(D), pautaPendiente: nombre === 'resumen' && pautaPendiente(pautas) };
+}
+
+// ligero: solo el resumen; las demás pestañas las trae la página. Sin ligero sale todo junto (lo usan las pruebas).
+function render(aviso = '', opciones = {}) {
+  const { pautas = {}, ligero = false } = opciones || {};
+  const D = datosBase();
+  const { tk, settings } = D;
+  const C = contadores(D);
+  const numBot = numeroDelBot() || 'Línea de WhatsApp sin configurar (BOT_WHATSAPP en Render)';
+  const cnt = (id, clase = '') => `<span class="cnt ${clase}" data-cnt="${id}" ${C[id] ? '' : 'hidden'}>${C[id]}</span>`;
+  const seccion = (id) => {
+    const vacia = ligero && id !== 'resumen';
+    return `<section id="sec-${id}" class="tab-sec${id === 'resumen' ? ' on' : ''}"${vacia ? ' data-vacia="1"' : ''}>${vacia ? '<div class="esqueleto"><i></i><i></i><i></i><i></i></div>' : SECCIONES[id](D, pautas)}</section>`;
+  };
+  const datosPagina = JSON.stringify({ tk, vapid: avisosCel.resumen().publica, pautaPendiente: pautaPendiente(pautas) }).replace(/</g, '\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="same-origin">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Novika">
+  <link rel="manifest" href="/panel/app.webmanifest?token=${encodeURIComponent(tk)}">
+  <link rel="apple-touch-icon" href="/panel-icono-180.png">
+  <link rel="icon" type="image/png" href="/panel-icono-192.png">
+  <title>Novika · Panel</title>
+  <style>${ESTILOS}</style>
+</head>
+<body>
+
+  <header>
+    <div class="hdr">
+      <div class="brand">
+        <img class="logo" src="/panel-icono-192.png" alt="" width="34" height="34">
+        <span>Novika<small>${esc(numBot)} · <span id="alDia">al día</span></small></span>
+      </div>
+      <div class="hdr-acc">
+        <form method="POST" action="/api/settings/toggle-leona?token=${esc(tk)}" style="margin:0" onsubmit="return confirm('¿Cambiar la auto-entrega con IA (Leona)?');">
+          <button type="submit" class="pill-leona ${settings.modoAutoEntregaLeona !== false ? 'on' : ''}" title="Auto-entrega con IA: aprueba comprobantes y entrega sola">
+            🦁 ${settings.modoAutoEntregaLeona !== false ? 'Auto' : 'Manual'}
+          </button>
+        </form>
+        <button type="button" class="icon-btn" id="btnRecargar" title="Actualizar" aria-label="Actualizar">↻</button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabNav">
+      <a href="#resumen">📊 Resumen</a>
+      <a href="#pendientes">💸 Pagos ${cnt('pendientes')}</a>
+      <a href="#chats">💬 Chats ${cnt('chats', 'gris')}</a>
+      <a href="#pedidos">📋 Ventas ${cnt('ventas', 'gris')}</a>
+      <a href="#ledger">💰 Banco ${cnt('banco', 'verde')}</a>
+      <a href="#config">⚙️ Más</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    ${aviso ? `<div class="aviso" id="avisoArriba">${esc(aviso)}</div>` : ''}
+    ${Object.keys(SECCIONES).map(seccion).join('\n    ')}
   </div>
 
   <!-- Barra inferior (móvil) -->
   <nav class="bottom-nav" id="bottomNav">
     <a href="#resumen" class="bn" data-tabs="resumen"><span class="ico">📊</span>Resumen</a>
-    <a href="#pendientes" class="bn" data-tabs="pendientes"><span class="ico">💸</span>Pagos${pendientes.length ? `<span class="cnt">${pendientes.length}</span>` : ''}</a>
-    <a href="#chats" class="bn" data-tabs="chats"><span class="ico">💬</span>Chats${sinAtender ? `<span class="cnt" style="background:var(--blue)">${sinAtender}</span>` : ''}</a>
+    <a href="#pendientes" class="bn" data-tabs="pendientes"><span class="ico">💸</span>Pagos${cnt('pendientes')}</a>
+    <a href="#chats" class="bn" data-tabs="chats"><span class="ico">💬</span>Chats${cnt('sinAtender', 'azul')}</a>
     <a href="#pedidos" class="bn" data-tabs="pedidos"><span class="ico">📋</span>Ventas</a>
     <a href="#config" class="bn" data-tabs="config ledger"><span class="ico">⚙️</span>Más</a>
   </nav>
@@ -972,81 +860,8 @@ function render(aviso = '', opciones = {}) {
     <img id="modalImg" src="" alt="Comprobante">
   </div>
 
-  <script>
-    // Pestañas: #resumen, #pendientes, #chats, #pedidos, #ledger, #config (#metricas = resumen)
-    var ALIAS = { metricas: 'resumen' };
-    function activar(h, subir) {
-      var id = String(h || '').replace('#', '') || 'resumen';
-      id = ALIAS[id] || id;
-      if (!document.getElementById('sec-' + id)) id = 'resumen';
-      document.querySelectorAll('.tab-sec').forEach(function (s) { s.classList.toggle('on', s.id === 'sec-' + id); });
-      document.querySelectorAll('nav.tabs a').forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + id); });
-      document.querySelectorAll('.bn').forEach(function (a) { a.classList.toggle('active', (a.dataset.tabs || '').split(' ').indexOf(id) >= 0); });
-      if (subir) window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    document.querySelectorAll('nav.tabs a, .bn, [data-ir]').forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        var href = a.getAttribute('href');
-        if (href && href.charAt(0) === '#') { e.preventDefault(); history.replaceState(null, '', href); activar(href, true); }
-      });
-    });
-    activar(location.hash, false);
-    window.addEventListener('hashchange', function () { activar(location.hash, true); });
-
-    // Período del resumen (se recuerda en el celular)
-    function verPeriodo(p) {
-      localStorage.setItem('periodoPanel', p);
-      document.querySelectorAll('.seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.per === p); });
-      document.querySelectorAll('.per').forEach(function (d) { d.classList.toggle('on', d.dataset.per === p); });
-    }
-    document.querySelectorAll('.seg button').forEach(function (b) { b.addEventListener('click', function () { verPeriodo(b.dataset.per); }); });
-    verPeriodo(localStorage.getItem('periodoPanel') || 'hoy');
-
-    function abrirZoom(url) {
-      if (!url) return;
-      document.getElementById('modalImg').src = url;
-      document.getElementById('modalZoom').classList.add('active');
-    }
-    function cerrarZoom() { document.getElementById('modalZoom').classList.remove('active'); }
-
-    // Filtro de chats
-    var filtroProd = localStorage.getItem('filtroProd') || 'todos';
-    function filtrarChats() {
-      var q = (document.getElementById('chatSearch').value || '').toLowerCase();
-      document.querySelectorAll('.chat-row').forEach(function (row) {
-        var okProd = filtroProd === 'todos' || row.dataset.prod === filtroProd;
-        row.style.display = row.innerText.toLowerCase().indexOf(q) >= 0 && okProd ? 'flex' : 'none';
-      });
-    }
-    function filtrarProducto(id, btn) {
-      filtroProd = id; localStorage.setItem('filtroProd', id);
-      document.querySelectorAll('.filtros-prod button').forEach(function (b) { b.classList.remove('on'); });
-      if (btn) btn.classList.add('on');
-      filtrarChats();
-    }
-    (function () {
-      var b = Array.prototype.find.call(document.querySelectorAll('.filtros-prod button'), function (x) { return (x.getAttribute('onclick') || '').indexOf("'" + filtroProd + "'") >= 0; });
-      if (!b) { filtroProd = 'todos'; b = document.querySelector('.filtros-prod button'); }
-      filtrarProducto(filtroProd, b);
-    })();
-
-    // Recarga cada 45 s sin perder la posición (nunca mientras se escribe o con un menú abierto)
-    var escribiendo = false;
-    document.addEventListener('focusin', function (e) { if (['INPUT', 'TEXTAREA', 'SELECT'].indexOf(e.target.tagName) >= 0) escribiendo = true; });
-    document.addEventListener('focusout', function () { escribiendo = false; });
-    try {
-      var y = sessionStorage.getItem('panelScroll');
-      if (y && sessionStorage.getItem('panelHash') === location.hash) window.scrollTo(0, Number(y));
-      sessionStorage.removeItem('panelScroll');
-    } catch (e) {}
-    setInterval(function () {
-      var abierto = document.querySelector('details[open]');
-      if (!escribiendo && !abierto && !document.getElementById('modalZoom').classList.contains('active')) {
-        try { sessionStorage.setItem('panelScroll', String(window.scrollY)); sessionStorage.setItem('panelHash', location.hash); } catch (e) {}
-        location.reload();
-      }
-    }, 45000);
-  </script>
+  <script>window.PANEL = ${datosPagina};</script>
+  <script>${GUION}</script>
 </body>
 </html>`;
 }
@@ -1054,7 +869,6 @@ function render(aviso = '', opciones = {}) {
 function renderFilaChat({ tel, c, msgs, cuando }, tk) {
   const lead = store.getLead(tel) || {};
   const info = productCatalog.infoProducto(lead.producto);
-  const anuncio = lead.referral && (lead.referral.source_id || lead.referral.headline);
   const ultimo = msgs.length ? msgs[msgs.length - 1] : null;
   const texto = ultimo ? ultimo.text || (ultimo.type === 'image' ? '📷 [Comprobante/Imagen]' : 'Archivo') : 'Sin mensajes';
   const quien = ultimo && ultimo.from !== 'cliente' ? (ultimo.from === 'operador' ? 'Tú: ' : 'Bot: ') : '';
@@ -1066,7 +880,7 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
     <a href="/panel/chat?id=${esc(tel)}&token=${esc(tk)}" class="chat-row" data-prod="${esc(info.id || 'ninguno')}">
       <div class="avatar" style="--c:${info.color}">${sinDefinir(lead) ? '❓' : info.emoji}</div>
       <div class="chat-main">
-        <div class="r1"><b>${sinResponder ? '<span class="nuevo-dot"></span>' : ''}${esc(nombre)}</b><span>${horaCorta(cuando)} · ${hace(cuando)}</span></div>
+        <div class="r1"><b>${sinResponder ? '<span class="nuevo-dot"></span>' : ''}<span class="bandera">${paises.deTelefono(tel).bandera}</span>${esc(nombre)}</b><span title="${fechaHora(cuando)}">${Date.now() - cuando < 12 * 3600e3 ? horaCorta(cuando) : hace(cuando)}</span></div>
         <div class="r2">${esc(quien + texto)}</div>
         <div class="r3">
           ${sinDefinir(lead) ? '<span class="tag warn">❓ Sin definir</span>' : chipProducto(lead.producto, guia)}
@@ -1076,8 +890,6 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
           ${lead.prueba && lead.status !== 'PAGADO' ? '<span class="tag warn">🤝 En prueba</span>' : ''}
           ${esperaPersona(lead, c) ? '<span class="tag warn">🙋 Espera que le escribas</span>' : ''}
           ${c.pausado ? '<span class="tag warn">⏸️ Silenciado</span>' : ''}
-          ${anuncio ? '<span class="tag info">📣 Anuncio</span>' : ''}
-          <span class="tag">${msgs.length} msgs</span>
         </div>
       </div>
     </a>
@@ -1087,5 +899,6 @@ function renderFilaChat({ tel, c, msgs, cuando }, tk) {
 module.exports = {
   render,
   panelToken,
-  cargarPauta
+  cargarPauta,
+  parte
 };

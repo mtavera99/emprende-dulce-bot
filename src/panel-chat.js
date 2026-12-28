@@ -1,6 +1,7 @@
 const store = require('./store');
 const productCatalog = require('./productCatalog');
 const accesos = require('./accesos');
+const VOZ = require('./panel-estilo').VOZ;
 
 function panelToken() {
   return process.env.PANEL_TOKEN || process.env.WHATSAPP_VERIFY_TOKEN || 'lowticket_panel_token_2026';
@@ -153,6 +154,17 @@ function renderChat(phone, aviso = '') {
     .chat-input { flex: 1; min-height: 46px; max-height: 140px; resize: none; border-radius: 22px; padding: 11px 16px; font: inherit; font-size: 16px; color: var(--text); background: var(--input); border: 1px solid var(--border); outline: none; }
     .chat-input:focus { border-color: var(--blue); }
     .send-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 1.2rem; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+    .send-btn.mic { background: var(--card2); border: 1px solid var(--border); }
+    .msg audio { display: block; width: 240px; max-width: 100%; height: 40px; margin-top: 6px; }
+    .who span { white-space: nowrap; }
+    [hidden] { display: none !important; }
+    .voz { max-width: 960px; margin: 0 auto; display: grid; gap: 8px; }
+    .voz-top { display: flex; align-items: center; justify-content: space-between; font-weight: 750; font-size: .92rem; }
+    .voz.graba .voz-top span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 8px; animation: late 1s infinite alternate; }
+    @keyframes late { to { opacity: .2; } }
+    .voz-x { width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+    .voz audio { width: 100%; }
+    .btn-parar { background: var(--red); color: #fff; }
     @media (min-width: 720px) { .msg { max-width: 70%; } .acciones.on { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
@@ -165,7 +177,7 @@ function renderChat(phone, aviso = '') {
       <a href="/panel?token=${esc(tk)}#chats" class="icon-btn" title="Volver al panel">←</a>
       <div class="avatar" style="--c:${info.color}">${info.emoji}</div>
       <div class="who">
-        <b>${esc(nombre)}</b>
+        <b>${require('./paises').deTelefono(phone).bandera} ${esc(nombre)}</b>
         <span>+${esc(phone)}</span>
       </div>
       <form method="POST" action="/api/chats/${esc(phone)}/pausar?token=${esc(tk)}" style="margin:0">
@@ -244,7 +256,7 @@ function renderChat(phone, aviso = '') {
         <div class="msg ${rol}">
           <div class="msg-badge">${label}</div>
           <div class="txt">${esc(m.text || '')}</div>
-          ${m.mediaUrl ? `<img src="${esc(conToken(m.mediaUrl, tk))}" alt="Adjunto" loading="lazy" onclick="window.open(this.src)">` : ''}
+          ${m.type === 'audio' && (m.mediaUrl || m.mediaId) ? `<audio controls preload="none" src="${m.mediaUrl ? esc(conToken(m.mediaUrl, tk)) : `/panel/audio/${esc(phone)}/${esc(m.mediaId)}?token=${esc(tk)}`}"></audio>` : m.mediaUrl ? `<img src="${esc(conToken(m.mediaUrl, tk))}" alt="Adjunto" loading="lazy" onclick="window.open(this.src)">` : ''}
           <div class="msg-time">${horaCorta(m.timestamp)}</div>
         </div>`;
       }).join('');
@@ -260,12 +272,24 @@ function renderChat(phone, aviso = '') {
   </div>
 
   <footer>
-    <form class="chat-form" method="POST" action="/api/chats/${esc(phone)}/responder?token=${esc(tk)}">
-      <textarea name="mensaje" id="inputMensaje" class="chat-input" rows="1" placeholder="Escribe al cliente (silencia el bot)…" required autocomplete="off"></textarea>
-      <button type="submit" class="send-btn" title="Enviar">➤</button>
+    <form class="chat-form" id="formTexto" method="POST" action="/api/chats/${esc(phone)}/responder?token=${esc(tk)}">
+      <textarea name="mensaje" id="inputMensaje" class="chat-input" rows="1" placeholder="Escribe o graba…" title="Al responder, el bot se queda callado en este chat" required autocomplete="off"></textarea>
+      <button type="button" class="send-btn mic" id="btnMic" title="Grabar una nota de voz" aria-label="Grabar una nota de voz">🎙️</button>
+      <button type="submit" class="send-btn" title="Enviar" aria-label="Enviar">➤</button>
     </form>
+    <div class="voz" id="vozCaja" hidden>
+      <div class="voz-top"><span id="vozTexto"></span><button type="button" class="voz-x" id="vozCancelar" aria-label="Cancelar">✕</button></div>
+      <audio id="vozAudio" controls hidden></audio>
+      <div class="grid2">
+        <button type="button" class="btn btn-ghost" id="vozOtra" hidden>🔄 Grabar otra vez</button>
+        <button type="button" class="btn btn-green" id="vozMandar" hidden>➤ Mandar</button>
+      </div>
+      <button type="button" class="btn btn-parar" id="vozParar" hidden>⏹ Terminar</button>
+    </div>
   </footer>
 
+  <script>window.CHAT = ${JSON.stringify({ id: String(phone), tk }).replace(/</g, '\\u003c')};</script>
+  <script>${VOZ}</script>
   <script>
     var container = document.getElementById('chatContainer');
     container.scrollTop = container.scrollHeight;

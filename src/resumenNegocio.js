@@ -13,6 +13,19 @@ const store = require('./store');
 const productCatalog = require('./productCatalog');
 const exportarChats = require('./exportarChats');
 const catalogo = require('./guias/catalogo');
+const paises = require('./paises');
+
+// Los hitos de un chat solo cambian cuando entra otro mensaje: se guardan para no releer miles de chats en cada apertura
+const hitosDe = new WeakMap();
+function embudoGuardado(conv, lead) {
+  const m = conv.messages || [];
+  const firma = `${m.length}|${m.length ? m[m.length - 1].timestamp : 0}`;
+  const g = hitosDe.get(conv);
+  if (g && g.firma === firma) return g.h;
+  const h = exportarChats.embudo(conv, lead, [], []);
+  hitosDe.set(conv, { firma, h });
+  return h;
+}
 
 const DIA = 24 * 60 * 60 * 1000;
 const OFFSET_CO = 5 * 60 * 60 * 1000; // Colombia: UTC-5 todo el año
@@ -106,10 +119,11 @@ function calcular(pautas = {}, ahora = Date.now()) {
     const t = l.createdAt || 0;
     if (t < desdeMin) continue;
     const conv = convs[l.phone] || { messages: [] };
-    const h = exportarChats.embudo(conv, l, []);
+    const h = embudoGuardado(conv, l);
     const pedidosL = pedidosDe[l.phone] || [];
     hitos.set(l.phone, {
       t,
+      pais: paises.deTelefono(l.phone).codigo,
       producto: l.producto || null,
       guia: l.producto === 'guias' ? (l.guia || null) : null,
       muestra: !!(l.muestraEnviada || l.muestraEnviadaAt || l.muestraDatos || h.muestra),
@@ -124,12 +138,14 @@ function calcular(pautas = {}, ahora = Date.now()) {
     const total = vacio();
     const porProd = {};
     const porGuia = {};
+    const porPais = {};
+    const pais = (c) => porPais[c] || (porPais[c] = { ...paises.porCodigo(c), ...vacio(), mxn: 0 });
     const prod = (id) => porProd[id || 'ninguno'] || (porProd[id || 'ninguno'] = { id: id || null, ...vacio() });
     const guia = (slug) => porGuia[slug || 'sin_guia'] || (porGuia[slug || 'sin_guia'] = { slug: slug || null, ...vacio() });
 
     for (const [, h] of hitos) {
       if (h.t < per.desde || h.t >= per.hasta) continue;
-      for (const b of [total, prod(h.producto), ...(h.producto === 'guias' ? [guia(h.guia)] : [])]) {
+      for (const b of [total, pais(h.pais), prod(h.producto), ...(h.producto === 'guias' ? [guia(h.guia)] : [])]) {
         b.chats += 1;
         if (h.muestra) b.muestras += 1;
         if (h.datosPago) b.datosPago += 1;
@@ -143,7 +159,9 @@ function calcular(pautas = {}, ahora = Date.now()) {
       const l = leadDe[o.phone] || {};
       const p = o.producto || l.producto || null;
       const monto = Number(o.amount) || 0;
-      for (const b of [total, prod(p), ...(p === 'guias' ? [guia(o.guia || l.guia || null)] : [])]) {
+      const bp = pais(paises.deTelefono(o.phone).codigo);
+      bp.mxn += Number(o.montoMxn) || 0;
+      for (const b of [total, bp, prod(p), ...(p === 'guias' ? [guia(o.guia || l.guia || null)] : [])]) {
         b.ventas += 1;
         b.recaudo += monto;
         if (o.status === 'POR_ACREDITAR') { b.oxxo += 1; b.oxxoMonto += monto; }
@@ -156,6 +174,7 @@ function calcular(pautas = {}, ahora = Date.now()) {
         if (!f.spend) continue;
         const x = cruzarFila(f);
         total.pauta += f.spend;
+        pais(paises.dePauta(f, x.guia ? catalogo.get(x.guia) : null).codigo).pauta += f.spend;
         if (!x.producto) { sinAsignar += f.spend; continue; }
         prod(x.producto).pauta += f.spend;
         if (x.producto === 'guias') guia(x.guia).pauta += f.spend;
@@ -168,9 +187,14 @@ function calcular(pautas = {}, ahora = Date.now()) {
     const guias = Object.values(porGuia).map((b) => completar({ ...b, titulo: b.slug ? tituloGuia(b.slug) : 'Guía sin identificar' }, conPauta))
       .sort((a, b) => b.recaudo - a.recaudo || b.pauta - a.pauta || b.chats - a.chats);
 
+    // Colombia primero; los demás por ventas, pauta y chats
+    const porPaises = Object.values(porPais).map((b) => completar(b, conPauta))
+      .sort((a, b) => (b.codigo === 'CO') - (a.codigo === 'CO') || b.recaudo - a.recaudo || b.pauta - a.pauta || b.chats - a.chats);
+
     salida[per.id] = {
       periodo: per,
       total,
+      paises: porPaises,
       productos,
       guias,
       pauta: pauta ? { conectada: !!pauta.conectada, error: pauta.error || null, at: pauta.at || null, sinAsignar } : null

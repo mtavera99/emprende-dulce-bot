@@ -77,6 +77,9 @@ function saveJSON(filePath, data) {
 let leads = loadJSON(LEADS_FILE, {});
 let orders = loadJSON(ORDERS_FILE, {});
 let conversations = loadJSON(CONVS_FILE, {});
+// 27-dic: chats y clientes se guardan uno por uno en un diario (src/disco.js), no el archivo completo en cada mensaje
+const discoLeads = require('./disco').abrir(LEADS_FILE, leads);
+const discoConvs = require('./disco').abrir(CONVS_FILE, conversations);
 let deliveryStatuses = loadJSON(DELIVERY_FILE, []);
 let settings = loadJSON(SETTINGS_FILE, {
   precioOferta: 10000,
@@ -179,7 +182,9 @@ const store = {
       phone,
       lastInteraction: Date.now()
     };
-    saveJSON(LEADS_FILE, leads);
+    discoLeads.guardar(phone);
+    // 27-dic: aviso al celular cuando un cliente queda esperando a una persona
+    if (data && data.pidePersona && data.pidePersona !== existing.pidePersona) require('./avisos').persona(phone);
     return leads[phone];
   },
 
@@ -240,28 +245,30 @@ const store = {
       conv.messages = conv.messages.slice(-60);
     }
 
-    saveJSON(CONVS_FILE, conversations);
+    discoConvs.guardar(phone);
     store.saveLead(phone, { lastMessage: text, lastInteraction: timestamp });
+    // Contestó en un chat que está atendiendo una persona (bot en pausa)
+    if (esCliente && conv.pausado && Date.now() - timestamp < 60000 && conv.messages.some((m) => m.from === 'operador')) require('./avisos').persona(phone);
     return msgObj;
   },
 
   actualizarPerfil(phone, perfil) {
     const conv = store.obtenerConversacion(phone);
     conv.perfil = { ...conv.perfil, ...perfil };
-    saveJSON(CONVS_FILE, conversations);
+    discoConvs.guardar(phone);
   },
 
   marcarAtendido(phone, atendido = true) {
     const conv = store.obtenerConversacion(phone);
     conv.atendido = !!atendido;
-    saveJSON(CONVS_FILE, conversations);
+    discoConvs.guardar(phone);
   },
 
   // Pausa / Human takeover (silencia el bot para que hable el operador)
   setPaused(phone, isPaused) {
     const conv = store.obtenerConversacion(phone);
     conv.pausado = !!isPaused;
-    saveJSON(CONVS_FILE, conversations);
+    discoConvs.guardar(phone);
     store.saveLead(phone, { paused: !!isPaused });
     return conv.pausado;
   },
@@ -340,6 +347,7 @@ const store = {
     };
     orders[id] = order;
     saveJSON(ORDERS_FILE, orders);
+    require('./avisos').pedido(order);
     store.saveLead(phone, { status: 'CON_CUENTA', activeOrderId: id, producto: prodId });
     return order;
   },
@@ -348,6 +356,7 @@ const store = {
     if (!orders[id]) return null;
     orders[id] = { ...orders[id], ...data, updatedAt: Date.now() };
     saveJSON(ORDERS_FILE, orders);
+    require('./avisos').pedido(orders[id]);
     return orders[id];
   },
 
@@ -373,7 +382,7 @@ const store = {
       const conv = store.obtenerConversacion(ord.phone);
       if (conv) {
         conv.esperaComprobante = false;
-        saveJSON(CONVS_FILE, conversations);
+        discoConvs.guardar(ord.phone);
       }
     }
     return ord;
@@ -509,7 +518,7 @@ const store = {
     if (!lead) return;
     lead.precioOfrecido = Number(precio) || 10000;
     lead.precioProducto = lead.producto || null;
-    saveJSON(LEADS_FILE, leads);
+    discoLeads.guardar(phone);
   },
 
   registrarSeguimientoEnviado(phone, paso) {
@@ -517,7 +526,7 @@ const store = {
     if (!lead) return;
     lead.seguimientosEnviados = paso;
     lead.ultimoSeguimiento = Date.now();
-    saveJSON(LEADS_FILE, leads);
+    discoLeads.guardar(phone);
   },
 
   // --------------------------------------------------------------------------
@@ -535,7 +544,7 @@ const store = {
 
   rutaMedia(nombre) {
     const limpio = path.basename(String(nombre || ''));
-    if (!/^[0-9]+_[0-9]+\.(jpg|png|webp|gif)$/.test(limpio)) return null;
+    if (!/^[0-9]+_[0-9]+\.(jpg|png|webp|gif|ogg|m4a)$/.test(limpio)) return null;
     const f = path.join(MEDIA_DIR, limpio);
     return fs.existsSync(f) ? f : null;
   },
@@ -573,19 +582,12 @@ const store = {
     const pending = allOrders.filter(o => o.status === 'PENDIENTE');
     const totalRecaudo = verified.reduce((sum, o) => sum + (Number(o.amount) || 10000), 0);
 
-    const { dia } = require('./fechas');
-    const hoyBogota = dia(Date.now());
-    const pedidosHoy = verified.filter(o => {
-      const fecha = dia(o.verifiedAt || o.createdAt);
-      return fecha === hoyBogota;
-    });
+    const hoy0 = require('./resumenNegocio').periodos().hoy.desde;
+    const pedidosHoy = verified.filter(o => (o.verifiedAt || o.createdAt || 0) >= hoy0);
     const recaudoHoy = pedidosHoy.reduce((sum, o) => sum + (Number(o.amount) || 10000), 0);
 
     const allLeads = Object.values(leads);
-    const leadsHoy = allLeads.filter(l => {
-      const fecha = dia(l.createdAt);
-      return fecha === hoyBogota;
-    });
+    const leadsHoy = allLeads.filter(l => (l.createdAt || 0) >= hoy0);
 
     const tasaCierre = allLeads.length > 0 ? ((verified.length / allLeads.length) * 100).toFixed(1) : 0;
     const esperandoHumano = Object.values(conversations).filter(c => c.pausado || (!c.atendido && c.ultimoDelCliente > c.ultimoDelBot)).length;

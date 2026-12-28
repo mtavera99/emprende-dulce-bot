@@ -52,7 +52,12 @@ const flow = { visto: [], async handleIncomingMessage(p, m) { flow.visto.push(m.
   const url = `http://127.0.0.1:${38000 + process.pid % 900}/webhook`;
   const cuerpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: { messages: [{ from: P, ...txt('w1', 'hola de verdad') }] } }] }] });
   const { spawn } = require('child_process'); const corre = (c) => spawn(process.execPath, ['-e', c], { env: { ...process.env, DATA_DIR: dir2 }, stdio: 'ignore' });
-  const lee = () => ((JSON.parse(fs.readFileSync(path.join(dir2, 'conversations.json'), 'utf8'))[P] || {}).messages || []);
+  // Lo guardado = la última foto + el diario de cambios (src/disco.js), leído sin tocar los archivos del otro proceso
+  const lee = () => {
+    const f = path.join(dir2, 'conversations.json'); let d = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
+    for (const x of ['.diario.1', '.diario']) if (fs.existsSync(f + x)) for (const l of fs.readFileSync(f + x, 'utf8').split('\n')) { try { const o = JSON.parse(l); d[o.k] = o.v; } catch (e) { /* línea cortada */ } }
+    return (d[P] || {}).messages || [];
+  };
   const arriba = async () => { for (let i = 0; i < 60; i++) { try { await fetch(url.replace('/webhook', '/')); return; } catch (e) { await espera(200); } } };
   const h1 = corre(cod(60000)); await arriba(); await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cuerpo }); await espera(300);
   h1.kill('SIGKILL'); await new Promise((r) => h1.once('exit', r)); check(lee().length === 1, 'murió de golpe: el mensaje quedó sin respuesta');

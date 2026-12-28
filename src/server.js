@@ -28,9 +28,15 @@ const VERIFY_TOKEN = process.env.META_VERIFY_TOKEN || 'lowticket_verify_token_20
 const PANEL_TOKEN = panel.panelToken();
 
 // Middleware de autenticación para rutas del panel y APIs
+// 27-dic: al entrar con el token queda una cookie (no es el token, y el navegador no la deja leer). Solo sirve para VER el panel
+// (GET /panel…): así el aviso del celular abre la página sin llevar el token. Las acciones siguen pidiendo el token.
+const COOKIE_PANEL = require('crypto').createHmac('sha256', PANEL_TOKEN).update('novika-panel').digest('base64url');
+function cookiePanel(req) {
+  return req.method === 'GET' && /^\/panel(\/|$)/.test(req.path) && String(req.headers.cookie || '').split(/;\s*/).includes(`novika_panel=${COOKIE_PANEL}`);
+}
 function authPanel(req, res, next) {
   const token = req.query.token || req.headers['x-panel-token'] || req.body?.token;
-  if (!token || token !== PANEL_TOKEN) {
+  if ((!token || token !== PANEL_TOKEN) && !cookiePanel(req)) {
     return res.status(403).send(`
       <!DOCTYPE html>
       <html lang="es">
@@ -426,10 +432,45 @@ app.get('/widget.json', async (req, res) => {
 
 app.get('/panel', authPanel, async (req, res) => {
   const aviso = req.query.aviso || '';
-  // Pauta de Meta (opcional): solo si están META_ADS_TOKEN y META_AD_ACCOUNT; espera máx. ~3,5 s
+  // Pauta de Meta (opcional): sale el último dato guardado y la página pide el nuevo a los pocos segundos
   const pautas = await panel.cargarPauta();
-  res.send(panel.render(aviso, { pautas }));
+  res.set('Cache-Control', 'no-store');
+  res.append('Set-Cookie', `novika_panel=${COOKIE_PANEL}; Path=/panel; Max-Age=${180 * 86400}; HttpOnly; SameSite=Lax${req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`);
+  res.send(panel.render(aviso, { pautas, ligero: true }));
 });
+
+// 27-dic: cada pestaña del panel llega aparte (chats y ventas de a 40, ya filtrados)
+app.get('/panel/parte/:nombre', authPanel, async (req, res) => {
+  try {
+    const t = (v) => String(v == null ? '' : v).slice(0, 80);
+    const q = req.query;
+    const filtro = { q: t(q.q), pais: t(q.pais), prod: t(q.prod), estado: t(q.estado), n: t(q.n), cnt: q.cnt === '1' };
+    const pautas = req.params.nombre === 'resumen' ? await panel.cargarPauta() : {};
+    const r = panel.parte(req.params.nombre, { pautas, filtro });
+    if (!r) return res.status(404).json({ error: 'no existe' });
+    res.set('Cache-Control', 'no-store').json(r);
+  } catch (e) {
+    console.error('[PANEL] Parte', req.params.nombre, e);
+    res.status(500).json({ error: 'no se pudo armar' });
+  }
+});
+
+// 27-dic: el panel como app en el celular y sus avisos (src/avisos.js)
+const panelUi = require('./panel-estilo');
+app.get('/panel/app.webmanifest', authPanel, (req, res) => res.type('application/manifest+json').set('Cache-Control', 'no-store').send(JSON.stringify(panelUi.manifiesto(PANEL_TOKEN))));
+app.get('/panel-sw.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-cache').send(panelUi.SW));
+app.get('/panel-icono-:lado.png', (req, res) => {
+  const png = panelUi.icono(Number(req.params.lado));
+  if (!png) return res.status(404).end();
+  res.type('image/png').set('Cache-Control', 'public, max-age=604800').send(png);
+});
+app.post('/api/avisos/suscribir', authPanel, (req, res) => {
+  const ok = require('./avisos').suscribir(req.body?.sub, req.body?.equipo);
+  res.status(ok ? 200 : 400).json({ ok });
+});
+app.post('/api/avisos/quitar', authPanel, (req, res) => res.json({ ok: require('./avisos').quitar(String(req.body?.endpoint || '')) }));
+app.post('/api/avisos/tipos', authPanel, (req, res) => res.json({ ok: true, tipos: require('./avisos').cambiarTipos(req.body || {}) }));
+app.post('/api/avisos/probar', authPanel, async (req, res) => { const r = await require('./avisos').probar(); res.json({ ok: true, enviados: r.filter((x) => x.ok).length, errores: r.filter((x) => !x.ok).map((x) => x.error) }); });
 
 // 5. Visor de Chat Individual
 // Comprobantes e imágenes recibidas por WhatsApp (solo con el token del panel)
@@ -438,6 +479,28 @@ app.get('/panel/media/:file', authPanel, (req, res) => {
   if (!f) return res.status(404).send('Imagen no encontrada');
   res.set('Cache-Control', 'private, max-age=86400');
   res.sendFile(f);
+});
+
+// 27-dic: oír en el panel las notas de voz de los clientes (Meta las guarda unos días)
+app.get('/panel/audio/:id/:media', authPanel, async (req, res) => {
+  const conv = store.todasLasConversaciones()[String(req.params.id).replace(/\D/g, '')];
+  if (!conv || !(conv.messages || []).some((m) => m.mediaId === req.params.media)) return res.status(404).send('No está ese audio');
+  try {
+    const m = await waService.downloadMedia(req.params.media);
+    res.set('Cache-Control', 'private, max-age=86400').type(String(m.mimeType || 'audio/ogg').split(';')[0]).send(m.buffer);
+  } catch (e) { res.status(404).send('Meta ya no tiene este audio'); }
+});
+// Nota de voz grabada en el panel: la manda por WhatsApp y deja el chat en manos de la persona
+app.post('/api/chats/:id/audio', authPanel, express.raw({ type: () => true, limit: '12mb' }), async (req, res) => {
+  try {
+    const r = await require('./notaVoz').enviar(waService, String(req.params.id).replace(/\D/g, ''), req.body);
+    res.json({ ok: true, ...r });
+  } catch (e) { console.error('[NOTA DE VOZ]', e.message); res.status(400).json({ ok: false, error: e.message }); }
+});
+app.get('/voz/:nombre', (req, res) => {
+  const f = require('./notaVoz').archivoDe(String(req.params.nombre).split('.')[0]);
+  if (!f) return res.status(404).end();
+  res.type(f.endsWith('.ogg') ? 'audio/ogg' : 'audio/mp4').sendFile(f);
 });
 
 app.get('/panel/chat', authPanel, (req, res) => {

@@ -259,6 +259,12 @@ function pideMedioMx(texto, conLink = false) {
   if (conLink && cuentaMx() && /\bcuenta\b/.test(n)) return 'spei';
   return conLink && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
 }
+// 28-dic: avisa que va a pagar en OXXO ("en 2 horas podré ir al oxxo", "mañana le deposito en oxxo"): no está enredado ni pide nada
+function avisaQueVaOxxo(texto) {
+  const n = require('./ventas').normalizar(texto);
+  if (n.includes('?') || !/\b(oxx?o|tienda)\b/.test(n) || seEnredaPagando(texto) || /\b(cuentas?|numero|tarjeta|codigo|referencia|link|datos|como (se )?(pag|hag|deposit)\w*|(reenvi|envi|mand)\w*|pague|deposite|ya (fui|pag\w+)|no (puedo|tengo|hay|voy))\b/.test(n)) return false;
+  return /\b(voy|ire|vamos|(podre|puedo|podria|voy a|puedo) (ir|pasar)|paso|pasare|salgo|lo hare|la hare|hago|pagare|(le|te|lo|la) (pago|deposito)|depositare|voy a (pagar|depositar))\b/.test(n);
+}
 // ¿Se enredó con el pago? (solo se mira cuando ya tiene el link)
 function seEnredaPagando(texto) {
   const n = require('./ventas').normalizar(texto);
@@ -290,7 +296,7 @@ function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
 function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '', ox = '') {
   const mxn = enMxn(g, phone);
   if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal, ox);
-  if (ox && medio === 'oxxo') return `Claro 🙌 Aquí sacas tu código para pagar *${pesosMx(precio)}* en OXXO:\n\n👉 ${ox}\n\nAbre el link y toca el botón rojo. El código te sale ahí mismo y también te llega a este chat 🏪\n\nPagas en efectivo en la caja, me mandas la *foto del ticket* y te envío tu guía 📘`;
+  if (ox && medio === 'oxxo') return `Claro 🙌 En OXXO no necesitas número de cuenta: pagas con un código. Aquí sacas el tuyo para pagar *${pesosMx(precio)}*:\n\n👉 ${ox}\n\nAbre el link y toca el botón rojo. El código te sale ahí mismo y también te llega a este chat 🏪\n\nPagas en efectivo en la caja, me mandas la *foto del ticket* y te envío tu guía 📘`;
   if (ox) return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n🏪 *OXXO (efectivo)*\n👉 ${ox}\nAbre el link, toca el botón y te sale tu código para la caja.` +
     (url ? `\n\n💳 *Tarjeta${metodosMx().includes('spei') ? ' o SPEI' : ''}*\n👉 ${url}` : '') + '\n\nSi pagas en OXXO, mándame la *foto del ticket* y te envío tu guía 📘';
   const loc = mxn ? metodosMx() : [];
@@ -574,7 +580,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

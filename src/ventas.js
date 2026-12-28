@@ -1332,7 +1332,7 @@ function esPedidoPago(texto) {
   const n = normalizar(texto);
   if (preguntaNoEsPago(texto) || SIN_COMO_PAGAR.test(n)) return false;
   // 21-dic: las palabras tienen que ir cerca ("él ya sabe los datos míos… apenas me trae los documentos le pago" no pide las cuentas)
-  return /\b(datos|dato|numero|cuenta|llave)\b.{0,40}\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
+  return pideDatosYSilencio(n) || /\b(datos|dato|numero|cuenta|llave)\b.{0,40}\b(pago|pagar|nequi|daviplata|consignar|transferir)\b/.test(n) ||
     /\b(pasame|mandame|enviame|dame|regalame|deme|envieme|mandeme)\b.{0,40}\b(datos|dato|numero|cuenta|nequi|daviplata|llave)\b/.test(n) ||
     /\b(como|donde|a donde|a que numero|a cual)\b.{0,40}\b(pago|pagar|pagarle|pagarla|pagarlo|comprarla|comprarlos|consigno|consignar|consignarle|transfiero|transferir|transferirle|compro|comprar|comprarlo|cancelo|cancelar|adquirir|adquirirlo|envio|enviar|enviarle|embiar|embiarle|mando|mandar|mandarle|deposito|depositar|giro|girar|paso|pasar)\b/.test(n) ||
     /\b(quiero|voy a)\s+(comprar|pagar|adquirir|consignar|transferir)/.test(n) ||
@@ -1514,9 +1514,17 @@ function esDesconfianza(texto) {
   return /\b(estafa\w*|estafar|robo|roban|robaron|robar|engano\w*|enganar|miedo|desconfi\w*|sospech\w*|garantia|confiable|confiar|confio|es real|algo real|tan cierto|es cierto|es seguro|sera seguro|seguro que|no me llegaron|nunca me llegaron|no me enviaron|nunca me enviaron|perdi mi dinero|perdi la plata|(se )?pierd\w* (mi|la|el|mis) (plata|dinero|pago|platica)|quien me (asegura|garantiza)|que me (asegura|garantiza)|que garantia|sin (tener )?(ningun )?soporte|me (van a )?tumba\w*|tumbad\w*|ladron\w*|fraude\w*|son reales|es verdad que|no confio|como confio|primero (me )?(mand|envi|pas)\w*|si (envian|mandan|llegan|llega)|como se que|como saber|(algun|unos?) ejemplos?|ejemplos? de (lo|los|trabajos)|(algunos|los) (que|q) (has|han) hecho)\b/.test(n);
 }
 
+// 28-dic: "Reenvía los datos para pagarte y así ya no me escribas más": quiere pagar, no despedirse
+function pideDatosYSilencio(texto) {
+  const n = normalizar(texto);
+  return !/\bno (me )?(reenvi|envi|mand|pas)\w*\b.{0,25}\b(datos|cuentas?|numero|link|enlace|codigo|referencia)\b/.test(n)
+    && /\b(reenvi|envi|mand|pas|dame|deme|regal)\w*\b.{0,25}\b(datos|cuentas?|numero|link|enlace|clabe|codigo|referencia)\b.{0,30}\b(pag|deposit|transf|compr|consign)\w*/.test(n);
+}
+
 // Ya no quiere / pide que no le escriban
 function esRechazo(texto) {
   const n = normalizar(texto);
+  if (pideDatosYSilencio(n)) return null;
   if (/\b(no me (escriban|escribas|escriba|molesten|molestes)|dejen? de (escribir|escribirme|molestar)|no (me )?(vuelvan|vuelvas) a escribir|no quiero (ya )?(nada|mas)|ya no (quiero|me interesa)|no me interesan?|no (jodan?|jodas|molesten?|molestes|fastidien?|fastidies)|dejen? de (joder|fastidiar)|no (lo |la |los )?(quiero|deseo|voy a) (adquirir|sdquirir|comprar|tomar)(lo|la|los)?|no gracias|stop|basta|borrame|eliminame|no estoy interesad\w*)\b/.test(n)) return 'fuerte';
   // 20-dic: "no me manden mensajes", "no me llamen más", "los voy a bloquear" (una clienta lo pidió por audio y le siguió llegando)
   if (pideNoContacto(n)) return 'fuerte';
@@ -1553,6 +1561,26 @@ function esNoLlego(texto) {
   const n = normalizar(texto);
   if (PLATA_NO_LLEGO.test(n)) return false;
   return /\b(no (me )?(ha |han )?(llega|llegado|llego|llegan|llegaron|aparece|aparecen)|nada que (llega|aparece|sale)|no (veo|recibo|recibi|me sale) (nada|el archivo|los archivos|la muestra|el pdf|el patron|el molde|ningun)|todavia nada|aun nada|y la muestra|donde (esta|quedo) la muestra|no ha llegado nada|no me ha llegado nada|sigo esperando)\b/.test(n);
+}
+
+// 28-dic: espera la muestra de la guía y no la ve, o la perdió ("No he recibido nada", "no me yego nada", "se me borró", "compárteme la portada").
+// Antes el bot le pedía cuatro veces escribir "muestra". Si habla del pago o del correo, no es la muestra.
+function esperaVerMuestra(texto) {
+  const n = sinPegar(normalizar(texto));
+  if (n.split(' ').length > 25 || /\b(pag(?!in)\w*|datos|numero|deposit\w*|transf\w*|comprobante|ticket|oxx?o|link|enlace|cuentas?|codigo|correo|gmail|email|clabe|spei|tarjeta|compra|compre)\b/.test(n)) return false;
+  return esNoLlego(texto) || esNoVeMuestra(texto) || esNoAbre(texto) || esPideImagenes(texto)
+    || /\b(no|nunca) (he|hemos|me ha|me han) (recibido|yegado|enviado|mandado) (nada|la muestra|el (pdf|archivo))\b|\b(no|nunca) (me )?(ha )?y(ega|ego|egado|egan)\b/.test(n)
+    || /\bse (me )?(borro|borraron|borr[ao]+lo|elimino|eliminaron)\b|\b(borre|elimine) (el|la|los|las) (mensajes?|chat|archivo|pdf|muestra)\b/.test(n)
+    || /\b(compart|mand|envi|muestr|ensen|pas)\w* (\w+ )?(la )?portada\b/.test(n);
+}
+
+// 28-dic: pide que se la manden por transportadora o a su dirección: cree que es un libro impreso (todo es PDF)
+function pideEnvioFisico(texto) {
+  const n = normalizar(texto);
+  if (/\b(int[er]*a? ?rr?apidisimo|intra ?rr?apidisimo|servi ?entrega|coordinadora|transportadora|estafeta|dhl|fedex|paqueteria)\b/.test(n)) return true;
+  return /\b(envi|mand)\w* .{0,25}\b(a mi (casa|direccion|domicilio|pueblo|ciudad|finca)|a domicilio|a esta direccion|a la direccion)\b/.test(n)
+    || /\b(cuanto|costo|valor|precio) .{0,20}\benvios?\b(?! (el|la|los|las|al|a (ese|este|nequi)) ?(pago|plata|dinero|comprobante|numero|nequi)?)/.test(n)
+    || /\b(mi direccion es|envios? (a|hasta) (todo|toda|mi|otra|otras))\b/.test(n);
 }
 
 // 25-dic: palabras pegadas y errores de dedo al decir que no puede ver ("Nopude ber nada", "Perono. Abre", "nose abre")
@@ -1610,6 +1638,7 @@ function esContraEntrega(texto) {
 
 // 27-dic: no quiere pagar por adelantado, o pide recibir primero ("no envío dinero adelantado", "mándeme la guía y yo le pago", "pago cuando me llegue")
 function pideRecibirPrimero(texto) {
+  if (pideEnvioFisico(texto)) return false; // 28-dic: primero hay que aclararle que es un PDF
   if (esContraEntrega(texto)) return !/\b(envios? (fisicos?|a domicilio)|hacen envios?)\b/.test(normalizar(texto));
   const n = normalizar(texto).replace(/[¿?]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!n || n.split(' ').length > 60) return false;
@@ -1948,5 +1977,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  esperaVerMuestra, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

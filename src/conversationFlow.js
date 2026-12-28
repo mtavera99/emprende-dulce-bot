@@ -262,7 +262,7 @@ class ConversationFlow {
     if (!esG && lead.aporteAt && lead.ofertaMasterAt && !lead.esperaUpgrade && ((lead.ofertaMasterRespuesta !== 'no' && Date.now() - lead.ofertaMasterAt < 48 * 3600e3 && (ventas.esAfirmacion(text) || /\bsi\b.*\b(quiero|dale|claro)\b/.test(n))) || /\bmaster\b/.test(n))) {
       return await this.aceptarMasterAporte(phone);
     }
-    if (ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(true));
+    if (ventas.esContraEntrega(text) || ventas.pideEnvioFisico(text)) return await this.decir(phone, this.textoContraEntrega(true));
     if (ventas.esPedidoTarjeta(text)) {
       const lk = ventas.linkPago(lead.producto);
       return await this.decir(phone, lk ? `¡Claro! 💳 Aquí puedes aportar con tarjeta o PSE, el valor que quieras:\n${lk}\n\nCuando termines, mándame la captura y te confirmo 🙏` : aporte.textoPedido(ventas.cuentas(this.getSettings()), lead));
@@ -771,7 +771,7 @@ class ConversationFlow {
       if (!ventas.esContraEntrega(text)) return await this.responderDesconfianza(phone, producto);
     }
     // B0. Contra entrega o envío físico: todo es digital (19-dic; antes la IA contestaba otra cosa)
-    if (pitchYaEnviado && ventas.esContraEntrega(text)) return await this.decir(phone, this.textoContraEntrega(false));
+    if (pitchYaEnviado && (ventas.esContraEntrega(text) || ventas.pideEnvioFisico(text))) return await this.decir(phone, this.textoContraEntrega(false));
 
     // 27-dic (dueño): pide PayPal, o dice que ya pagó con el link de PayPal (se confirma solo, no hace falta la captura)
     if (pitchYaEnviado && paypal.listo() && !this.esComprador(phone, producto) && !aporte.esAporte(lead, phone) && !lead.esperaUpgrade && !store.comprobantePendiente(phone)) {
@@ -922,12 +922,12 @@ class ConversationFlow {
     // C3. Espera la muestra y no la ve ("nada que llega", "no me llegó")
     const contextoMuestra = lead.muestraEnviada || lead.muestraOfrecidaAt || ['MUESTRA_OFRECIDA', 'MUESTRA_ENVIADA', 'BOTONES_ENVIADOS'].includes(lead.step);
     // 19-dic: en guías, "no sale ninguna página" o "no me abre" también reenvía la muestra (antes la IA pedía escribir "no me llegó")
-    const noVeMuestra = !fallaMedio && (ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
-      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text) || ventas.esPideImagenes(text))));
+    const noVeMuestra = !fallaMedio && (ventas.esNoLlego(text) || (producto === 'guias' && lead.muestraEnviada && !/\b(pago|pagar(te|le|la|lo)?|datos|cuentas?|transferi\w*|transferencia|nequi|daviplata|llave|qr|comprobante)\b/.test(ventas.normalizar(text))
+      && (ventas.esNoVeMuestra(text) || ventas.esNoAbre(text) || ventas.esPideImagenes(text) || ventas.esperaVerMuestra(text))));
     if (pitchYaEnviado && contextoMuestra && noVeMuestra && !store.comprobantePendiente(phone)) {
       if (!lead.muestraEnviada) return await this.enviarMuestra(phone, producto);
       // 19-dic: si el PDF no le abre (o ya se le reenvió), la muestra va en imágenes
-      if (producto === 'guias' && !lead.muestraImagenes && (lead.muestraReenviada || ventas.esNoAbre(text) || ventas.esNoVeMuestra(text) || ventas.esPideImagenes(text))) {
+      if (producto === 'guias' && !lead.muestraImagenes && (lead.muestraReenviada || ventas.esNoAbre(text) || ventas.esNoVeMuestra(text) || ventas.esPideImagenes(text) || (ventas.esperaVerMuestra(text) && !ventas.esNoLlego(text)))) {
         if (await this.enviarMuestraImagenes(phone)) return;
       }
       if (!lead.muestraReenviada) {
@@ -1743,6 +1743,15 @@ Sofía:`;
     // 27-dic: México. Se enredó con el link, o pide por segunda vez una cuenta: lo ayuda una persona (aviso 🙋 en el panel).
     // Si solo pregunta por OXXO, SPEI o "la cuenta", recibe su link con los pasos de ese medio.
     const gi = internacional.guiaDe(phone, lead);
+    // 28-dic: "No he recibido nada", "se me borró", "compárteme la portada": va la muestra de una (antes la IA pedía escribir "muestra")
+    if ((lead.status !== 'ESPERA_PAGO' || /\b(muestra|portada|pdf)\b/.test(n)) && !store.comprobantePendiente(phone) && !ventas.esAvisoPago(text) && ventas.esperaVerMuestra(text)) {
+      if (!lead.muestraEnviada) return await this.enviarMuestraGuia(phone);
+      if (!lead.muestraImagenes && await this.enviarMuestraImagenes(phone)) return;
+      if (!lead.muestraOtraVez) {
+        store.saveLead(phone, { muestraOtraVez: true });
+        if (await this.enviarMuestraGuia(phone, { sinTexto: true }) === true) return await this.decir(phone, 'Te la mando otra vez 👆 Toca el archivo *PDF* para abrirlo.\n\n¿La pudiste ver?');
+      }
+    }
     const cuentaMx = internacional.enMxn(gi, phone) && internacional.cuentaMx();
     // Ya mandó el comprobante de la transferencia y falta confirmarlo: no se le repite la cuenta
     if (store.comprobantePendiente(phone) && (ventas.esAcuse(text) || ventas.esAvisoPago(text) || ventas.esPedidoPago(text) || /^(si+|ya|dale|hola|buenas|y mi guia|y la guia|cuanto (tarda|demora)|ya entro)$/.test(n))) {
@@ -1758,7 +1767,14 @@ Sofía:`;
       const directa = medio === 'spei' && !!cuentaMx; // con cuenta propia, pedirla otra vez no es enredo: se le repite
       // Ya sacó su código de OXXO y lo pide otra vez: se le repite
       const codigo = medio === 'oxxo' && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
+      if (codigo && internacional.avisaQueVaOxxo(text)) return await this.decir(phone, `¡Perfecto! 🙌 ${oxxoPagina.textoLlevar(codigo)}`);
       if (codigo) return await this.decir(phone, oxxoPagina.textoCodigo(codigo));
+      // 28-dic: "en 2 horas voy al oxxo" o pedir otra vez "la cuenta para oxxo" no es enredo: va el link de su código (si insiste más lo ayuda una persona)
+      if (medio === 'oxxo' && conLink && oxxoPagina.listo() && !internacional.seEnredaPagando(text) && (lead.oxVeces || 0) < 2) {
+        store.saveLead(phone, { oxVeces: (lead.oxVeces || 0) + 1 });
+        return await this.enviarLinkGuiaIntl(phone, 'oxxo');
+      }
+      if (conLink && !ventas.esperaPersona(lead) && internacional.avisaQueVaOxxo(text)) return await this.decir(phone, '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.');
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && !directa && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
       if (directa && !ventas.esAvisoPago(text)) return await this.enviarLinkGuiaIntl(phone, 'spei');
       if (medio && lead.intlPasos !== medio && internacional.metodosMx().includes(medio)) return await this.enviarLinkGuiaIntl(phone, medio);
@@ -1971,7 +1987,7 @@ Sofía:`;
   textoContraEntrega(yaLaTiene) {
     return yaLaTiene
       ? `Es un material digital en PDF, así que no hay envío físico ni contra entrega 🙌 Ya lo tienes completo aquí arriba en el chat 👆 Si algo no te abre, me escribes y te ayudo.`
-      : `Es un material digital en PDF, así que no hay envío físico ni contra entrega 🙌 Te llega al instante por este chat apenas confirmamos tu pago, y lo puedes leer en el celular o imprimirlo. ¿Te paso los datos de pago?`;
+      : `Es un material digital en PDF, no un libro impreso, así que no hay envío físico ni contra entrega 🙌 Te llega al instante por este chat apenas confirmamos tu pago, y lo puedes leer en el celular o imprimirlo. ¿Te paso los datos de pago?`;
   }
 
   // 19-dic: las páginas de la muestra como imágenes (para celulares que no abren PDF). Devuelve false si la guía no las tiene o no salieron

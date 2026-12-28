@@ -55,6 +55,8 @@ function codigoDe(phone, guia, mxn) {
 
 const enGrupos = (r) => String(r || '').replace(/\s/g, '').replace(/(.{5})(?=.)/g, '$1 ');
 const fecha = (ms) => new Date(ms).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
+// 28-dic: avisa que va para OXXO y ya tiene su código
+const textoLlevar = (c) => (c.referencia ? `En la caja enseña este número:\n\n🔢 *${enGrupos(c.referencia)}*\n\n` : 'En la caja enseña tu código, está más arriba en este chat.\n\n') + 'Cuando pagues, mándame aquí la *foto del ticket* y te envío tu guía 📘';
 function textoCodigo(c) {
   return `¡Listo! 🙌 Este es tu código para pagar en *OXXO*:\n\n` + (c.referencia ? `🔢 *${enGrupos(c.referencia)}*\n` : '') +
     `💵 *$${c.mxn} MXN* en efectivo\n` + (c.vence ? `📅 Vence el ${fecha(c.vence)}\n` : '') +
@@ -201,4 +203,4 @@ function montar(app, flow, authPanel) {
   });
 }
 
-module.exports = { listo, crear, codigoDe, textoCodigo, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };
+module.exports = { listo, crear, codigoDe, textoCodigo, textoLlevar, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };

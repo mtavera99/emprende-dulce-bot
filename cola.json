@@ -47,6 +47,90 @@
   "caption": "caption_v2_guadua_5_o_30.txt"
  },
  {
+  "fecha": "2026-12-28",
+  "hora": "18:30",
+  "video": "novika_v2_arepas_moho.mp4",
+  "caption": "caption_v2_arepas_moho.txt"
+ },
+ {
+  "fecha": "2026-12-29",
+  "hora": "12:00",
+  "video": "novika_v2_acordeon_sol.mp4",
+  "caption": "caption_v2_acordeon_sol.txt"
+ },
+ {
+  "fecha": "2026-12-29",
+  "hora": "18:30",
+  "video": "novika_v2_abono_capital.mp4",
+  "caption": "caption_v2_abono_capital.txt"
+ },
+ {
+  "fecha": "2026-12-30",
+  "hora": "12:00",
+  "video": "novika_v2_maracuya.mp4",
+  "caption": "caption_v2_maracuya.txt"
+ },
+ {
+  "fecha": "2026-12-30",
+  "hora": "18:30",
+  "video": "novika_v2_wok_curado.mp4",
+  "caption": "caption_v2_wok_curado.txt"
+ },
+ {
+  "fecha": "2026-12-31",
+  "hora": "12:00",
+  "video": "novika_v2_guadua_madura.mp4",
+  "caption": "caption_v2_guadua_madura.txt"
+ },
+ {
+  "fecha": "2026-12-31",
+  "hora": "18:30",
+  "video": "novika_v2_varroa.mp4",
+  "caption": "caption_v2_varroa.txt"
+ },
+ {
+  "fecha": "2027-01-01",
+  "hora": "12:00",
+  "video": "novika_v2_acordeon_fuga.mp4",
+  "caption": "caption_v2_acordeon_fuga.txt"
+ },
+ {
+  "fecha": "2027-01-01",
+  "hora": "18:30",
+  "video": "novika_v2_pollo_crocante.mp4",
+  "caption": "caption_v2_pollo_crocante.txt"
+ },
+ {
+  "fecha": "2027-01-02",
+  "hora": "12:00",
+  "video": "novika_v2_credito.mp4",
+  "caption": "caption_v2_credito.txt"
+ },
+ {
+  "fecha": "2027-01-02",
+  "hora": "18:30",
+  "video": "novika_v2_enjambre.mp4",
+  "caption": "caption_v2_enjambre.txt"
+ },
+ {
+  "fecha": "2027-01-03",
+  "hora": "12:00",
+  "video": "novika_v2_guadua_perno.mp4",
+  "caption": "caption_v2_guadua_perno.txt"
+ },
+ {
+  "fecha": "2027-01-03",
+  "hora": "18:30",
+  "video": "novika_v2_caja_trampa.mp4",
+  "caption": "caption_v2_caja_trampa.txt"
+ },
+ {
+  "fecha": "2027-01-04",
+  "hora": "12:00",
+  "video": "novika_v2_guadua_luna.mp4",
+  "caption": "caption_v2_guadua_luna.txt"
+ },
+ {
   "relleno": true,
   "video": "novika_arepas_3_costo_real.mp4",
   "caption": "caption_arepas_3.txt"

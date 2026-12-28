@@ -155,6 +155,6 @@ function resumen() {
   const e = estado();
   return { publica: e.vapid.publica, tipos: e.tipos, nombres: TIPOS, equipos: e.subs.map((s) => ({ equipo: s.equipo, desde: s.at, ultimo: s.ultimo || null, error: s.error || null })) };
 }
-function probar() { return enviar(null, { tipo: 'prueba', titulo: '✅ Avisos activos', texto: 'Aquí te llega cada pago', url: '/panel', etiqueta: 'prueba' }); }
+function probar() { return enviar(null, { tipo: 'prueba', titulo: '✅ Pago recibido', texto: '$31.900 (prueba)', url: '/panel', etiqueta: 'prueba' }); }
 
 module.exports = { TIPOS, cifrar, firma, suscribir, quitar, cambiarTipos, enviar, probar, pedido, persona, avisoDePedido, resumen, _prueba: (f, esperas) => { enviarHttp = f; if (esperas) ESPERAS = esperas; } };

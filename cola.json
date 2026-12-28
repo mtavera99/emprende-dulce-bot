@@ -131,6 +131,84 @@
   "caption": "caption_v2_guadua_luna.txt"
  },
  {
+  "fecha": "2027-01-04",
+  "hora": "18:30",
+  "video": "novika_v2_arroz_3min.mp4",
+  "caption": "caption_v2_arroz_3min.txt"
+ },
+ {
+  "fecha": "2027-01-05",
+  "hora": "12:00",
+  "video": "novika_v2_ahumador.mp4",
+  "caption": "caption_v2_ahumador.txt"
+ },
+ {
+  "fecha": "2027-01-05",
+  "hora": "18:30",
+  "video": "novika_v2_deuda_72.mp4",
+  "caption": "caption_v2_deuda_72.txt"
+ },
+ {
+  "fecha": "2027-01-06",
+  "hora": "12:00",
+  "video": "novika_v2_bolita.mp4",
+  "caption": "caption_v2_bolita.txt"
+ },
+ {
+  "fecha": "2027-01-06",
+  "hora": "18:30",
+  "video": "novika_v2_acordeon_lima.mp4",
+  "caption": "caption_v2_acordeon_lima.txt"
+ },
+ {
+  "fecha": "2027-01-07",
+  "hora": "12:00",
+  "video": "novika_v2_maracuya_feo.mp4",
+  "caption": "caption_v2_maracuya_feo.txt"
+ },
+ {
+  "fecha": "2027-01-07",
+  "hora": "18:30",
+  "video": "novika_v2_guadua_dado.mp4",
+  "caption": "caption_v2_guadua_dado.txt"
+ },
+ {
+  "fecha": "2027-01-08",
+  "hora": "12:00",
+  "video": "novika_v2_carne_dura.mp4",
+  "caption": "caption_v2_carne_dura.txt"
+ },
+ {
+  "fecha": "2027-01-08",
+  "hora": "18:30",
+  "video": "novika_v2_masa_agria.mp4",
+  "caption": "caption_v2_masa_agria.txt"
+ },
+ {
+  "fecha": "2027-01-09",
+  "hora": "12:00",
+  "video": "novika_v2_miel_agua.mp4",
+  "caption": "caption_v2_miel_agua.txt"
+ },
+ {
+  "fecha": "2027-01-09",
+  "hora": "18:30",
+  "video": "novika_v2_pulpa_tibia.mp4",
+  "caption": "caption_v2_pulpa_tibia.txt"
+ },
+ {
+  "fecha": "2027-01-10",
+  "hora": "12:00",
+  "video": "novika_v2_acordeon_valvula.mp4",
+  "caption": "caption_v2_acordeon_valvula.txt"
+ },
+ {
+  "fecha": "2027-01-10",
+  "hora": "18:30",
+  "video": "novika_v2_maiz_rinde.mp4",
+  "caption": "caption_v2_maiz_rinde.txt"
+ },
+ {
   "relleno": true,
   "video": "novika_arepas_3_costo_real.mp4",
   "caption": "caption_arepas_3.txt"

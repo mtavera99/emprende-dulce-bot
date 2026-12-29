@@ -18,9 +18,13 @@ guia('apicultura-mx', { titulo: 'Apicultura en México', metaIds: ['12'], base: 
 guia('apicultura-pe', { titulo: 'Apicultura en Perú', metaIds: ['13'], base: 'apicultura', pais: 'PE', pen: 22.9, penDescuento: 17.9, penAntes: 39 });
 
 let lectura = null, whopCae = false; const llamadas = [];
+const real = global.fetch; let estadosYp = [];
 global.fetch = async (url, opts = {}) => {
+  if (String(url).startsWith('http://127.0.0.1')) return real(url, opts);
   llamadas.push({ url, body: opts.body ? JSON.parse(opts.body) : null });
   if (/checkout_configurations/.test(url)) return whopCae ? { ok: false, status: 400, json: async () => ({}), text: async () => '' } : { ok: true, status: 200, json: async () => ({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' }) };
+  if (/\/payments\/pay_\w+\/status/.test(url)) return { ok: true, status: 200, json: async () => (estadosYp.length > 1 ? estadosYp.shift() : estadosYp[0]) };
+  if (/\/payments$/.test(url)) return { ok: true, status: 201, json: async () => ({ id: 'pay_yp' }), text: async () => '' };
   if (/generateContent/.test(url)) return lectura ? { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(lectura) }] } }] }), text: async () => '' } : { ok: false, status: 400, text: async () => '', json: async () => ({}) };
   return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
 };
@@ -76,5 +80,24 @@ const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url))
   p = '573009999992'; r = await t(p, 'hola', '13'); check(/31\.900/.test(r) && !/Perú/.test(r), 'número de Colombia en el anuncio de Perú: la guía colombiana', r);
   p = '5215500000001'; r = await t(p, 'hola', '12'); check(/149 MXN/.test(r) && !/Yape/.test(r), 'México en pesos mexicanos', r);
   p = '593990000001'; r = await t(p, 'hola', '12'); check(!/Yape|S\/ /.test(r), 'Ecuador sin Yape', r);
+  console.log('6. Yape con un botón (con el correo del panel)');
+  const yp = require(R + 'yapePagina'), express = require('express'); yp.PAUSA.corta = yp.PAUSA.larga = 5;
+  check(!yp.listo(), 'sin el correo está apagado'); store.updateSettings({ oxxoCorreo: 'pagos@example.com' }); check(yp.listo(), 'se enciende con el correo');
+  p = '51987654321'; await t(p, 'hola', '13'); store.actualizarPerfil(p, { nombre: 'Rosa Quispe' }); r = await t(p, 'comprar');
+  const tk = (r.match(/\/yp\/([0-9a-f]{16})/) || [])[1];
+  check(tk && /botón morado/.test(r) && /Con tarjeta/.test(r) && /S\/ 22\.90/.test(r) && !/dirección|undefined/.test(r), 'manda el botón de Yape y la tarjeta, sin formulario', r);
+  for (const [x, re] of [['¿Cuál es tu número de Yape?', /Yape se hace desde este link/], ['aceptan plin?', /no recibimos \*Plin\*/], ['pásame tu número de cuenta BCP', /No manejamos número de cuenta/]]) {
+    const q = otro(); await t(q, 'hola', '13'); r = await t(q, x); check(re.test(r) && /\/yp\//.test(r), x + ' (con botón)', r);
+  }
+  const app = express(); app.use(express.json()); yp.montar(app, (q, s, sig) => sig()); const srv = app.listen(0, '127.0.0.1'); await new Promise((ok) => srv.once('listening', ok)); const H = `http://127.0.0.1:${srv.address().port}`;
+  r = await (await real(`${H}/yp/${tk}`)).text(); check(/Paga con Yape/.test(r) && /S\/ 22\.90/.test(r) && /id="nom" hidden/.test(r) && /id="cel" hidden/.test(r) && !/"k"/.test(r), 'la página trae precio, nombre y celular puestos', r.slice(0, 300));
+  const tocar = async (d = {}) => (await real(`${H}/yp/${tk}/pago`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ctok: 'ctok_prueba123', nombre: 'Rosa Quispe', celular: '987654321', ...d }) })).json();
+  estadosYp = [{ status: 'confirming', next_action: null }, { status: 'requires_action', next_action: { type: 'redirect', data: { url: 'https://pay.dlocal.com/yape/1' } } }];
+  const pagos = () => llamadas.filter((l) => /\/payments$/.test(l.url)); const [x1, x2] = await Promise.all([tocar(), tocar()]);
+  check(x1.ok && x2.ok && x1.url === 'https://pay.dlocal.com/yape/1' && pagos().length === 1, 'dos toques: un solo pago, y lleva a Yape', JSON.stringify([x1, x2]));
+  const bp = pagos()[0].body; check(bp.line_items[0].variant.currency === 'pen' && bp.line_items[0].variant.initial_price === 22.9 && bp.metadata.phone === p && bp.metadata.guia === 'apicultura-pe' && bp.metadata.pen === '22.9', 'Whop recibe soles y los datos para entregar', JSON.stringify(bp));
+  check((await tocar()).ok && pagos().length === 1, 'si vuelve a tocar pronto, abre el mismo pago'); check(!(await tocar({ ctok: 'x' })).ok, 'rechaza un toque sin token');
+  check(yp.celularPe('+51 987 654 321') === '987654321' && !yp.celularPe('573001112233') && !yp.celularPe('12345'), 'reconoce celulares de Perú');
+  whopCae = true; p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/\/yp\//.test(r) && !/undefined|null/.test(r), 'si falla el link de tarjeta, queda Yape', r); whopCae = false; srv.close();
   console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.log('ERROR', e.stack); process.exit(1); });

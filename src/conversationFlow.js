@@ -12,6 +12,7 @@ const kits = require('./kits');
 const internacional = require('./internacional');
 const paypal = require('./paypal');
 const oxxoPagina = require('./oxxoPagina');
+const yapePagina = require('./yapePagina');
 const temas = require('./guias/temas');
 const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
@@ -1863,12 +1864,14 @@ Sofía:`;
     if (cuenta && store.comprobantePendiente(phone)) return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
     const soloCuenta = (url) => ({ url, precio: internacional.precioGuia(g, lead, phone), moneda: 'MXN' });
     const conOxxo = internacional.enMxn(g, phone) && medio !== 'spei' && oxxoPagina.listo();
+    const conYape = internacional.enPen(g, phone) && yapePagina.listo(); // Perú: Yape con un botón
     let link;
     try {
       link = cuenta && medio === 'spei' ? soloCuenta('') : await internacional.linkPagoGuia(phone, lead);
     } catch (e) {
       console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
       if (cuenta || conOxxo) link = soloCuenta(null);
+      else if (conYape) link = { ...soloCuenta(null), moneda: 'PEN' };
     }
     if (!link) {
       store.marcarAtendido(phone, false);
@@ -1877,9 +1880,10 @@ Sofía:`;
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
     const ox = conOxxo ? oxxoPagina.crear(phone, { guia: g.slug, mxn: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
+    const yp = conYape ? yapePagina.crear(phone, { guia: g.slug, pen: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
     const pp = medio || internacional.enPen(g, phone) ? null : this.cobroPaypal(phone);
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     if (lead.capiIcProducto !== 'guias') {

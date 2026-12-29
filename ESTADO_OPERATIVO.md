@@ -422,6 +422,14 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   - Si se escribe a mano un precio a quien espera un combo, el panel pregunta antes de mandarlo. La IA solo habla de combo si el cliente pide dos productos, no cuando pide rebaja. "Cuentas" a secas ya manda las cuentas.
   - No cubre kits (Sanidad + Bomberos sigue a mano) ni otros países. Prueba: `node scripts/test_combo.js` (19 comprobaciones).
 - **29-dic tarde (aprobado por el dueño): el bot cobra en soles a Perú.** Igual que México: ediciones `<slug>-pe` con `pais: "PE"` y `pen` (22,90; tachado 39; último seguimiento 17,90), solo para números +51. Todo por el link de Whop en soles, con Yape y tarjeta (`WHOP_METODOS_PE`, por defecto `yape`; `ninguno` lo apaga). Si preguntan por el número de Yape, una cuenta o Plin, el bot explica los pasos y manda el link; si se enredan, queda el aviso 🙋. Prueba: `node scripts/test_peru.js` (27 comprobaciones). **Falta un pago real y ver las pantallas de Yape desde Perú.** Investigación en `docs/COBROS_INTERNACIONALES.md`.
+- **29-dic tarde (pedido del dueño): 3 guías para Perú, EN PAUSA**, S/ 22,90, $7.500/día, tope $30.000 sin venta y $40.000 sin otra venta (ya puesto en `/api/topes`). Encenderlas lo aprueba el dueño.
+  | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 |
+  | :-- | :-- | :-- | :-- |
+  | Calderería (`caldereria-pe`) | 120251088070890743 | 120251088071000743 | 120251088071140743 / 120251088071200743 |
+  | Cuyes (`cuyes-pe`) | 120251088084980743 | 120251088085060743 | 120251088085250743 / 120251088085270743 |
+  | Bambú (`bambu-guadua-pe`) | 120251088101660743 | 120251088101710743 | 120251088101830743 / 120251088101920743 |
+  Antes de escalar: precios de ejemplo (plancha S/ 5 por kg, hora S/ 25; saco S/ 88, hembra S/ 40; maestro S/ 130, peón S/ 80), G.050 y DS 024, tiempos de secado e inmersión del bambú, permisos forestales y el consejo de linfadenitis (que lo vea un veterinario).
+  - **Yape con un botón** (`src/yapePagina.js`): hecho y probado en local, **sin publicar**. Hoy el link de Whop pide correo, celular, nombre y dirección. Falta un pago real con Yape.
 - **29-dic ~4 p. m. (aprobado por el dueño): chats sin dato del anuncio y "empanadas".** Prueba: `node scripts/test_fallas_29dic_c.js` (23 comprobaciones); repasado contra 14.711 mensajes reales.
   - Si el bot se puso en pausa solo porque no sabía qué anuncio vio el cliente y después el cliente dice qué busca ("Quiero vender empanafa"), el bot vuelve a atender (`yaAclaro` en `src/conversationFlow.js`). Una pausa puesta por una persona se respeta. Quien vuelve a escribir 12 horas o más después recibe otra vez la lista, no la pausa.
   - "Empanadas" llevaba a Comida Callejera; ahora va a la guía de Empanadas (`soloEmpanadas` en `src/guias/catalogo.js`), salvo que hable de la calle o de otras frituras. También se toleran errores de una letra en los nombres cortos de las guías.

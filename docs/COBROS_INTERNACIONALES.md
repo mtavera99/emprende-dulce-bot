@@ -164,3 +164,31 @@ Pedido del dueño: cobrar en el chat, como AprendIA, sin que el cliente llene el
 **WhatsApp:** Meta no entrega plantillas de marketing a números de EE. UU.; no nos afecta porque no usamos plantillas y todo va dentro de las 24 horas.
 
 **Propuesta:** todavía no. Orden: Colombia → México (falta la primera venta) → EE. UU. con una sola guía a US$14,99 o más, por PayPal o tarjeta y con tope. Candidatas: Instalaciones Eléctricas y Aire Acondicionado, con edición propia (norma NEC, 120/240 V, precios en dólares).
+
+## Perú (investigado el 29-dic-2026, pedido del dueño; nada encendido)
+**AprendIA hoy:** México ~1.700 anuncios activos, **Perú ~1.500 (segundo)**, Venezuela ~830, Bolivia ~700, Colombia ~530. Conteo aproximado de Meta, búsqueda exacta "aprendia.shop".
+Perú: leídos 1.230, todos con botón de WhatsApp; 311 guías, 109 con 60 días o más al aire; 580 de los 1.230 anuncios arrancaron en los últimos 30 días.
+
+| Puesto por vistas | Guía | Anuncios | Días | ¿La tenemos? |
+| --: | :-- | --: | --: | :-- |
+| 1 | Planta concentradora (minería) | 8 | 91 | no |
+| 2 | Calderería y trazado | 1 | 35 | sí |
+| 4 | Crianza de cuyes | 3 | 92 | sí |
+| 5 | Bambú y guadua | 1 | 70 | sí |
+| 6 | Transferencias municipales | 3 | 84 | no |
+| 7 | Sensores del auto | 4 | 46 | no |
+| 8 | Redes Cisco | 4 | 50 | no |
+| 9 | Redes aéreas de media y baja tensión | 5 | 69 | no |
+| 10 | Pruebas metalúrgicas y lixiviación | 10 | 89 | no |
+| 12 | Lean construction | 10 | 90 | no |
+| 13 | Geomecánica | 7 | 84 | no |
+
+También tenemos: Contabilidad del transporte (26), Ventilación mecánica (32, 75 días), Identificación vehicular (43, edición México), Forestal (95), Diseño vial (96), Ingeniería económica (110), Seguridad privada (150), Calderas (204, 98 días, edición México) y DJ (244, 91 días). El puesto y los días no son ventas.
+
+**Cobro:**
+- **Whop con Yape en soles:** confirmado en su documentación (3,9 % + US$0,30, desde S/ 1, pago inmediato, saldo disponible a los 7 días). Solo se ve desde Perú. Plin no aparece. Sin probar: las pantallas y si pide DNI. De S/ 22,90 quedan ~20.200 pesos.
+- **Yape directo a Nequi:** existe (mínimo S/ 10, máximo S/ 3.000 por envío, comisión sin publicar, plazo de hasta 72 horas hábiles). Está pensado para remesas a familiares; no se confirmó que sirva para ventas.
+- **Cuenta en soles tipo CLABE:** sin confirmar. Por revisar: si la app de Global66 en Colombia da un CCI o celular en Soles. Prex, Yape con pasaporte y Wise no sirven; Littio no muestra soles.
+- **Hotmart con Yape:** 9,9 % + US$1 (~16.700 pesos netos). Última opción.
+- **Impuesto:** SUNAT pide a vendedores de afuera de servicios y descargas digitales inscribirse y declarar el IGV del 18 %. Falta saber si Whop lo asume: consultar a un contador.
+- Fuentes: https://docs.whop.com/payments-and-billing/local-payment-methods.md · https://docs.whop.com/payments-and-billing/fees/regional-fees.md · https://www.yape.com.pe/terminos-y-condiciones/yape-persona · https://orientacion.sunat.gob.pe/igv-servicios-digitales

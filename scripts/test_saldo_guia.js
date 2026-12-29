@@ -40,6 +40,10 @@ const oferta = async (p) => { store.saveLead(p, { oferta2: null, saldoGuia: null
   p = await corto(); const otra = `B${tel - 2}`; await foto(p, 5000, 'REPE1'); const q = await corto(); r = await foto(q, 5000, 'REPE1'); check(/Una persona/.test(r) && ventasDe(q)[0].amount === 20000, 'un comprobante ya usado por otro cliente no completa nada');
   p = await nuevo(); await foto(p, 24900, `D${tel}`); check(ventasDe(p).length === 1 && !store.getLead(p).saldoGuia, 'quien paga completo no queda con saldo');
 
+  p = await nuevo(); store.saveLead(p, { precioOfrecido: 31900 }); await foto(p, 24900, `I${tel}`); await aprueba(p); check(!store.getLead(p).saldoGuia, 'le cobraban 31.900 y se le aprobaron 24.900 (el descuento): no debe nada');
+  p = await nuevo(); store.agregarMensaje(p, { from: 'operador', text: 'Te la dejo en $20.000 para hoy', type: 'text' }); await foto(p, 20000, `J${tel}`); await aprueba(p); check(!store.getLead(p).saldoGuia, 'una persona le ofreció 20.000 por el chat: no debe nada');
+  p = await nuevo(); store.agregarMensaje(p, { from: 'operador', text: 'El precio es 24.900', type: 'text' }); await foto(p, 20000, `K${tel}`); await aprueba(p); check((store.getLead(p).saldoGuia || {}).falta === 4900, 'le escribieron 24.900 y pagó 20.000: sigue debiendo');
+
   di0('2. La oferta de la 2.ª guía');
   p = await nuevo(); await foto(p, 24900, `E${tel}`); check(await oferta(p) === true && /Gallinas/.test(out.join()), 'quien pagó completo sí la recibe');
   r = await di(p, 'Si'); check(/19\.900/.test(r) && /Nequi/.test(r) && guia(p) === 'gallinas-ponedoras', '"Si" a la oferta la acepta');

@@ -40,7 +40,7 @@ async function main() {
   const hoy = ahora().toLocaleDateString("sv-SE");
   // Una franja = 1 video. GitHub atrasa las corridas 3-5 h: se arranca muy temprano y se espera aquí hasta la hora.
   const horaDe = (q) => q.hora || "18:30", cuando = (h) => new Date(`${hoy}T${h}:00-05:00`).getTime(), ya = ahora().getTime();
-  const franjas = hoy < "2026-12-28" ? ["18:30"] : ["12:00", "18:30"], VENTANA = { "12:00": 3, "18:30": 5 }; // horas de atraso toleradas
+  const franjas = hoy < "2026-12-28" ? ["18:30"] : ["12:00", "18:30"], VENTANA = { "12:00": 6, "18:30": 5 }; // horas de atraso toleradas
   const hechas = Object.values(est).filter((e) => e.terminado === hoy).map((e) => e.franja || "18:30");
   const h = franjas.find((f) => !hechas.includes(f) && ya <= cuando(f) + VENTANA[f] * 3600000);
   if (!h) return log("Ya salieron los de hoy (o se pasó la hora).");

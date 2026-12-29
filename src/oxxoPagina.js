@@ -47,6 +47,8 @@ function crear(phone, { guia, mxn, titulo, nombre = '', whop: url = '', prueba =
   guardar(t);
   return { token, url: `${require('./ventas').host()}/ox/${token}`, mxn };
 }
+// Todos los códigos que se le han dado a este cliente (solo números)
+function codigosDe(phone) { return Object.values(leer()).filter((c) => c.phone === String(phone) && !c.prueba && c.referencia).map((c) => String(c.referencia).replace(/\D/g, '')); }
 // Código que ya tiene este cliente para esa guía y ese precio (para repetírselo si lo vuelve a pedir)
 function codigoDe(phone, guia, mxn) {
   const t = leer();
@@ -203,4 +205,4 @@ function montar(app, flow, authPanel) {
   });
 }
 
-module.exports = { listo, crear, codigoDe, textoCodigo, textoLlevar, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };
+module.exports = { listo, crear, codigoDe, codigosDe, textoCodigo, textoLlevar, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };

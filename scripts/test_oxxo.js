@@ -118,6 +118,15 @@ const espera = () => new Promise((r) => setTimeout(r, 5));
   store.updateSettings({ modoAutoEntregaLeona: false }); await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = valido(); t = await nuevo(p, img());
   check(!/\/acceso\//.test(t), 'con la entrega automática apagada en el panel, espera', t); store.updateSettings({ modoAutoEntregaLeona: true }); store.descartarPedido(deP(p)[0].id);
 
+  console.log('5b) Año mal leído (29-dic: "2024" en un ticket de 2026)');
+  const FX = path.join(process.env.DATA_DIR, 'oxxo_codigos.json'), DADO = '871017041564202701100000149001', malAnio = (f) => f.replace(/\/\d{4} /, '/2024 ');
+  const conCodigo = async (x) => { await espera(); const c = await cliente(); await nuevo(c, btn('intl_guia')); const l = fs.existsSync(FX) ? JSON.parse(fs.readFileSync(FX, 'utf8')) : {};
+    l['t' + c] = { phone: c, guia: 'apicultura-mx', mxn: 149, at: Date.now(), referencia: DADO }; fs.writeFileSync(FX, JSON.stringify(l)); lectura = valido(x); const r = await nuevo(c, img()), q = deP(c)[0], e = !!q.entregadoAt; store.descartarPedido(q.id); store.actualizarPedido(q.id, { ticket: null }); return { r, e, d: q.dudas }; };
+  const bien = fechaMx(Date.now() - 3600e3); let z = await conCodigo({ referencia: DADO, fecha: malAnio(bien) }); check(z.e && /\/acceso\//.test(z.r), 'código que le dimos y año mal leído: se entrega', JSON.stringify(z));
+  z = await conCodigo({ referencia: DADO.replace('0000', '00000'), fecha: malAnio(bien) }); check(z.e, 'aunque también lea un número de más en el código', JSON.stringify(z));
+  z = await conCodigo({ referencia: '871017099999902701100000149001', fecha: malAnio(bien) }); check(!z.e && /la fecha del ticket/.test(z.d), 'con otro código, el año sí lo frena', JSON.stringify(z));
+  z = await conCodigo({ referencia: DADO, fecha: '02/11/2024 10:00' }); check(!z.e && /la fecha del ticket/.test(z.d), 'si el día y el mes tampoco cuadran, espera', JSON.stringify(z));
+
   console.log('6) Panel');
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img());
   const h = panel.render('', {});

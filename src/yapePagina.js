@@ -1,6 +1,6 @@
 // 29-dic (pedido del dueño: "el mismo sistema de México, pero con Perú"): pago con Yape con un solo botón, sin el formulario de Whop
 // (correo, celular, nombre y dirección). El bot manda /yp/<token>: el cliente toca el botón, Whop crea el pago y lo lleva a la
-// página de Yape, donde escribe su número y lo aprueba en su app. La confirmación entra por el webhook de Whop de siempre.
+// pantalla "Abrir Yape", que abre su app con el pago listo (solo en el celular que tiene la app). La confirmación entra por el webhook de Whop de siempre.
 // Usa el mismo correo del código de OXXO (panel, Configuración). Vacío = apagado y vuelve el link de Whop. El correo NUNCA va en el código.
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +16,7 @@ const correo = () => String((require('./store').getSettings() || {}).oxxoCorreo 
 const whop = () => !!(process.env.WHOP_API_KEY && process.env.WHOP_ACCOUNT_ID && producto());
 function listo() { return whop() && correoValido(correo()) && require('./internacional').conYape(); }
 const wa = () => String(process.env.BOT_WHATSAPP || '').replace(/\D/g, '');
-const VIGENCIA = 12 * 60e3; // el pago de Yape vence a los 20 minutos: antes de eso se reusa, después se crea otro
+const VIGENCIA = 3 * 60e3; // un toque repetido abre el mismo pago; después se crea otro (si no aprobó el primero)
 
 // token → { phone, guia, pen, titulo, nombre, celular, at, whop, pago, url, urlAt, intentos, prueba }
 const archivo = () => path.join(require('./store').dataDir(), 'yape_pagos.json');
@@ -55,6 +55,12 @@ async function generar_(token, ctok, { nombre, celular }) {
   let c = leer()[token];
   if (!c) throw new Error('enlace vencido');
   if (vigente(c)) return c;
+  // Si ya aprobó el pago anterior, no se le crea otro
+  if (c.pago) {
+    const r = await fetch(`${API()}/payments/${c.pago}/status`, { headers: cab(), signal: AbortSignal.timeout(10000) }).catch(() => null);
+    const e = r && r.ok ? await r.json().catch(() => null) : null;
+    if (e && /^(succeeded|paid|completed|processing)$/.test(e.status || '')) return { ...c, url: wa() ? `https://wa.me/${wa()}?text=${encodeURIComponent('Ya pagué ✅')}` : '/' };
+  }
   const intento = (c.intentos || 0) + 1;
   c = cambiar(token, { intentos: intento, url: null, ...(nombrePersona(nombre) ? { nombre: nombrePersona(nombre) } : {}), ...(celularPe(celular) ? { celular: celularPe(celular) } : {}) });
   const res = await fetchReintento(`${API()}/payments`, {
@@ -96,11 +102,11 @@ button{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-si
 #medio{margin-top:12px}#legal{margin-top:8px}.error{margin-top:12px;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px}.pie{text-align:center;margin-top:16px;font-size:14px}.pie a{color:#742284}[hidden]{display:none!important}</style>
 <script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script></head><body><main>
 <section class="guia">${g ? `<img src="/guias/${encodeURIComponent(c.guia)}/portada.jpg" alt="">` : ''}<div><b>${esc(c.titulo)}</b><div class="precio">${soles(c.pen)} <small>pago único</small></div></div></section>
-<section class="caja"><h1>Paga con Yape</h1><p>Toca el botón y te llevamos a Yape para aprobar el pago.</p>
+<section class="caja"><h1>Paga con Yape</h1><p>Hazlo desde el celular donde tienes la app de Yape.</p>
 <div id="nom"${c.nombre ? ' hidden' : ''}><label for="n">Tu nombre y apellido</label><input id="n" autocomplete="name" maxlength="60" value="${esc(c.nombre)}"></div>
 <div id="cel"${c.celular ? ' hidden' : ''}><label for="t">Tu celular con Yape</label><input id="t" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="15" value="${esc(c.celular)}"></div>
 <button id="b" disabled>Cargando…</button><div id="medio"></div><div id="legal"></div><div class="error" id="e" role="alert" hidden></div>
-<ol><li>Escribe tu número de Yape</li><li>Abre tu app y aprueba ${soles(c.pen)}</li><li>Tu guía llega sola a tu WhatsApp</li></ol></section>
+<ol><li>Toca el botón y luego <b>Abrir Yape</b></li><li>Aprueba ${soles(c.pen)} en tu app</li><li>Tu guía llega sola a tu WhatsApp</li></ol></section>
 ${c.whop ? `<p class="pie">¿No tienes Yape? <a href="${esc(c.whop)}">Paga con tarjeta</a></p>` : ''}</main>
 <script type="module">
 const D=${json(d)},$=(i)=>document.getElementById(i);

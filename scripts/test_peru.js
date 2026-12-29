@@ -96,7 +96,9 @@ const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url))
   const pagos = () => llamadas.filter((l) => /\/payments$/.test(l.url)); const [x1, x2] = await Promise.all([tocar(), tocar()]);
   check(x1.ok && x2.ok && x1.url === 'https://pay.dlocal.com/yape/1' && pagos().length === 1, 'dos toques: un solo pago, y lleva a Yape', JSON.stringify([x1, x2]));
   const bp = pagos()[0].body; check(bp.line_items[0].variant.currency === 'pen' && bp.line_items[0].variant.initial_price === 22.9 && bp.metadata.phone === p && bp.metadata.guia === 'apicultura-pe' && bp.metadata.pen === '22.9', 'Whop recibe soles y los datos para entregar', JSON.stringify(bp));
-  check((await tocar()).ok && pagos().length === 1, 'si vuelve a tocar pronto, abre el mismo pago'); check(!(await tocar({ ctok: 'x' })).ok, 'rechaza un toque sin token');
+  check((await tocar()).ok && pagos().length === 1, 'si vuelve a tocar pronto, abre el mismo pago');
+  const FY = path.join(process.env.DATA_DIR, 'yape_pagos.json'), viejo = JSON.parse(fs.readFileSync(FY, 'utf8')); viejo[tk].urlAt -= 10 * 60e3; fs.writeFileSync(FY, JSON.stringify(viejo)); estadosYp = [{ status: 'succeeded' }];
+  const yaPago = await tocar(); check(yaPago.ok && /wa\.me/.test(yaPago.url) && pagos().length === 1, 'si ya pagó, vuelve al chat y no se crea otro pago', JSON.stringify(yaPago)); check(!(await tocar({ ctok: 'x' })).ok, 'rechaza un toque sin token');
   check(yp.celularPe('+51 987 654 321') === '987654321' && !yp.celularPe('573001112233') && !yp.celularPe('12345'), 'reconoce celulares de Perú');
   whopCae = true; p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/\/yp\//.test(r) && !/undefined|null/.test(r), 'si falla el link de tarjeta, queda Yape', r); whopCae = false; srv.close();
   console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);

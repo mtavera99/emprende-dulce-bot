@@ -182,4 +182,4 @@ function leerMarca(texto) {
   return VENDIBLES.includes(id) || POR_MENCION.includes(id) ? { producto: id, guia: null } : null;
 }
 
-module.exports = { OTRO_DIA_MS, VENDIBLES, permiteMencion, otroNegocio, decidir, nombrados, nombre, leerMarca, claveDe };
+module.exports = { parecida, OTRO_DIA_MS, VENDIBLES, permiteMencion, otroNegocio, decidir, nombrados, nombre, leerMarca, claveDe };

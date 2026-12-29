@@ -18,6 +18,7 @@ const audiosDueno = require('./audiosDueno');
 const entregas = require('./entregas');
 const aporte = require('./aporte');
 const cambio = require('./cambioProducto');
+const saldoGuia = require('./saldoGuia');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -647,6 +648,9 @@ class ConversationFlow {
   async handleTextMessage(phone, rawText, message = null) {
     const text = String(rawText || '').trim();
     const settings = this.getSettings();
+    // 28-dic: "yo no pedí esa, compré la de abejas": recibe otra vez la guía que sí compró
+    const corregida = await this.corregirGuia(phone, text, message);
+    if (corregida) return corregida;
     const cambiado = await this.atenderCambio(phone, text, message);
     if (cambiado) return cambiado;
     const producto = this.detectarProducto(phone, text.toLowerCase(), message);
@@ -730,7 +734,9 @@ class ConversationFlow {
       if (lead.oferta2 && !lead.oferta2.respuesta && Date.now() - (lead.oferta2.at || 0) < 24 * 3600 * 1000) {
         const no2 = /^(2|no|nop|no gracias|ahora no|no por ahora|no me interesa|no gracias por ahora)$/.test(ventas.normalizar(text));
         if (no2) return await this.rechazarOfertaGuia(phone);
-        if (ventas.esAfirmacion(text) || /^(si+ la (quiero|agrego)|la agrego|agregala|agregar)$/.test(ventas.normalizar(text))) return await this.aceptarOfertaGuia(phone);
+        // 28-dic: un "Ok" a otra cosa ("una persona revisa el comprobante") no compra la 2.ª guía
+        const enPantalla = saldoGuia.ofertaEnPantalla(lead, this.ultimoDelBot(phone));
+        if ((enPantalla && ventas.esAfirmacion(text)) || /^(si+ la agrego|la agrego|agregala|agregar)$/.test(ventas.normalizar(text)) || (enPantalla && /^si+ la quiero$/.test(ventas.normalizar(text)))) return await this.aceptarOfertaGuia(phone);
       }
       if (lead.esperaRespuestaUpsell) {
         // Solo respuestas completas: "no me abre el archivo" o "sí, pero no descarga" son soporte, no una respuesta a la oferta
@@ -2184,6 +2190,11 @@ Sofía:`;
     // y el operador la revisa en el panel (puede ser un problema de descarga o un pago de otra cosa).
     // Aporte voluntario: cada comprobante cuenta como un aporte (puede aportar más de una vez)
     const enAporte = aporte.esAporte(leadImg, phone) && leadImg.aporteEntregadoAt;
+    // 28-dic: pagó su guía incompleta y manda el comprobante de lo que faltaba
+    if (saldoGuia.abierto(leadImg)) {
+      const r = await this.recibirSaldoGuia(phone, imageObj, img);
+      if (r) return r;
+    }
     if (this.esComprador(phone) && !leadImg.esperaUpsell && !leadImg.esperaUpgrade && !enAporte) {
       store.marcarAtendido(phone, false);
       return await this.atenderComprador(phone, 'enlace');
@@ -2671,6 +2682,8 @@ Sofía:`;
         `📥 *Tu enlace personal (guárdalo, es solo tuyo):*\n${enlace}\n\n` +
         `Te la envío también en PDF por este chat 👇 Se lee en el celular o la puedes imprimir. Cualquier duda, aquí estamos 🙌`;
       opciones.sinUpsell = true;
+      const saldo = saldoGuia.alEntregar(lead, pedido, acceso.guia);
+      if (saldo) store.saveLead(phone, { saldoGuia: saldo });
       opciones.documentoGuia = { url: `${enlace.replace('/acceso/', '/d/')}/guia`, nombre: `${(g ? g.titulo : 'Guia').replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, '').slice(0, 90)}.pdf` };
     } else if (producto === 'muebles') {
       const info = ventas.infoPack('muebles');
@@ -2767,6 +2780,7 @@ Sofía:`;
     else if (lead.intl || internacional.esInternacional(phone, 'guias', lead)) motivo = 'cliente internacional';
     else if (lead.optOut || store.isPaused(phone)) motivo = 'no quiere mensajes o chat pausado';
     else if (lead.guia !== guiaComprada) motivo = 'el chat ya cambió de guía';
+    else if (lead.saldoGuia && lead.saldoGuia.guia === guiaComprada) motivo = 'pagó incompleto';
     else {
       const msgs = (store.obtenerConversacion(phone).messages || []).filter((m) => m.from !== 'bot' && (m.timestamp || m.at || 0) >= entregadoAt);
       if (msgs.some((m) => ventas.esSoporteDescarga(m.text || ''))) motivo = 'reportó un problema con la descarga';
@@ -2781,6 +2795,61 @@ Sofía:`;
     const texto = `🎁 *Oferta solo para compradores*\n\nComo ya tienes tu guía, te dejo también *${g2.titulo}* en *${ventas.cop(precio)}* (precio normal ${ventas.cop(cat.precio(g2))}), pago único. Te llega al instante en PDF por este chat.\n\n¿La agregas?`;
     await waService.sendButtons(phone, texto, [{ id: 'btn_guia2_si', title: `✅ Sí, por ${ventas.cop(precio)}` }, { id: 'btn_guia2_no', title: 'No, gracias' }]);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ✅ Sí, por ${ventas.cop(precio)} | No, gracias]`, type: 'interactive' });
+    return true;
+  }
+
+  // 28-dic: el chat vuelve a la guía que el cliente sí compró (estaba en la 2.ª guía ofrecida, o le llegó otra)
+  volverAGuia(phone, slug) {
+    const lead = store.getLead(phone) || {};
+    const of = lead.oferta2;
+    if (lead.guia !== slug) this.cambiarProducto(phone, lead, 'guias', { guia: slug, guiaAnterior: null });
+    if (of && of.slug !== slug && of.respuesta !== 'no') store.saveLead(phone, { oferta2: { ...of, respuesta: 'no', respondioAt: Date.now() } });
+    return accesos.completoDe(phone, 'guias', slug);
+  }
+
+  async corregirGuia(phone, text, message = null) {
+    const lead = store.getLead(phone);
+    if (!lead || lead.producto !== 'guias' || (message && message.referral)) return null;
+    const suyas = accesos.deTelefono(phone).filter((a) => a.producto === 'guias' && a.tipo === 'completo' && a.activo && a.guia).map((a) => a.guia);
+    const slug = saldoGuia.reclamaOtra(text, lead, [...new Set(suyas)]);
+    if (!slug) return null;
+    const a = this.volverAGuia(phone, slug), g = require('./guias/catalogo').get(slug);
+    const enlace = `${ventas.host()}/acceso/${a.token}`;
+    store.marcarAtendido(phone, false); // que una persona lo vea en el panel
+    const ult = this.ultimoDelBot(phone);
+    if (ult && /Qué pena la confusión/.test(ult.text || '')) return null;
+    const saldo = saldoGuia.abierto(store.getLead(phone));
+    await this.decir(phone, `¡Qué pena la confusión! 🙏 La que compraste es *${g ? g.titulo : 'tu guía'}* ${(g && g.icono) || '📘'} y ya es tuya.\n\n📥 *Tu enlace personal:*\n${enlace}\n\nTe la mando otra vez en PDF aquí abajo 👇${saldo ? '' : ' No tienes que pagar nada más.'}`);
+    await this.enviarDocumento(phone, { url: `${enlace.replace('/acceso/', '/d/')}/guia`, nombre: `${(g ? g.titulo : 'Guia').replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, '').slice(0, 90)}.pdf`, caption: '📘 Tu guía completa' });
+    return true;
+  }
+
+  // Comprobante de lo que faltaba de una guía ya entregada: completa ESA compra (nunca abre otra ni entrega otra guía)
+  async recibirSaldoGuia(phone, imageObj, img = null) {
+    const s = saldoGuia.abierto(store.getLead(phone));
+    const ped = s && store.obtenerPedido(s.pedidoId);
+    if (!ped) return null;
+    let buffer = img && img.buffer;
+    try { if (!buffer && imageObj && imageObj.id) buffer = (await waService.downloadMedia(imageObj.id)).buffer; } catch (e) { return null; }
+    if (!buffer) return null;
+    const o = await ocrValidator.validateReceipt(buffer, { mimeType: (img && img.mimeType) || 'image/jpeg', minAmount: Math.max(500, s.falta - 500), recipientKeyword: this.getSettings().nequiTitular });
+    if (!o || o.esComprobante === false || !o.amount) return null;
+    const ref = String(o.reference || '').toUpperCase(), g = require('./guias/catalogo').get(s.guia), titulo = g ? g.titulo : 'tu guía';
+    if (ref && String(ped.reference || '').toUpperCase() === ref) {
+      return await this.decir(phone, `Ese es tu primer pago de *${ventas.cop(s.pagado)}* ✅ ya está registrado. Para completar tu guía faltan *${ventas.cop(s.falta)}*: cuando los envíes, mándame esa captura.`).then(() => true);
+    }
+    if (!saldoGuia.esElResto(s, o.amount)) return null;
+    const usado = ref && store.todosLosPedidos().some((p) => [p.reference, p.referenciaSaldo].some((r) => r && String(r).toUpperCase() === ref) && !['DESCARTADO', 'RECHAZADO'].includes(p.status));
+    const a = this.volverAGuia(phone, s.guia);
+    store.marcarAtendido(phone, false);
+    if (!o.isValid || usado) {
+      await this.decir(phone, `Recibí el comprobante de lo que faltaba de *${titulo}* 🙌 Una persona del equipo lo revisa y te confirma por aquí. Tu guía ya la tienes en este chat.`);
+      store.saveLead(phone, { pidePersona: Date.now() });
+      return true;
+    }
+    store.actualizarPedido(ped.id, { amount: s.pagado + o.amount, pagoEnPartes: [s.pagado, o.amount], referenciaSaldo: ref || null, comprobanteSaldoUrl: (img && img.url) || null });
+    store.saveLead(phone, { saldoGuia: { ...s, completadoAt: Date.now() } });
+    await this.decir(phone, `¡Listo! ✅ Con estos *${ventas.cop(o.amount)}* quedó completo el pago de *${titulo}* ${(g && g.icono) || '📘'} No tienes que pagar nada más.\n\n📥 *Tu enlace personal:*\n${ventas.host()}/acceso/${a.token}\n\nEl PDF también está arriba en este chat. ¡Gracias por tu compra! 🙌`);
     return true;
   }
 

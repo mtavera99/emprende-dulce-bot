@@ -1,6 +1,8 @@
 // 27-dic: transferencia SPEI directa a la cuenta mexicana del dueño (CLABE cargada en el panel).
-// Lee el comprobante de un banco mexicano. Si el titular y el valor cuadran, el bot entrega solo (igual que en Colombia, decisión del
+// Lee el comprobante de un banco mexicano. Si el destino y el valor cuadran, el bot entrega solo (igual que en Colombia, decisión del
 // dueño); si algo no cuadra, queda en "Pagos por verificar".
+// 28-dic (dueño): en SPEI el nombre del beneficiario lo escribe quien paga ("guia bambu", "libros"): si se ven los últimos 4 números de
+// la cuenta y son los nuestros, el nombre no importa. Sin la cuenta a la vista, el nombre sí tiene que cuadrar.
 const { fetchReintento } = require('./reintento');
 
 const soloDigitos = (v) => String(v || '').replace(/\D/g, '');
@@ -77,7 +79,8 @@ function evaluar(j, { precio, clabe, titular = '', repetida = false }) {
   const otraCuenta = dest.length >= 3 && !(dest.length >= 18 ? dest === clabe : clabe.endsWith(dest.slice(-4)));
   const estado = (j && j.estado) || 'no_se_ve';
   const nombre = titularCuadra(j && j.beneficiario, titular);
-  const otroTitular = nombre === false;
+  const cuentaCuadra = dest.length >= 4 && !otraCuenta;
+  const otroTitular = nombre === false && !cuentaCuadra;
   if (repetida) avisos.push('⚠️ esa clave de rastreo ya se usó en otra compra');
   if (otraCuenta) avisos.push(`⚠️ la cuenta de destino termina en ${dest.slice(-4)} y la tuya en ${clabe.slice(-4)}`);
   if (otroTitular) avisos.push(`⚠️ el beneficiario (${String(j.beneficiario).slice(0, 60)}) no es el titular de tu cuenta`);
@@ -86,7 +89,7 @@ function evaluar(j, { precio, clabe, titular = '', repetida = false }) {
   if (!monto) avisos.push('no se lee el valor');
   if (estado === 'rechazada') avisos.push('⚠️ sale como rechazada');
   if (estado === 'pendiente') avisos.push('sale en proceso o programada');
-  return { monto, corto, otraCuenta, otroTitular, estado, avisos };
+  return { monto, corto, otraCuenta, otroTitular, cuentaCuadra, estado, avisos };
 }
 
 module.exports = { taparTitular, titularCuadra, clabeValida, bancoDe, leer, evaluar, soloDigitos };

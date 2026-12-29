@@ -77,11 +77,17 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   check(o && o.status !== 'PENDIENTE' && !pend(p).length && o.montoMxn === 149 && o.amount > 20000 && o.amount < 30000 && o.guia === 'apicultura-mx' && o.reference === 'ABC123' && o.aprobadoPor === 'ia_spei_auto', 'queda como venta aprobada con su valor', JSON.stringify(o));
   t = await nuevo(p, img()); check(store.pedidosDeTelefono(p).length === 1, 'la misma captura otra vez no crea otra venta', t);
   for (const b of ['MANUEL', 'TIT*** PRU***', 'Titular Segundo Prueba', 'Tit Pru', '']) {
-    const c = await cliente(); await nuevo(c, btn('intl_guia')); lectura = ok({ beneficiario: b }); await nuevo(c, img());
+    const c = await cliente(); await nuevo(c, btn('intl_guia')); lectura = ok({ beneficiario: b, ...(b ? { cuenta_destino: '' } : {}) }); await nuevo(c, img());
     check((pend(c).length === 1) === (b === 'MANUEL'), `beneficiario "${b}": ${b === 'MANUEL' ? 'lo retiene' : 'entrega'}`);
   }
   // Retenido: el cliente espera y el dueño aprueba a mano
-  p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ beneficiario: 'Otra Persona' }); t = await nuevo(p, img()); o = pend(p)[0];
+  // 28-dic: el nombre lo escribe quien paga; si se ven los últimos 4 números de la cuenta y son los nuestros, se aprueba
+  for (const [x, aprueba] of [[{ beneficiario: 'guia bambu' }, true], [{ beneficiario: 'libros', cuenta_destino: '*9719' }, true], [{ beneficiario: 'JLS', cuenta_destino: CLABE }, true], [{ beneficiario: 'libros', cuenta_destino: '719' }, false],
+    [{ beneficiario: 'Titular Prueba', cuenta_destino: '****1111' }, false], [{ beneficiario: 'libros', monto: 49 }, false], [{ beneficiario: 'libros', estado: 'pendiente' }, false], [{ beneficiario: 'libros', cuenta_destino: '646180000000009719' }, false]]) {
+    const c = await cliente(); await nuevo(c, btn('intl_guia')); lectura = ok(x); await nuevo(c, img());
+    check((pend(c).length === 0) === aprueba, `${JSON.stringify(x).replace(CLABE, 'cuenta completa')}: ${aprueba ? 'entrega' : 'lo retiene'}`);
+  }
+  p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ beneficiario: 'Otra Persona', cuenta_destino: '' }); t = await nuevo(p, img()); o = pend(p)[0];
   check(o && /no alcanzo a confirmar/i.test(t) && /TIT\*\*\* PRU/.test(t) && !/Titular Prueba/.test(t) && /no es el titular/.test(o.ocrData.reason), 'otro titular: lo retiene y no revela el nombre', t);
   t = await nuevo(p, txt('muchas gracias')); check(!t, '"gracias": no repite nada', t);
   t = await nuevo(p, txt('la quiero')); check(/Ya tengo tu comprobante/.test(t) && !t.includes(CLABE), 'no le vuelve a mandar la cuenta', t);

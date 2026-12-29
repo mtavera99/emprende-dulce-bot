@@ -518,6 +518,14 @@ app.get('/panel/chat', authPanel, (req, res) => {
 // 19-dic: corregir el monto de un pedido (p. ej. pago en dos partes que quedó con el valor de la segunda)
 app.post('/api/pedidos/:id/monto', authPanel, (req, res) => {
   const pedido = store.obtenerPedido(req.params.id);
+  // 28-dic: ventas de México, el valor se corrige en pesos mexicanos (?mxn=150) y se recalcula lo demás
+  const mxn = Number(req.query.mxn || req.body?.mxn) || 0;
+  if (pedido && mxn) {
+    if (!pedido.montoMxn || mxn < 10 || mxn > 5000) return res.status(400).json({ ok: false, error: 'no es una venta de México o el valor no es válido' });
+    const montoUsd = require('./internacional').montoEnUsd({}, { mxn }), amount = Math.round(montoUsd * (Number(process.env.INTL_TASA_COP) || 3430));
+    store.actualizarPedido(pedido.id, { amount, montoUsd, montoMxn: mxn, montoCorregido: { anterior: pedido.amount, anteriorMxn: pedido.montoMxn, at: Date.now() } });
+    return res.json({ ok: true, id: pedido.id, anteriorMxn: pedido.montoMxn, mxn, monto: amount });
+  }
   const monto = Math.round(Number(String(req.query.monto || req.body?.monto || '').replace(/\D/g, '')));
   if (!pedido || !monto || monto < 100 || monto > 1000000) return res.status(400).json({ ok: false, error: 'pedido o monto inválido' });
   const anterior = pedido.amount;

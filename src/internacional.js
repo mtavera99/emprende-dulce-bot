@@ -553,7 +553,7 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   if (e.estado === 'rechazada') return `Recibí tu captura 🙌 Ahí sale que la transferencia *no se completó*. Revisa en tu banco y, si la vuelves a hacer, mándame el nuevo comprobante.`;
   const mxn = e.monto || precio;
   const montoUsd = +(mxn / PAISES['52'].porUsd).toFixed(2);
-  const nota = !j ? 'no se pudo leer' : e.avisos.length ? e.avisos.join(' · ') : 'el valor y el titular coinciden';
+  const nota = !j ? 'no se pudo leer' : e.avisos.length ? e.avisos.join(' · ') : e.cuentaCuadra ? 'el valor y la cuenta coinciden' : 'el valor y el titular coinciden';
   const ped = store.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: Math.round(montoUsd * num(process.env.INTL_TASA_COP, 3430)), paymentMethod: 'SPEI',
     moneda: 'USD', montoUsd, montoMxn: mxn, pais: 'MX', reference: ref, status: 'PENDIENTE', comprobanteUrl: url,
     ocrData: { bank: (j && j.banco) || 'SPEI', amount: mxn, moneda: 'MXN', reference: ref || '', sender: (j && j.ordenante) || '',

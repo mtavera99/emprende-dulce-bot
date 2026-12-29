@@ -721,11 +721,11 @@ class ConversationFlow {
     // 24-dic: si ya pagó, un "muchas gracias" lo atiende como comprador (antes le decía "aquí quedo pendiente de tu comprobante")
     const yaPago = this.esComprador(phone) && !(aporte.esAporte(lead, phone) && !lead.aporteAt);
     if (!yaPago && lead.pagoPospuesto && Date.now() - (lead.pagoPospuesto.at || 0) < 48 * 3600e3 && pitchYaEnviado && !store.comprobantePendiente(phone)
-      && (ventas.esAcuse(text) || (ventas.pagoPospuestoActivo(lead) && ventas.soloConfirmaInteres(text) && !/\?|muestra|escr[ií]be(me)?|SEGUIMIENTO/i.test((this.ultimoDelBot(phone) || {}).text || '')))) {
+      && (ventas.esAcuse(text) || (lead.pagoPospuesto.dia && ventas.avisaDespues(text)) || (ventas.pagoPospuestoActivo(lead) && ventas.soloConfirmaInteres(text) && !/\?|muestra|escr[ií]be(me)?|SEGUIMIENTO/i.test((this.ultimoDelBot(phone) || {}).text || '')))) {
       store.saveLead(phone, { pagoPospuesto: { ...lead.pagoPospuesto, at: Date.now() } });
       const ultBot = botMessages[botMessages.length - 1];
       if (ultBot && /^¡Con gusto! 🙌/.test(ultBot.text || '')) { store.marcarAtendido(phone, true); return; }
-      return await this.decir(phone, '¡Con gusto! 🙌 Aquí quedo pendiente de tu comprobante.');
+      return await this.decir(phone, lead.pagoPospuesto.dia ? '¡Con gusto! 🙌 Aquí quedo pendiente, sin afán.' : '¡Con gusto! 🙌 Aquí quedo pendiente de tu comprobante.');
     }
 
     // A0. Moldes con aporte voluntario (solo la campaña de prueba): entrega primero, aporte después (también tras aportar)
@@ -1536,8 +1536,10 @@ Sofía:`;
         return await this.decir(phone, aporte.textoPedido(ventas.cuentas(settings), lead));
       }
       // 21-dic: si el cliente pregunta, reclama o cuenta su caso, no se le mandan las cuentas aunque la IA lo pida
-      const sinCuentas = !!lead.noLeSirve || ventas.noEsMomentoDeCuentas(userText);
-      const respuestaSinCuentas = () => `Te explico 🙌 Lo que vendemos es material digital en PDF (*${cambio.nombre(lead.producto, lead.guia)}*) que te llega por este chat; no es una asesoría personalizada.\n\n¿Qué duda tienes? Con gusto te la resuelvo antes de que decidas.`;
+      // 29-dic: ya dijo qué día paga (México): la IA no le manda los datos antes, salvo que los pida
+      const espera = intl && ((store.getLead(phone) || {}).pagoPospuesto || {}).dia && !ventas.esPedidoPago(userText);
+      const sinCuentas = !!lead.noLeSirve || !!espera || ventas.noEsMomentoDeCuentas(userText);
+      const respuestaSinCuentas = () => espera ? '¡Con gusto! 🙌 Aquí quedo pendiente, sin afán.' : `Te explico 🙌 Lo que vendemos es material digital en PDF (*${cambio.nombre(lead.producto, lead.guia)}*) que te llega por este chat; no es una asesoría personalizada.\n\n¿Qué duda tienes? Con gusto te la resuelvo antes de que decidas.`;
       if (!opciones.comprador && aiText.includes(MARCA_PAGO)) {
         if (sinCuentas) {
           console.warn(`[FLOW IA] La IA pidió las cuentas, pero +${phone} está preguntando o contando su caso: no se envían.`);
@@ -1762,6 +1764,25 @@ Sofía:`;
       }
     }
     const cuentaMx = internacional.enMxn(gi, phone) && internacional.cuentaMx();
+    // 29-dic: "Sí" a "¿Quieres ver antes unas páginas?" (seguimiento 1) es para la muestra, también si ya tenía los datos de pago
+    const ultBot = (this.ultimoDelBot(phone) || {}).text || '';
+    if (!lead.muestraEnviada && !store.comprobantePendiente(phone) && /¿Quieres ver antes unas páginas/.test(ultBot) &&
+      (ventas.aceptaMuestra(text) || (/^(si+|claro|ok|okay|dale|sale|va|por favor|porfa)\b/.test(n) && n.split(' ').length <= 6 && !/[?¿]/.test(text) && !ventas.esPedidoPago(text) && !/\b(quiero|compr\w*|pag\w*|oxxo|transfer\w*|gracias|no|pero|manana)\b/.test(n)))) return await this.enviarMuestraGuia(phone);
+    // 29-dic: dijo qué día paga ("me pagan hasta el 1ro de enero"): se le respeta el precio y no se le vuelve a cobrar antes.
+    // Si de una vez pide OXXO o la cuenta, se le manda y también queda anotado.
+    if (gi && !store.comprobantePendiente(phone) && ventas.diaDePago(text)) {
+      const conDatos = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
+      const recordarAt = /\bmanana\b/.test(n) ? ventas.momentoRecordatorio(text) : null;
+      store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, recordarAt, enviado: false, texto: text.slice(0, 120) } });
+      const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : null;
+      const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
+      if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
+      return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, !!recordarAt));
+    } else if (lead.pagoPospuesto && lead.pagoPospuesto.dia && ventas.pagoPospuestoActivo(lead)) {
+      // Sigue conversando antes de ese día: no se le insiste. Si pide pagar ya, se olvida la espera
+      const yaQuiere = ventas.esPedidoPago(text) || /^(si+|comprar|la quiero|lo quiero|dale)$/.test(n) || !!internacional.pideMedioMx(text, true);
+      store.saveLead(phone, { pagoPospuesto: yaQuiere ? null : { ...lead.pagoPospuesto, at: Date.now() } });
+    }
     // 29-dic: "en cuanto lo tenga lo envío": queda pendiente, no se le repiten los datos
     if (lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && ventas.enviaLuego(text)) {
       return await this.decir(phone, '¡Perfecto! 🙌 Sin afán. Cuando lo tengas, mándame aquí la captura o la foto del ticket y te envío tu guía.');

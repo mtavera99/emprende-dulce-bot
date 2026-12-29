@@ -325,11 +325,17 @@ function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   const cta = enMxn(g, tel) && cuentaMx(), datos = cta ? 'los datos de pago' : 'tu link de pago';
   const un = lead.unidadEnviada && lead.unidadGuia === g.slug && paso === 1 && require('./guias/unidad').de(lead);
   if (un) return require('./guias/unidad').textoPregunta(un, `${datos} (${lleno})`);
-  if (paso === 1) return `${lead.muestraEnviada || lead.paginasMuestra ? `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀` : `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Escribe *MUESTRA* y te las envío gratis 🎁`} Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso ${datos} (${lleno}).`;
+  // 29-dic: sin muestra, el "sí" es para las páginas. Antes el mismo mensaje pedía "SÍ" para los datos de pago (24 de 31 recibieron las cuentas sin ver nada)
+  if (paso === 1 && !(lead.muestraEnviada || lead.paginasMuestra)) return `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Son gratis 🎁 Responde *SÍ* y te las envío.\n\nCada ficha te dice qué hacer, el dato clave y el error que debes evitar. Si ya la quieres completa (${lleno}), escribe *COMPRAR*.`;
+  if (paso === 1) return `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀 Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso ${datos} (${lleno}).`;
   if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso ${cta ? 'los datos de pago' : 'el link'}? Responde *SÍ*.`;
   if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(enMxn(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío ${cta ? 'los datos de pago' : 'el link'}.`;
   return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${montoTexto(g, tel, precioGuia(g, { intlDescuento: true }, tel))} en lugar de ${lleno}.\n\nResponde *SÍ* y te envío ${cta ? 'los datos' : 'el link'} con ese precio 🎁`;
 }
+// 29-dic: dijo qué día paga: se le respeta el precio y no se le cobra antes
+const textoDiaDePago = (g, lead, phone, conDatos, manana) => `¡Claro que sí! 🙌 Sin afán, te respeto el precio de ${montoTexto(g, phone, precioGuia(g, lead, phone))}.\n\n` +
+  (conDatos ? 'Ya tienes los datos de pago más arriba. Cuando pagues, mándame aquí la captura o la foto del ticket y te llega tu guía.' : 'Cuando ya puedas, escríbeme aquí *COMPRAR* y te paso los datos de pago.') + (manana ? ' Mañana te escribo para recordarte 😊' : ' 😊');
+const textoRecordatorioDia = (g, lead, phone) => `¡Hola! 🙌 Como quedamos, te recuerdo tu guía *${g.titulo}*. Sigue en ${montoTexto(g, phone, precioGuia(g, lead, phone))}.\n\n¿Te paso los datos de pago? Responde *SÍ*.`;
 function textoRescateGuia(tipo, g, phone) {
   if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'tu link de pago'} para que te llegue la guía completa en PDF.`;
   if (enMxn(g, phone) && cuentaMx()) return `¿Pudiste hacer el pago? 🙌 Si ya transferiste, mándame aquí la captura del comprobante. También puedes pagar ${metodosMx().includes('oxxo') ? 'en OXXO o ' : ''}con tarjeta en el link. Si algo no te salió, cuéntame y te ayudo.`;
@@ -588,7 +594,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

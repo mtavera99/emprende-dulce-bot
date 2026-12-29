@@ -332,7 +332,10 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
     if (ahora - store.ultimoDelCliente(conv) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     try {
-      const texto = ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));
+      // 29-dic: México recibe el recordatorio con su precio en pesos mexicanos (una hora atrás de Colombia)
+      const gMx = lead.intl && lead.producto === 'guias' ? internacional.guiaDe(phone, lead) : null;
+      if (gMx && String(phone).startsWith('52') && ventas.enHorarioSilencio(ahora - 3600e3)) continue;
+      const texto = gMx ? internacional.textoRecordatorioDia(gMx, lead, phone) : ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RECORDATORIO DE PAGO ACORDADO] ${texto}`, type: 'text' });
       store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, enviadoAt: ahora } });

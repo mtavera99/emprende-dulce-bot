@@ -1251,6 +1251,7 @@ function avisaDespues(texto) {
   if (!n || n.includes('?') || n.length > 140) return false;
   return /\b(me|nos) (estare|estaremos|voy a estar) comunicando\b/.test(n) ||
     /\b(me|nos) (comunico|comunicare|comunicaremos|contacto|contactare) (con (ustedes|usted|vos|uds)|luego|despues|mas tarde|mas adelante|pronto)\b/.test(n) ||
+    /\bme (pongo|pondre) en contacto\b/.test(n) ||
     /\b(yo )?(te|le|les|los) (escribo|escribire|aviso|avisare|llamo|contacto|estare (escribiendo|avisando)) (luego|despues|mas tarde|mas adelante|pronto|cuando)\b/.test(n) ||
     /^((bueno|ok|listo|gracias|yo) )*aviso (luego|despues|mas tarde|mas adelante|cualquier cosa)\b/.test(n) ||
     /\b(luego|despues|mas tarde|mas adelante) (yo )?(te|le|les|los|me) (escribo|aviso|comunico|contacto|hablo)\b/.test(n) ||
@@ -1268,7 +1269,7 @@ function esCierreCortes(texto) {
 // 20-dic: "Ok", "Gracias", "Listo don Manuel, feliz tarde", "Atento", "Así quedamos": cortesía sin pedir nada
 const PALABRAS_ACUSE = new Set(('ok oka okey okay okis listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
   'feliz dia tarde noche buen buena buenas igualmente igual bendiciones bendicion amen asi aso quedamos quedo con gusto muy amable ' +
-  'don dona senor senora manuel sofia amigo amiga y a usted ti tambien que este bien le lo te pues').split(' '));
+  'nuevamente agradezco agradecido agradecida don dona senor senora manuel sofia amigo amiga y a usted ti tambien que este bien le lo te pues').split(' '));
 // 26-dic: ya dijo que paga después y solo confirma interés ("Sí estoy interesada", "Me interesa", "Si la quiero"): no está pidiendo las cuentas
 function soloConfirmaInteres(texto) {
   const n = normalizar(texto).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1889,6 +1890,19 @@ function enviaLuego(texto) {
   const n = normalizar(texto);
   return !n.includes('?') && /\b(en cuanto|apenas|cuando) (ya )?(lo |la )?(tenga|haga|pueda)( \w+){0,2} (lo |la |se lo |te lo |se la |te la |le |te )(envio|mando|paso|deposito|pago|transfiero|consigno)\b/.test(n);
 }
+// 29-dic (México): dijo qué día paga ("me pagan hasta el 1ro de enero, ¿puedes esperarme?", "mañana te deposito", "regreso en enero para hacer la compra").
+// Se le guarda el precio y no se le vuelve a cobrar antes. "Más tarde" o "al rato" no cuentan: no dicen un día.
+function diaDePago(texto) {
+  const n = normalizar(texto);
+  if (!n || n.length > 260 || esAvisoPago(texto) || esRechazo(texto)) return false;
+  const espera = /\b(esperar\w*|espera|esperas|esperan|aguantar\w*)\b/.test(n);
+  if (/[?¿]/.test(String(texto)) && !espera) return false;
+  const mes = '(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)';
+  const num = '(1ro|1ero|1o|primero|([1-9]|[12]\\d|3[01])(?! ?(pesos|mxn|mil|%|min\\w*|horas?|digitos?|veces|dias?|:)))';
+  const dia = new RegExp(`\\b(manana|${mes}|quincena|fin de mes|(la|para la) (otra|proxima) semana|la semana que (viene|entra)|(el|hasta el|este|para el) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(el|hasta el|para el) (dia )?${num}|dia ${num})\\b`).test(n) && !/\b(de|en|por) la manana\b/.test(n.replace(/\bmanana (en|por) la manana\b/, 'manana'));
+  const paga = /\b(me (pagan|depositan|cae|caen|llega|liquidan)|cobro|cobrare|pag(o|ar|are|aria|arte|artela|amos)|compr(o|ar|are|arla|arlo|aria|a)|deposit(o|ar|are|arte|aria)|transfier\w*|transferir\w*|(la|lo) (hago|tomo|adquiero)|tengo (el )?dinero|tendre (el )?dinero|(te|le) (aviso|confirmo|escribo|contacto))\b/.test(n);
+  return dia && (paga || espera);
+}
 function esPagoPospuesto(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || /\bsera que\b/.test(n) || esAvisoPago(texto)) return false;
@@ -1994,5 +2008,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  esperaVerMuestra, enviaLuego, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  esperaVerMuestra, enviaLuego, diaDePago, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

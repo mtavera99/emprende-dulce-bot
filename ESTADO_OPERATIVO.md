@@ -422,7 +422,7 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   - Si se escribe a mano un precio a quien espera un combo, el panel pregunta antes de mandarlo. La IA solo habla de combo si el cliente pide dos productos, no cuando pide rebaja. "Cuentas" a secas ya manda las cuentas.
   - No cubre kits (Sanidad + Bomberos sigue a mano) ni otros países. Prueba: `node scripts/test_combo.js` (19 comprobaciones).
 - **29-dic tarde (aprobado por el dueño): el bot cobra en soles a Perú.** Igual que México: ediciones `<slug>-pe` con `pais: "PE"` y `pen` (22,90; tachado 39; último seguimiento 17,90), solo para números +51. Todo por el link de Whop en soles, con Yape y tarjeta (`WHOP_METODOS_PE`, por defecto `yape`; `ninguno` lo apaga). Si preguntan por el número de Yape, una cuenta o Plin, el bot explica los pasos y manda el link; si se enredan, queda el aviso 🙋. Prueba: `node scripts/test_peru.js` (27 comprobaciones). **Falta un pago real y ver las pantallas de Yape desde Perú.** Investigación en `docs/COBROS_INTERNACIONALES.md`.
-- **29-dic tarde (pedido del dueño): 3 guías para Perú, EN PAUSA**, S/ 22,90, $7.500/día, tope $30.000 sin venta y $40.000 sin otra venta (ya puesto en `/api/topes`). Encenderlas lo aprueba el dueño.
+- **29-dic tarde (pedido del dueño): 3 guías para Perú, ENCENDIDAS el 29-dic ~5:30 p. m. (aprobado por el dueño)**, S/ 22,90, $7.500/día cada una, tope $30.000 sin venta y $40.000 sin otra venta (en `/api/topes`).
   | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 |
   | :-- | :-- | :-- | :-- |
   | Calderería (`caldereria-pe`) | 120251088070890743 | 120251088071000743 | 120251088071140743 / 120251088071200743 |

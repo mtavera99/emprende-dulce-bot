@@ -316,22 +316,24 @@ function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
 }
 // 29-dic, Perú: todo por el link de Whop. Allá esperan "el número de Yape": se les explica que lo eligen en el link.
 // yp (29-dic): página de un botón que abre Yape sin llenar el formulario de Whop (yapePagina.js)
-function textoLinkPe(g, precio, url, medio = null, yp = '') {
+// pp (29-dic): link y valor de PayPal; cobra en dólares, por eso va de último y con su monto
+function textoLinkPe(g, precio, url, medio = null, yp = '', pp = null) {
   const y = conYape();
+  const conPp = pp ? `\n\n🅿️ *Con PayPal* (${pp.texto}, cobra en dólares):\n👉 ${pp.url}` : '';
   if (yp) {
     const boton = `📱 *Con Yape:*\n👉 ${yp}\n1️⃣ Abre el link en el celular donde tienes Yape\n2️⃣ Toca el botón morado y luego *Abrir Yape*\n3️⃣ Aprueba *${soles(precio)}* en tu app`;
-    const tarjeta = url ? `\n\n💳 *Con tarjeta:*\n👉 ${url}` : '', cierre = '\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
-    if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar con Yape o tarjeta:\n\n${boton}${tarjeta}${cierre}`;
-    if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* con Yape o tarjeta:\n\n${boton}${tarjeta}${cierre}`;
+    const tarjeta = (url ? `\n\n💳 *Con tarjeta:*\n👉 ${url}` : '') + conPp, cierre = '\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
+    if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar así:\n\n${boton}${tarjeta}${cierre}`;
+    if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* así:\n\n${boton}${tarjeta}${cierre}`;
     if (medio === 'yape') return `¡Claro que sí! 🙌 El Yape se hace desde este link: así tu pago se confirma solo y no tienes que copiar ningún número.\n\n${boton}${cierre}`;
     return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n${boton}${tarjeta}${cierre}`;
   }
   const pasos = y ? `📱 *Con Yape:*\n1️⃣ Abre el link y elige *Yape*\n2️⃣ Escribe tu correo, celular, nombre y dirección (los pide la plataforma de pago) y toca *Pagar*\n3️⃣ Se abre Yape: ahí apruebas el pago de *${soles(precio)}*` : '';
   const fin = '✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
-  if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar con ${textoMetodos('PEN')}:\n\n👉 ${url}\n\n${pasos ? pasos + '\n\n' : ''}${fin}`;
-  if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* en este link seguro${y ? ', con *Yape* o tarjeta' : ', con tarjeta'}:\n\n👉 ${url}\n\n${pasos ? pasos + '\n\n' : ''}${fin}`;
+  if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar con ${textoMetodos('PEN')}:\n\n👉 ${url}${pasos ? '\n\n' + pasos : ''}${conPp}\n\n${fin}`;
+  if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* en este link seguro${y ? ', con *Yape* o tarjeta' : ', con tarjeta'}:\n\n👉 ${url}${pasos ? '\n\n' + pasos : ''}${conPp}\n\n${fin}`;
   if (medio === 'yape' && y) return `¡Claro que sí! 🙌 El Yape se hace desde este link: así tu pago se confirma solo y no tienes que copiar ningún número.\n\n👉 ${url}\n\n${pasos}\n\n${fin}`;
-  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n👉 Paga aquí, es seguro: ${url}\n\n${pasos ? pasos + '\n\n💳 También puedes pagar con tarjeta, Apple Pay o Google Pay en el mismo link.' : `Puedes pagar con ${textoMetodos('PEN')}.`}\n\n${fin}`;
+  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n👉 Paga aquí, es seguro: ${url}\n\n${pasos ? pasos + '\n\n💳 También puedes pagar con tarjeta, Apple Pay o Google Pay en el mismo link.' : `Puedes pagar con ${textoMetodos('PEN')}.`}${conPp}\n\n${fin}`;
 }
 // ¿Pregunta por Yape, Plin o un número de cuenta? (Perú)
 function pideMedioPe(texto) {
@@ -345,8 +347,8 @@ function yaYapeo(texto) {
   const n = require('./ventas').normalizar(texto);
   return /\b(yapee|yapie)\b/.test(n) && !/\b(no|cuando|si|apenas) (te |le |les )?(yapee|yapie)\b/.test(n);
 }
-function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '', ox = '', yp = '') {
-  if (enPen(g, phone)) return textoLinkPe(g, precio, url, medio, yp);
+function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '', ox = '', yp = '', pp = null) {
+  if (enPen(g, phone)) return textoLinkPe(g, precio, url, medio, yp, pp);
   const mxn = enMxn(g, phone);
   if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal, ox);
   if (ox && medio === 'oxxo') return `Claro 🙌 En OXXO no necesitas número de cuenta: pagas con un código. Aquí sacas el tuyo para pagar *${pesosMx(precio)}*:\n\n👉 ${ox}\n\nAbre el link y toca el botón rojo. El código te sale ahí mismo y también te llega a este chat 🏪\n\nPagas en efectivo en la caja, me mandas la *foto del ticket* y te envío tu guía 📘`;

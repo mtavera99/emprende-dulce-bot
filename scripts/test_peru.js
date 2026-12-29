@@ -100,6 +100,13 @@ const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url))
   const FY = path.join(process.env.DATA_DIR, 'yape_pagos.json'), viejo = JSON.parse(fs.readFileSync(FY, 'utf8')); viejo[tk].urlAt -= 10 * 60e3; fs.writeFileSync(FY, JSON.stringify(viejo)); estadosYp = [{ status: 'succeeded' }];
   const yaPago = await tocar(); check(yaPago.ok && /wa\.me/.test(yaPago.url) && pagos().length === 1, 'si ya pagó, vuelve al chat y no se crea otro pago', JSON.stringify(yaPago)); check(!(await tocar({ ctok: 'x' })).ok, 'rechaza un toque sin token');
   check(yp.celularPe('+51 987 654 321') === '987654321' && !yp.celularPe('573001112233') && !yp.celularPe('12345'), 'reconoce celulares de Perú');
+  console.log('7. PayPal');
+  store.updateSettings({ paypalComercio: 'ABCDEFGHJKLMN' }); const pay = require(R + 'paypal'); check(pay.listo(), 'PayPal encendido');
+  p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/Con Yape[\s\S]*Con tarjeta[\s\S]*Con PayPal\* \(US\$6\.54, cobra en dólares\):\n👉 \S+\/pp\/\w+/.test(r) && (r.match(/PayPal/g) || []).length === 1, 'sale de último, con su valor en dólares', r);
+  p = otro(); await t(p, 'hola', '13'); r = await t(p, 'aceptan plin?'); check(/\/pp\//.test(r) && !/undefined|null/.test(r), 'si pide Plin o cuenta, también se lo ofrece', r);
+  p = otro(); await t(p, 'hola', '13'); r = await t(p, '¿Cuál es tu número de Yape?'); check(!/PayPal/.test(r), 'si pide Yape, solo Yape', r);
+  check(/Con PayPal/.test(intl.textoLinkGuia(p, g, 22.9, 'u', null, '', '', '', { url: 'x', texto: 'US$6.54' })), 'también sin el botón de Yape');
+  store.updateSettings({ paypalComercio: '' });
   whopCae = true; p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/\/yp\//.test(r) && !/undefined|null/.test(r), 'si falla el link de tarjeta, queda Yape', r); whopCae = false; srv.close();
   console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.log('ERROR', e.stack); process.exit(1); });

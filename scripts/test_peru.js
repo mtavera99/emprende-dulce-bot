@@ -1,0 +1,80 @@
+// Prueba local de las guías de Perú: precio en soles y pago con Yape o tarjeta por el link de Whop. Sin Meta, IA ni Whop reales.
+//   node scripts/test_peru.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'spei-'));
+for (const k of ['GEMINI_AUDIO_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'META_ACCESS_TOKEN', 'META_ADS_TOKEN', 'INTL_TASA_COP', 'GEMINI_BASE_URL', 'GEMINI_MODEL']) delete process.env[k];
+Object.assign(process.env, { GEMINI_API_KEY: 'k', META_CAPI_TOKEN: 'x', META_PIXEL_ID: '1', SILENCIO_DESDE: '23', SILENCIO_HASTA: '23', WHOP_API_KEY: 'k', WHOP_ACCOUNT_ID: 'biz', WHOP_PRODUCT_ID: 'prod', WHOP_PRODUCT_ID_GUIAS: 'prod_guias', WHOP_METODOS_MX: 'oxxo,spei', BOT_WHATSAPP: '573000000000', NEQUI_TITULAR: 'Titular Prueba' });
+const guia = (slug, extra) => {
+  const G = path.join(process.env.DATA_DIR, 'guias', slug);
+  fs.mkdirSync(G, { recursive: true });
+  fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '🐝', precio: 31900, paginas: 60, fichas: 49, unidades: ['Uno', 'Dos'], ...extra }));
+  for (const f of ['guia.pdf', 'muestra.pdf']) fs.writeFileSync(path.join(G, f), '%PDF-1.4');
+  fs.writeFileSync(path.join(G, 'portada.jpg'), 'jpg');
+};
+guia('apicultura', { titulo: 'Apicultura desde Cero', metaIds: ['11'] });
+guia('apicultura-mx', { titulo: 'Apicultura en México', metaIds: ['12'], base: 'apicultura', pais: 'MX', mxn: 149, mxnDescuento: 119, mxnAntes: 289, usd: 7.99, usdDescuento: 5.99 });
+guia('apicultura-pe', { titulo: 'Apicultura en Perú', metaIds: ['13'], base: 'apicultura', pais: 'PE', pen: 22.9, penDescuento: 17.9, penAntes: 39 });
+
+let lectura = null, whopCae = false; const llamadas = [];
+global.fetch = async (url, opts = {}) => {
+  llamadas.push({ url, body: opts.body ? JSON.parse(opts.body) : null });
+  if (/checkout_configurations/.test(url)) return whopCae ? { ok: false, status: 400, json: async () => ({}), text: async () => '' } : { ok: true, status: 200, json: async () => ({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' }) };
+  if (/generateContent/.test(url)) return lectura ? { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(lectura) }] } }] }), text: async () => '' } : { ok: false, status: 400, text: async () => '', json: async () => ({}) };
+  return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
+};
+const R = path.join(__dirname, '../src/');
+const wa = require(R + 'whatsappService');
+const env = [];
+wa.sendTextMessage = async (to, t) => { env.push({ to, t }); return {}; };
+wa.sendImage = async (to, u) => { env.push({ to, t: u }); return {}; };
+wa.sendButtons = async (to, b, x) => { env.push({ to, t: b + JSON.stringify(x) }); return {}; };
+wa.sendList = async (to, b) => { env.push({ to, t: b }); return {}; };
+wa.sendDocument = async (to, u, n) => { env.push({ to, t: n + ' <- ' + u }); return {}; };
+wa.markAsRead = async () => {};
+wa.downloadMedia = async () => ({ buffer: Buffer.from('x'), mimeType: 'image/jpeg' });
+const store = require(R + 'store'), flow = require(R + 'conversationFlow'), intl = require(R + 'internacional'), cmx = require(R + 'comprobanteMx'), cat = require(R + 'guias/catalogo');
+console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.error = () => {};
+let n = 0, fallos = 0;
+const check = (c, m, v) => { n++; console.log((c ? '  ✔ ' : '  ✘ ') + m); if (!c) { fallos++; if (v !== undefined) console.log('     →', String(v).slice(0, 400)); } };
+const nuevo = async (p, m) => { const i = env.length; await flow.handleIncomingMessage(p, m); return env.slice(i).filter((e) => e.to === p).map((e) => e.t).join('\n---\n'); };
+const t = (p, texto, ad) => nuevo(p, { type: 'text', text: { body: texto }, ...(ad ? { referral: { source_id: ad, headline: 'Guía' } } : {}) });
+const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url)).slice(-1)[0].body;
+(async () => {
+  store.updateSettings ? store.updateSettings({ paypalMerchantId: '' }) : null;
+  let r, k = 0; const otro = () => `5190000000${++k}`;
+  let p = otro();
+  console.log('1. Llega por el anuncio de Perú');
+  r = await t(p, '¡Hola! Quiero más información', '13');
+  check(/Apicultura en Perú/.test(r) && /S\/ 22\.90/.test(r) && /~S\/ 39\.00~/.test(r) && /Yape/.test(r), 'presentación en soles y con Yape', r);
+  check(!/Nequi|Daviplata|US\$|MXN|OXXO|31\.900/.test(r), 'sin pesos, dólares ni medios de otros países', r);
+  r = await t(p, 'Sí'); check(/Muestra|muestra\.pdf/.test(r) && !/whop\.com/.test(r), '"Sí" a la muestra: la manda, sin cobrar', r);
+  check(/S\/ 22\.90/.test(r), 'después de la muestra repite el precio en soles', r);
+  r = await t(p, 'La quiero'); check(/whop\.com/.test(r) && /elige \*Yape\*/.test(r) && /S\/ 22\.90/.test(r), 'pide pagar: link con los pasos de Yape', r);
+  check(whop().variant.currency === 'pen' && whop().variant.initial_price === 22.9 && whop().metadata.pen === '22.9' && !whop().metadata.usd, 'Whop recibe el cobro en soles', JSON.stringify(whop()));
+  check(!/paypal|Nequi|CLABE/i.test(r), 'no mezcla otros medios', r);
+  console.log('2. Preguntas de pago');
+  for (const [x, re] of [['¿Cuál es tu número de Yape?', /Yape se hace desde este link/], ['aceptan plin?', /no recibimos \*Plin\*/], ['pásame tu número de cuenta BCP', /No manejamos número de cuenta/], ['No tengo yape', /No manejamos número de cuenta/]]) {
+    p = otro(); await t(p, 'hola', '13'); r = await t(p, x); check(re.test(r) && /whop\.com/.test(r), x, r);
+  }
+  r = await t(p, 'no me sale el pago, no entiendo'); check(/una persona del equipo/.test(r), 'si se enreda, lo ayuda una persona', r);
+  p = otro(); await t(p, 'hola', '13'); await t(p, 'comprar'); r = await t(p, 'ya te yapeé'); check(/se confirma solo/.test(r) && !/whop\.com/.test(r), '"ya te yapeé": no repite el link', r);
+  console.log('3. Reglas y precios');
+  const g = cat.get('apicultura-pe');
+  check(intl.precioGuia(g, { intlDescuento: true }, p) === 17.9 && /S\/ 17\.90/.test(intl.textoSeguimientoGuia(4, g, {}, p)), 'último seguimiento a S/ 17.90', intl.textoSeguimientoGuia(4, g, {}, p));
+  const ia = intl.reglasIAGuia(p, g, {}); check(/PERÚ/.test(ia) && /soles/.test(ia) && /no hay un número de Yape/.test(ia) && !/OXXO|SPEI/.test(ia), 'la IA conoce las reglas de Perú', ia);
+  for (let i = 1; i <= 4; i++) { const x = intl.textoSeguimientoGuia(i, g, {}, p); check(!/US\$|MXN|OXXO|undefined|NaN/.test(x), `seguimiento ${i} limpio`, x); }
+  check(intl.montoEnUsd({ total: { amount: 22.9, currency: 'pen' } }, {}) === 6.54, 'convierte soles a dólares para el registro');
+  process.env.WHOP_METODOS_PE = 'ninguno'; check(!/Yape/.test(intl.textoPitchGuia(p, g)) && !/Yape/.test(intl.textoLinkGuia(p, g, 22.9, 'u')), 'Yape se puede apagar'); delete process.env.WHOP_METODOS_PE;
+  console.log('4. Pago confirmado por Whop');
+  const i = env.length; await intl.procesarPago({ id: 'pay_1', usd_total: 6.55, metadata: { phone: p, producto: 'guias', guia: 'apicultura-pe', pen: '22.9' } }, flow);
+  const ped = store.pedidosDeTelefono(p)[0]; r = env.slice(i).map((e) => e.t).join('\n');
+  check(ped && ped.status === 'VERIFICADO' && ped.pais === 'PE' && /S\/ 22\.90/.test(ped.notas), 'queda la venta con el valor en soles', JSON.stringify(ped)); check(/acceso/.test(r), 'entrega la guía sola', r);
+  console.log('5. Los demás países siguen igual');
+  p = '573009999991'; r = await t(p, 'hola', '11'); check(/31\.900/.test(r) && !/S\//.test(r), 'Colombia en pesos', r);
+  p = '573009999992'; r = await t(p, 'hola', '13'); check(/31\.900/.test(r) && !/Perú/.test(r), 'número de Colombia en el anuncio de Perú: la guía colombiana', r);
+  p = '5215500000001'; r = await t(p, 'hola', '12'); check(/149 MXN/.test(r) && !/Yape/.test(r), 'México en pesos mexicanos', r);
+  p = '593990000001'; r = await t(p, 'hola', '12'); check(!/Yape|S\/ /.test(r), 'Ecuador sin Yape', r);
+  console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);
+})().catch((e) => { console.log('ERROR', e.stack); process.exit(1); });

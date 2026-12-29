@@ -13,7 +13,9 @@
 //   INTL_PRECIO_COMPLETO_DESCUENTO (6.99), INTL_TASA_COP (3430), INTERNACIONAL_ACTIVO=0 para apagarlo.
 //   WHOP_METODOS_MX: medios locales ya activos en Whop para México, separados por coma ("oxxo,spei"). Whop los activa solo
 //   después de verificar la identidad del dueño; mientras esté vacío el bot no los ofrece.
+//   WHOP_METODOS_PE: igual para Perú. Por defecto "yape" (29-dic); "ninguno" deja solo tarjeta.
 //
+// Guías en soles (29-dic): info.json con "pen" (22.9), "penDescuento" (17.9), "penAntes" (39), "pais":"PE" y "base". Todo por el link de Whop.
 // Guías en pesos mexicanos (26-dic): info.json con "mxn" (149), "mxnDescuento" (119), "mxnAntes" (289), "pais":"MX" y "base".
 // ============================================================================
 const { fetchReintento } = require('./reintento');
@@ -25,7 +27,7 @@ const path = require('path');
 const PAISES = {
   '52': { codigo: 'MX', nombre: 'México', bandera: '🇲🇽', moneda: 'MXN', porUsd: 19.9, local: (v) => `$${Math.round(v)} MXN` },
   '593': { codigo: 'EC', nombre: 'Ecuador', bandera: '🇪🇨', moneda: 'USD', porUsd: 1, local: null },
-  '51': { codigo: 'PE', nombre: 'Perú', bandera: '🇵🇪', moneda: 'PEN', porUsd: 3.75, local: (v) => `S/ ${Math.round(v)}` },
+  '51': { codigo: 'PE', nombre: 'Perú', bandera: '🇵🇪', moneda: 'PEN', porUsd: 3.5, local: (v) => `S/ ${Math.round(v)}` },
   '56': { codigo: 'CL', nombre: 'Chile', bandera: '🇨🇱', moneda: 'CLP', porUsd: 950, local: (v) => `$${Math.round(v / 100) * 100} CLP` },
   '54': { codigo: 'AR', nombre: 'Argentina', bandera: '🇦🇷', moneda: 'USD', porUsd: 1, local: null },
   '591': { codigo: 'BO', nombre: 'Bolivia', bandera: '🇧🇴', moneda: 'USD', porUsd: 1, local: null },
@@ -59,7 +61,7 @@ function pais(phone) {
 function guiaDe(phone, lead) {
   const l = lead || require('./store').getLead(phone) || {};
   const g = l.guia && require('./guias/catalogo').get(l.guia);
-  return g && (Number(g.usd) > 0 || enMxn(g, phone)) ? g : null;
+  return g && (Number(g.usd) > 0 || local(g, phone)) ? g : null;
 }
 // "Estoy en México, ¿cómo puedo pagar?" ("soy de México" no cuenta: puede vivir afuera)
 function diceQueEstaEnMexico(texto) {
@@ -68,6 +70,11 @@ function diceQueEstaEnMexico(texto) {
 }
 // ¿Esta guía se le cobra en pesos mexicanos a este número?
 function enMxn(g, phone) { const p = pais(phone); return !!(g && Number(g.mxn) > 0 && p && p.codigo === 'MX'); }
+// ¿Y en soles? (29-dic, guías de Perú)
+function enPen(g, phone) { const p = pais(phone); return !!(g && Number(g.pen) > 0 && p && p.codigo === 'PE'); }
+// Moneda propia en la que se le cobra: 'MXN', 'PEN' o null (dólares)
+function local(g, phone) { return enMxn(g, phone) ? 'MXN' : enPen(g, phone) ? 'PEN' : null; }
+const conYape = () => String(process.env.WHOP_METODOS_PE == null ? 'yape' : process.env.WHOP_METODOS_PE).toLowerCase().includes('yape');
 // OXXO y SPEI solo se nombran si ya están activos en Whop
 function metodosMx() { return String(process.env.WHOP_METODOS_MX || '').toLowerCase().split(/[ ,]+/).filter((m) => ['oxxo', 'spei'].includes(m)); }
 // 27-dic: cuenta mexicana del dueño para recibir SPEI directo (se carga en el panel; nunca va en el código). Sin ella, todo por Whop.
@@ -79,11 +86,14 @@ function cuentaMx() {
   // titular = completo, solo para comparar; al cliente siempre le sale tapado
   return c.clabeValida(clabe) ? { clabe, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(clabe) } : null;
 }
-function textoMetodos(mxn) {
+function textoMetodos(moneda) {
+  if (moneda === 'PEN') return `${conYape() ? 'Yape, ' : ''}tarjeta de débito o crédito, Apple Pay o Google Pay`;
+  const mxn = !!moneda;
   const loc = mxn ? metodosMx() : [], cta = mxn && cuentaMx();
   return `${cta ? 'transferencia, ' : ''}${loc.includes('oxxo') ? 'OXXO, ' : ''}${loc.includes('spei') && !cta ? 'transferencia SPEI, ' : ''}tarjeta de débito o crédito, Apple Pay o Google Pay`;
 }
 const pesosMx = (v) => `$${Number(v)} MXN`;
+const soles = (v) => `S/ ${Number(v).toFixed(2)}`;
 function esInternacional(phone, producto = 'moldes', lead = null) {
   if (!activo() || !pais(phone)) return false;
   if (producto === 'moldes') return true;
@@ -92,13 +102,14 @@ function esInternacional(phone, producto = 'moldes', lead = null) {
 // Precio de la guía en la moneda del cliente (lleno y con el descuento del último seguimiento)
 function precioGuia(g, lead = {}, phone = '') {
   const mxn = enMxn(g, phone);
+  if (enPen(g, phone)) return lead.intlDescuento ? Number(g.penDescuento) || +(g.pen * 0.8).toFixed(2) : Number(g.pen);
   const lleno = mxn ? Number(g.mxn) : Number(g && g.usd) || 7.99;
   const desc = Number(mxn ? g.mxnDescuento : g && g.usdDescuento) || (mxn ? Math.round(lleno * 0.8) : Math.max(1, +(lleno - 2).toFixed(2)));
   return lead.intlDescuento ? desc : lleno;
 }
-// "$149 MXN" en México; "US$7.99" en los demás
-function monto(g, phone, v) { return enMxn(g, phone) ? pesosMx(v) : usd(v); }
-function montoTexto(g, phone, v) { return enMxn(g, phone) ? `*${pesosMx(v)}*` : precioTexto(v, pais(phone)); }
+// "$149 MXN" en México, "S/ 22.90" en Perú; "US$7.99" en los demás
+function monto(g, phone, v) { return enMxn(g, phone) ? pesosMx(v) : enPen(g, phone) ? soles(v) : usd(v); }
+function montoTexto(g, phone, v) { return local(g, phone) ? `*${monto(g, phone, v)}*` : precioTexto(v, pais(phone)); }
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 function planes() {
@@ -176,6 +187,8 @@ function textoAvisoPago(phone = '', g = null) {
     `Si pagaste con el link (OXXO o tarjeta), se confirma solo y tu guía te llega a este chat; en OXXO puede tardar, guarda tu ticket.`;
   if (enMxn(g, phone) && metodosMx().includes('oxxo')) return `¡Gracias! 🙌 El pago se confirma solo y tu guía te llega aquí. Con tarjeta o SPEI es en minutos; si pagaste en *OXXO*, puede tardar más en confirmarse (guarda tu ticket). ` +
     `Si pagaste con tarjeta y ya pasaron más de 5 minutos, escríbeme el *correo* con el que pagaste y lo reviso.`;
+  if (enPen(g, phone)) return `¡Gracias! 🙌 El pago con el link se confirma solo y tu guía te llega a este chat en 1 a 2 minutos. ` +
+    `Si ya pasaron más de 5 minutos, escríbeme el *correo* que pusiste al pagar, o mándame la captura, y lo revisamos.`;
   return `¡Gracias! 🙌 El pago se confirma solo: apenas Whop lo aprueba te llega aquí tu enlace de descarga (1 a 2 minutos). ` +
     `Si ya pasaron más de 5 minutos y no te llegó, escríbeme el *correo* con el que pagaste y lo reviso de inmediato.`;
 }
@@ -193,7 +206,7 @@ function textoConfianzaGuia(phone, g, { lineaCompras = '', entregas = '', vioMue
     [lineaCompras ? `✅ ${lineaCompras.trim()}` : '',
       enMxn(g, phone) && cuentaMx()
         ? `✅ Pagas por transferencia desde tu banco${cuentaMx().tapado ? ` a nombre de ${cuentaMx().tapado}` : ''}, o con OXXO y tarjeta en la página segura de *Whop*. Nosotros nunca vemos los datos de tu tarjeta.`
-        : `✅ Pagas en la página segura de *Whop* (${textoMetodos(enMxn(g, phone))}). Nosotros nunca vemos los datos de tu tarjeta.`,
+        : `✅ Pagas en la página segura de *Whop* (${textoMetodos(local(g, phone))}). Nosotros nunca vemos los datos de tu tarjeta.`,
       '✅ Apenas se confirma el pago, la guía te llega aquí mismo en PDF.'].filter(Boolean).join('\n'),
     entregas, '¿Tienes alguna otra duda antes de decidir?'].filter(Boolean).join('\n\n');
 }
@@ -230,12 +243,12 @@ function textoPitchGuia(phone, g, lead = {}) {
   return `${p ? p.bandera + ' ' : ''}¡Hola! 🙌 Esta es la guía *${g.titulo}*${tam ? ` (${tam})` : ''}.\n\n` +
     `Cada tema en una ficha ilustrada: paso a paso, dato clave, error común y aplicación práctica.\n\n` +
     (unidades ? `📚 *Qué trae:*\n${unidades}\n\n` : '') +
-    `💰 ${antes ? `~${monto(g, phone, antes)}~ ` : ''}${montoTexto(g, phone, precio)} pago único con ${textoMetodos(enMxn(g, phone))}. Te llega en PDF por este chat apenas se confirma el pago.\n\n` +
+    `💰 ${antes ? `~${monto(g, phone, antes)}~ ` : ''}${montoTexto(g, phone, precio)} pago único con ${textoMetodos(local(g, phone))}. Te llega en PDF por este chat apenas se confirma el pago.\n\n` +
     (lead.paginasMuestra ? `👆 Así vienen ${g.fichas ? `las ${g.fichas} fichas` : 'todas las fichas'}. ¿La quieres?` : '¿Quieres ver primero una muestra gratis? 🎁');
 }
 // Precio tachado de la tarjeta (usdAntes / mxnAntes en info.json; por defecto US$12.99 y 289 pesos mexicanos)
 function antesGuia(g, lead = {}, phone = '') {
-  const a = enMxn(g, phone) ? Number(g.mxnAntes) || 289 : Number(g.usdAntes) || 12.99;
+  const a = enMxn(g, phone) ? Number(g.mxnAntes) || 289 : enPen(g, phone) ? Number(g.penAntes) || 39 : Number(g.usdAntes) || 12.99;
   return a > precioGuia(g, lead, phone) ? a : 0;
 }
 function botonesGuia(g, lead = {}, phone = '') {
@@ -301,7 +314,30 @@ function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
     (paypal ? `\n\n🅿️ *PAYPAL*\n👉 ${paypal}` : '') +
     `\n\n📸 *Si transfieres:* ${captura}\n⚡ *Si pagas con ${ox ? `${url ? 'tarjeta' : ''}${url && paypal ? ' o ' : ''}${paypal ? 'PayPal' : ''}${url || paypal ? ':* tu guía te llega sola a este chat.\n🎫 *Si pagas en ' : ''}OXXO:* mándame la foto del ticket y te la envío.` : `${url && paypal ? 'el link o PayPal' : url ? 'el link' : 'PayPal'}:* tu guía te llega sola a este chat${oxxo && url ? ' (en OXXO puede tardar; guarda tu ticket)' : ''}.`}`;
 }
+// 29-dic, Perú: todo por el link de Whop. Allá esperan "el número de Yape": se les explica que lo eligen en el link.
+function textoLinkPe(g, precio, url, medio = null) {
+  const y = conYape();
+  const pasos = y ? `📱 *Con Yape:*\n1️⃣ Abre el link y elige *Yape*\n2️⃣ Llena los datos que te pide y toca *Pagar*\n3️⃣ Aprueba el pago de *${soles(precio)}* en tu app de Yape` : '';
+  const fin = '✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
+  if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar con ${textoMetodos('PEN')}:\n\n👉 ${url}\n\n${pasos ? pasos + '\n\n' : ''}${fin}`;
+  if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* en este link seguro${y ? ', con *Yape* o tarjeta' : ', con tarjeta'}:\n\n👉 ${url}\n\n${pasos ? pasos + '\n\n' : ''}${fin}`;
+  if (medio === 'yape' && y) return `¡Claro que sí! 🙌 El Yape se hace desde este link: así tu pago se confirma solo y no tienes que copiar ningún número.\n\n👉 ${url}\n\n${pasos}\n\n${fin}`;
+  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n👉 Paga aquí, es seguro: ${url}\n\n${pasos ? pasos + '\n\n💳 También puedes pagar con tarjeta, Apple Pay o Google Pay en el mismo link.' : `Puedes pagar con ${textoMetodos('PEN')}.`}\n\n${fin}`;
+}
+// ¿Pregunta por Yape, Plin o un número de cuenta? (Perú)
+function pideMedioPe(texto) {
+  const n = require('./ventas').normalizar(texto);
+  if (/\b(yapee|yapie|pague|transferi|deposite|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
+  if (/\bplin(ear|eo)?\b/.test(n) && !/\byap\w*/.test(n)) return 'plin';
+  if (/\byap(e|es|ear|eo|earte|earle|iar)\b/.test(n)) return /\bno (tengo|uso|manejo|cuento con) (el )?yape\b/.test(n) ? 'cuenta' : 'yape';
+  return n.split(' ').length <= 14 && /\b(numero|nro) de cuenta\b|\b(la|su|tu|una|que) cuenta\b(?! (con|que|de que))|\b(cci|bcp|interbank|bbva|scotiabank|transferencia|transferir|deposito|depositar|pagoefectivo)\b/.test(n) ? 'cuenta' : null;
+}
+function yaYapeo(texto) {
+  const n = require('./ventas').normalizar(texto);
+  return /\b(yapee|yapie)\b/.test(n) && !/\b(no|cuando|si|apenas) (te |le |les )?(yapee|yapie)\b/.test(n);
+}
 function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '', ox = '') {
+  if (enPen(g, phone)) return textoLinkPe(g, precio, url, medio);
   const mxn = enMxn(g, phone);
   if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal, ox);
   if (ox && medio === 'oxxo') return `Claro 🙌 En OXXO no necesitas número de cuenta: pagas con un código. Aquí sacas el tuyo para pagar *${pesosMx(precio)}*:\n\n👉 ${ox}\n\nAbre el link y toca el botón rojo. El código te sale ahí mismo y también te llega a este chat 🏪\n\nPagas en efectivo en la caja, me mandas la *foto del ticket* y te envío tu guía 📘`;
@@ -329,7 +365,7 @@ function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
   if (paso === 1 && !(lead.muestraEnviada || lead.paginasMuestra)) return `¿Quieres ver antes unas páginas de la guía *${g.titulo}*? Son gratis 🎁 Responde *SÍ* y te las envío.\n\nCada ficha te dice qué hacer, el dato clave y el error que debes evitar. Si ya la quieres completa (${lleno}), escribe *COMPRAR*.`;
   if (paso === 1) return `¿Pudiste ver la muestra de la guía *${g.titulo}*? 👀 Cada ficha te dice qué hacer, el dato clave y el error que debes evitar.\n\nSi la quieres, responde *SÍ* y te paso ${datos} (${lleno}).`;
   if (paso === 2) return `Son ${require('./guias/catalogo').tamano(g) || '60 páginas'} ilustradas para consultar cuando las necesites, en el celular o impresas 📘\n\n¿Te paso ${cta ? 'los datos de pago' : 'el link'}? Responde *SÍ*.`;
-  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(enMxn(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío ${cta ? 'los datos de pago' : 'el link'}.`;
+  if (paso === 3) return `¿Te quedó alguna duda? 🙌 Pagas una sola vez con ${textoMetodos(local(g, tel))} y la guía te llega a este chat.\n\nResponde *SÍ* y te envío ${cta ? 'los datos de pago' : 'el link'}.`;
   return `Último mensaje, no te escribo más 🙏 Solo por hoy te dejo la guía en ${montoTexto(g, tel, precioGuia(g, { intlDescuento: true }, tel))} en lugar de ${lleno}.\n\nResponde *SÍ* y te envío ${cta ? 'los datos' : 'el link'} con ese precio 🎁`;
 }
 // 29-dic: dijo qué día paga: se le respeta el precio y no se le cobra antes
@@ -339,15 +375,15 @@ const textoRecordatorioDia = (g, lead, phone) => `¡Hola! 🙌 Como quedamos, te
 function textoRescateGuia(tipo, g, phone) {
   if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'tu link de pago'} para que te llegue la guía completa en PDF.`;
   if (enMxn(g, phone) && cuentaMx()) return `¿Pudiste hacer el pago? 🙌 Si ya transferiste, mándame aquí la captura del comprobante. También puedes pagar ${metodosMx().includes('oxxo') ? 'en OXXO o ' : ''}con tarjeta en el link. Si algo no te salió, cuéntame y te ayudo.`;
-  return `¿Pudiste abrir tu link de pago? 🙌 Se paga con ${textoMetodos(enMxn(g, phone))}, y la guía te llega por este chat apenas se confirme. Si tuviste algún problema, cuéntame y te ayudo por aquí.`;
+  return `¿Pudiste abrir tu link de pago? 🙌 Se paga con ${textoMetodos(local(g, phone))}, y la guía te llega por este chat apenas se confirme. Si tuviste algún problema, cuéntame y te ayudo por aquí.`;
 }
 function reglasIAGuia(phone, g, lead = {}) {
   const p = pais(phone);
-  const mxn = enMxn(g, phone), loc = mxn ? metodosMx() : [];
+  const mxn = enMxn(g, phone), pe = enPen(g, phone), loc = mxn ? metodosMx() : [];
   const cta = mxn && cuentaMx();
   const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m) && !(m === 'spei' && cta)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
-  return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : 'dólares'}.
-- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(mxn)}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
+  return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : pe ? 'soles (di "soles" o "S/", nunca dólares ni pesos)' : 'dólares'}.
+- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(local(g, phone))}${pe ? '. Yape se elige dentro del link y se aprueba en su app: no hay un número de Yape para darle. Plin, depósito y transferencia a cuenta no están disponibles, dilo con honestidad' : ''}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
 ${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? `- ${require('./oxxoPagina').listo() ? 'Para pagar en OXXO recibe un link: lo abre, toca un botón y le sale su código para la caja (también le llega a este chat). Paga en efectivo y manda la foto del ticket. Si pide el código, la cuenta o la tarjeta para OXXO, responde SOLO [ENVIAR_DATOS_PAGO].' : 'El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja.'} Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n` : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: ${cta ? 'los manda el sistema. NUNCA digas que un pago ya entró o quedó confirmado: eso lo avisa el sistema' : 'todo se paga dentro del link'}.
 - Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía ${cta ? 'la cuenta y el link' : 'su link'}.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;
@@ -405,7 +441,7 @@ async function linkPago(phone, planId, lead = {}) {
 async function linkPagoGuia(phone, lead = {}) {
   const g = guiaDe(phone, lead);
   if (!g) throw new Error('La guía no tiene precio para ese país');
-  const mxn = enMxn(g, phone);
+  const moneda = local(g, phone) || 'USD';
   const precio = precioGuia(g, lead, phone);
   const fijo = (process.env[`WHOP_LINK_GUIA_${g.slug.toUpperCase().replace(/-/g, '_')}`] || '').trim();
   const producto = (process.env.WHOP_PRODUCT_ID_GUIAS || process.env.WHOP_PRODUCT_ID || '').trim();
@@ -417,9 +453,9 @@ async function linkPagoGuia(phone, lead = {}) {
   const body = {
     account_id: process.env.WHOP_ACCOUNT_ID,
     mode: 'payment',
-    metadata: { phone: String(phone), producto: 'guias', guia: g.slug, ...(mxn ? { mxn: String(precio) } : { usd: String(precio) }) },
+    metadata: { phone: String(phone), producto: 'guias', guia: g.slug, [moneda.toLowerCase()]: String(precio) },
     ...(wa ? { redirect_url: `https://wa.me/${wa}?text=${encodeURIComponent('Ya pagué ✅')}` } : {}),
-    variant: { product_id: producto, initial_price: precio, currency: mxn ? 'mxn' : 'usd', billing_type: 'one_time', title: `Guía ${g.titulo}`.slice(0, 30), visibility: 'hidden' }
+    variant: { product_id: producto, initial_price: precio, currency: moneda.toLowerCase(), billing_type: 'one_time', title: `Guía ${g.titulo}`.slice(0, 30), visibility: 'hidden' }
   };
   const res = await fetchReintento(`${API()}/checkout_configurations`, {
     method: 'POST',
@@ -429,10 +465,10 @@ async function linkPagoGuia(phone, lead = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.purchase_url) {
     console.error(`[WHOP] No se pudo crear el checkout de la guía (HTTP ${res.status}):`, JSON.stringify(data).slice(0, 300));
-    if (fijo) return { url: fijo, precio, moneda: mxn ? 'MXN' : 'USD', fijo: true };
+    if (fijo) return { url: fijo, precio, moneda, fijo: true };
     throw new Error(`Whop HTTP ${res.status}`);
   }
-  return { url: data.purchase_url, precio, moneda: mxn ? 'MXN' : 'USD', id: data.id };
+  return { url: data.purchase_url, precio, moneda, id: data.id };
 }
 
 // Valor del pago en dólares: Whop manda usd_total aunque se cobre en pesos mexicanos. Si faltara, se convierte el total por su
@@ -441,10 +477,11 @@ function montoEnUsd(pago, meta = {}) {
   const val = (m) => Number(m && typeof m === 'object' ? m.amount : m) || 0;
   if (val(pago.usd_total) > 0) return val(pago.usd_total);
   const total = val(pago.total);
-  const moneda = String((pago.total && pago.total.currency) || pago.currency || (meta.mxn ? 'mxn' : 'usd')).toUpperCase();
+  const moneda = String((pago.total && pago.total.currency) || pago.currency || (meta.mxn ? 'mxn' : meta.pen ? 'pen' : 'usd')).toUpperCase();
   const t = Object.values(PAISES).find((x) => x.moneda === moneda);
   if (total > 0) return +(total / (moneda === 'USD' ? 1 : (t && t.porUsd) || 1)).toFixed(2);
   if (Number(meta.mxn) > 0) return +(Number(meta.mxn) / PAISES['52'].porUsd).toFixed(2);
+  if (Number(meta.pen) > 0) return +(Number(meta.pen) / PAISES['51'].porUsd).toFixed(2);
   return Number(meta.usd) || 0;
 }
 
@@ -500,7 +537,7 @@ async function procesarPago(pago, flow) {
     if (aMano) return store.actualizarPedido(aMano.id, { whopId: pago.id });
     store.saveLead(phone, { producto: 'guias', productoFijado: true, intl: true, pais: p0 && p0.codigo, guia: slug });
     const pg = store.crearPedido(phone, { producto: 'guias', guia: slug, amount: Math.round(montoUsd * tasa), paymentMethod: 'WHOP',
-      reference: pago.id, moneda: 'USD', montoUsd, pais: p0 && p0.codigo, notas: `Whop ${meta.mxn ? `${pesosMx(meta.mxn)} (${usd(montoUsd)})` : usd(montoUsd)} · guía ${slug}` });
+      reference: pago.id, moneda: 'USD', montoUsd, pais: p0 && p0.codigo, notas: `Whop ${meta.mxn ? `${pesosMx(meta.mxn)} (${usd(montoUsd)})` : meta.pen ? `${soles(meta.pen)} (${usd(montoUsd)})` : usd(montoUsd)} · guía ${slug}` });
     store.aprobarPedido(pg.id, { reference: pago.id, aprobadoPor: 'whop' });
     await flow.enviarEntregaProducto(phone, store.getSettings(), { pedidoId: pg.id, producto: 'guias', sinUpsell: true });
     console.log(`[WHOP] ✅ Venta ${pg.id} de +${phone} por ${usd(montoUsd)} entregada (guía ${slug}).`);
@@ -589,12 +626,13 @@ function paisConGuias(phone) {
 }
 
 // Link de prueba sin cliente (panel): confirma que Whop acepta el precio y la moneda de la guía. Nadie lo recibe.
-async function linkPrueba(slug, phone = '5210000000000') {
-  const l = await linkPagoGuia(phone, { guia: slug });
-  return { ...l, metodos: metodosMx() };
+async function linkPrueba(slug, phone = null) {
+  const g = require('./guias/catalogo').get(slug), pe = !!(g && g.pais === 'PE');
+  const l = await linkPagoGuia(phone || (pe ? '51000000000' : '5210000000000'), { guia: slug });
+  return { ...l, metodos: pe ? (conYape() ? ['yape'] : []) : metodosMx() };
 }
 
-module.exports = { textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { enPen, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

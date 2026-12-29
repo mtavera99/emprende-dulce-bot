@@ -1790,7 +1790,7 @@ Sofía:`;
       const conDatos = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
       const recordarAt = /\bmanana\b/.test(n) ? ventas.momentoRecordatorio(text) : null;
       store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, recordarAt, enviado: false, texto: text.slice(0, 120) } });
-      const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : null;
+      const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : internacional.enPen(gi, phone) ? internacional.pideMedioPe(text) : null;
       const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
       if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
       return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, !!recordarAt));
@@ -1810,6 +1810,13 @@ Sofía:`;
     }
     if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
       return await this.decir(phone, lead.intlPasos === 'oxxo' ? '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.' : '¡Perfecto! 🙌 Quedo pendiente: cuando pagues, mándame aquí la captura o la foto del ticket.');
+    }
+    // 29-dic, Perú: "¿cuál es tu Yape?", "pásame tu número de cuenta", "¿aceptan Plin?": va el link con los pasos. Si se enreda, lo ayuda una persona
+    if (internacional.enPen(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
+      if (internacional.yaYapeo(text)) return await this.decir(phone, internacional.textoAvisoPago(phone, gi));
+      const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
+      if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
+      if (medio) return await this.enviarLinkGuiaIntl(phone, medio);
     }
     if (internacional.enMxn(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
@@ -1870,7 +1877,7 @@ Sofía:`;
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
     const ox = conOxxo ? oxxoPagina.crear(phone, { guia: g.slug, mxn: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
-    const pp = medio ? null : this.cobroPaypal(phone);
+    const pp = medio || internacional.enPen(g, phone) ? null : this.cobroPaypal(phone);
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
     await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '') + (pp && !cuenta ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
@@ -1891,7 +1898,7 @@ Sofía:`;
       const intl = internacional.esInternacional(phone, 'guias', lead);
       const cop = intl ? null : ventas.precioDe(lead);
       return paypal.crear(phone, { producto, guia: g.slug, titulo: `Guía ${g.titulo} (PDF)`, cop,
-        ...(intl ? { monto: Number(internacional.precioGuia(g, lead, phone)), moneda: internacional.enMxn(g, phone) ? 'MXN' : 'USD' } : { monto: paypal.usdDe(cop), moneda: 'USD' }) });
+        ...(intl && internacional.enPen(g, phone) ? { monto: +(internacional.precioGuia(g, lead, phone) / internacional.pais(phone).porUsd).toFixed(2), moneda: 'USD' } : intl ? { monto: Number(internacional.precioGuia(g, lead, phone)), moneda: internacional.enMxn(g, phone) ? 'MXN' : 'USD' } : { monto: paypal.usdDe(cop), moneda: 'USD' }) });
     }
     if (lead.intl && internacional.esInternacional(phone, producto)) {
       const pl = lead.intlPlan && internacional.planes()[lead.intlPlan];

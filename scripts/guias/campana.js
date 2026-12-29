@@ -54,7 +54,7 @@ async function graph(metodo, ruta, campos = {}, host = 'graph.facebook.com') {
 
 const pesos = (n) => '$' + Number(n).toLocaleString('es-CO').replace(/,/g, '.');
 function textoAnuncio(guia, an, paginas) {
-  const precio = guia.mxn ? `$${guia.mxn} MXN` : guia.usd ? `US$${guia.usd}` : pesos(guia.precio || 31900);
+  const precio = guia.mxn ? `$${guia.mxn} MXN` : guia.pen ? `S/ ${Number(guia.pen).toFixed(2)}` : guia.usd ? `US$${guia.usd}` : pesos(guia.precio || 31900);
   return `${guia.icono || '📘'} ${an.gancho}
 
 ${an.problema} Te presentamos la ${/^gu[ií]a/i.test(guia.titulo) ? '' : 'guía '}${guia.titulo}: ${paginas} páginas ${guia.fabrica && guia.fabrica.imagenes === 'banco' ? 'a color' : 'ilustradas'}, paso a paso.
@@ -64,7 +64,7 @@ ${(an.incluye || []).map((x) => `✔️ ${x}`).join('\n')}
 
 Cada ficha te dice qué hacer, el dato clave y el error común que debes evitar.
 
-💵 Pago único de ${precio}${guia.mxn || guia.usd ? '' : ' por Nequi, Daviplata o Llave'}. La recibes al instante en PDF por WhatsApp.
+💵 Pago único de ${precio}${guia.mxn || guia.pen || guia.usd ? '' : ' por Nequi, Daviplata o Llave'}. La recibes al instante en PDF por WhatsApp.
 
 👇 Escríbenos y te enviamos una MUESTRA GRATIS antes de comprar.`;
 }

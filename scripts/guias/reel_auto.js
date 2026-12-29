@@ -56,7 +56,7 @@ function armarReel(slug) {
       etiquetas: [{ t: '✓ Paso a paso', c: '#128477' }, { t: '💡 Dato clave', c: '#13355c' }, { t: '⚠ Error común', c: '#c4473a' }] },
     { tipo: 'cta', _pos: [4, 0], boton: 'Escríbenos por WhatsApp', texto: 'Te enviamos una muestra gratis' },
   ];
-  const cfg = { marca: guia.marca || 'Guías Visuales Novika', precio: guia.mxn ? `$${guia.mxn} MXN` : guia.usd ? `US$${guia.usd}` : pesos(guia.precio || 31900), voz: 'voz_norm.wav', escenas, frases, sinSubtitulo: [1], cola: 1.6, fabrica: true };
+  const cfg = { marca: guia.marca || 'Guías Visuales Novika', precio: guia.mxn ? `$${guia.mxn} MXN` : guia.pen ? `S/ ${Number(guia.pen).toFixed(2)}` : guia.usd ? `US$${guia.usd}` : pesos(guia.precio || 31900), voz: 'voz_norm.wav', escenas, frases, sinSubtitulo: [1], cola: 1.6, fabrica: true };
   const dir = path.join(RAIZ, 'salida', slug, 'reel');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'reel.json'), JSON.stringify(cfg, null, 1));

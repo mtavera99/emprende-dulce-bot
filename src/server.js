@@ -719,7 +719,7 @@ app.post('/api/guias/:slug/:archivo', authPanel, express.raw({ type: () => true,
 });
 app.get('/api/guias', authPanel, (req, res) => {
   const cat = require('./guias/catalogo');
-  res.json(cat.listaTodas().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), pais: g.pais || null, mxn: g.mxn || null, usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
+  res.json(cat.listaTodas().map((g) => ({ slug: g.slug, titulo: g.titulo, precio: cat.precio(g), pais: g.pais || null, mxn: g.mxn || null, pen: g.pen || null, penDescuento: g.penDescuento || null, penAntes: g.penAntes || null, usd: g.usd || null, usdDescuento: g.usdDescuento || null, metaIds: g.metaIds || [],
     archivos: cat.ARCHIVOS.filter((a) => cat.existe(g.slug, a)) })));
 });
 // 27-dic: unidad gratis a quien no paga por adelantado: cuántos la recibieron y cuántos compraron después (sin datos de clientes)

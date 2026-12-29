@@ -250,6 +250,14 @@ function pasosMx(medio, precio) {
     ? `🏦 *Con SPEI:*\n1️⃣ Abre el link y elige *SPEI*\n2️⃣ Escribe tu correo, tu nombre y tu dirección, y toca *Pagar*\n3️⃣ Te salen los datos para transferir ${pesosMx(precio)} desde tu banco`
     : `🏪 *En OXXO:*\n1️⃣ Abre el link y elige *OXXO*\n2️⃣ Escribe tu correo, tu nombre y tu dirección, y toca *Pagar*\n3️⃣ Te sale tu referencia: enséñala en la caja y paga ${pesosMx(precio)}`;
 }
+// 29-dic: pide "el número de 16 dígitos" (una tarjeta) para depositar en OXXO: no hay, se paga con un código
+function pideTarjeta16(texto) {
+  const n = require('./ventas').normalizar(texto);
+  if (/\b(pague|deposite|transferi|ticket|comprobante|pago con|pagar con)\b/.test(n)) return false;
+  return /\b(16|dieciseis) ?(digitos?|dijitos?|numeros?|cifras)\b/.test(n) || /\b(numero|no|num) de (la |tu |su |una )?tarjeta\b/.test(n);
+}
+const textoSin16 = () => 'No manejamos número de tarjeta de 16 dígitos 🙌 En OXXO pagas con un *código* que lo reemplaza: en la caja pides pagar un servicio, lo escanean y listo.\n_(La CLABE de 18 dígitos es solo para transferir desde la app de tu banco.)_';
+const textoSacamosCodigo = () => 'No te preocupes 🙌 Una persona del equipo te ayuda: saca tu código de OXXO y te lo manda por aquí en un rato, no tienes que llenar nada.\n\nEse código reemplaza el número de 16 dígitos, que no manejamos.';
 // ¿Pregunta por OXXO, SPEI o un número de cuenta? conLink: ya recibió el link, "la cuenta" a secas también cuenta
 function pideMedioMx(texto, conLink = false) {
   const n = require('./ventas').normalizar(texto);
@@ -580,7 +588,7 @@ async function linkPrueba(slug, phone = '5210000000000') {
   return { ...l, metodos: metodosMx() };
 }
 
-module.exports = { avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

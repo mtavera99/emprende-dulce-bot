@@ -178,9 +178,10 @@ class ConversationFlow {
 
     // 3. Mensaje de IMAGEN (Comprobante de pago)
     if (msgType === 'image') {
+      const primera = this.fotoDeEntrada(phone, message, message.image?.caption);
       const img = await this.descargarYGuardarImagen(phone, message.image);
       store.agregarMensaje(phone, { from: 'cliente', text: '📷 [Comprobante enviado]' + (message.image?.caption ? ` ${message.image.caption}` : ''), type: 'image', mediaUrl: img.url });
-      return await this.handleImageMessage(phone, message.image, img);
+      return await this.handleImageMessage(phone, message.image, img, primera);
     }
 
     // 4. Botones / Respuestas interactivas
@@ -194,9 +195,10 @@ class ConversationFlow {
     // Comprobante enviado como documento (PDF o imagen adjunta): se revisa igual que una foto
     const docu = msgType === 'document' ? message.document : null;
     if (docu && /^(application\/pdf|image\/)/.test(docu.mime_type || '')) {
+      const primera = this.fotoDeEntrada(phone, message, docu.caption);
       const img = await this.descargarYGuardarImagen(phone, docu);
       store.agregarMensaje(phone, { from: 'cliente', text: '📷 [Comprobante enviado] (documento' + (docu.filename ? ` ${docu.filename}` : '') + ')', type: 'image', mediaUrl: img.url });
-      return await this.handleImageMessage(phone, docu, img);
+      return await this.handleImageMessage(phone, docu, img, primera);
     }
 
     // Otros tipos (documentos, sticker, etc.)
@@ -1760,6 +1762,10 @@ Sofía:`;
       }
     }
     const cuentaMx = internacional.enMxn(gi, phone) && internacional.cuentaMx();
+    // 29-dic: "en cuanto lo tenga lo envío": queda pendiente, no se le repiten los datos
+    if (lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && ventas.enviaLuego(text)) {
+      return await this.decir(phone, '¡Perfecto! 🙌 Sin afán. Cuando lo tengas, mándame aquí la captura o la foto del ticket y te envío tu guía.');
+    }
     // Ya mandó el comprobante de la transferencia y falta confirmarlo: no se le repite la cuenta
     if (store.comprobantePendiente(phone) && (ventas.esAcuse(text) || ventas.esAvisoPago(text) || ventas.esPedidoPago(text) || /^(si+|ya|dale|hola|buenas|y mi guia|y la guia|cuanto (tarda|demora)|ya entro)$/.test(n))) {
       if (/tengo tu comprobante|Recibí tu comprobante/.test((this.ultimoDelBot(phone) || {}).text || '') && ventas.esAcuse(text)) return store.marcarAtendido(phone, false);
@@ -1770,6 +1776,16 @@ Sofía:`;
     }
     if (internacional.enMxn(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
+      // 29-dic: "pon el número de 16 dígitos": se le explica que el código lo reemplaza y va su código o el link para sacarlo.
+      // Si insiste sin haberlo sacado, se lo saca una persona (aviso 🙋).
+      if (gi && oxxoPagina.listo() && internacional.metodosMx().includes('oxxo') && !store.comprobantePendiente(phone) && internacional.pideTarjeta16(text)) {
+        const ya = oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
+        if (ya) return await this.decir(phone, `${internacional.textoSin16()}\n\n${oxxoPagina.textoCodigo(ya)}`);
+        if (lead.sin16At && Date.now() - lead.sin16At < 48 * 3600e3) return await this.decir(phone, internacional.textoSacamosCodigo());
+        store.saveLead(phone, { sin16At: Date.now() });
+        await this.decir(phone, internacional.textoSin16());
+        return await this.enviarLinkGuiaIntl(phone, 'oxxo');
+      }
       const medio = internacional.pideMedioMx(text, conLink);
       const directa = medio === 'spei' && !!cuentaMx; // con cuenta propia, pedirla otra vez no es enredo: se le repite
       // Ya sacó su código de OXXO y lo pide otra vez: se le repite
@@ -2185,8 +2201,25 @@ Sofía:`;
     }
   }
 
-  async handleImageMessage(phone, imageObj, img = null) {
+  // 29-dic: el primer mensaje del cliente es una foto (su logo, un pantallazo). Se guarda el anuncio por el que llegó y se dice si
+  // ya se sabe qué producto quiere ('conocido') o hay que preguntárselo ('sin_definir'). null = no es el primer mensaje.
+  // Antes el bot lo tomaba por el producto por defecto y le hablaba de un comprobante y del Mega Pack de moldes.
+  fotoDeEntrada(phone, message, pie = '') {
+    const previos = (store.obtenerConversacion(phone) || {}).messages || [];
+    const antes = store.getLead(phone) || {};
+    const anuncio = !!(message && message.referral);
+    if (previos.length ? !anuncio || previos.some((m) => m.from !== 'cliente') : !anuncio && antes.producto) return null;
+    if (store.pedidosDeTelefono(phone).length) return null;
+    const otroPais = internacional.activo() && internacional.pais(phone) && !internacional.paisConGuias(phone);
+    if (otroPais && !anuncio) return null; // sin guías en su país: sigue como antes (moldes)
+    this.detectarProducto(phone, String(pie || '').trim(), message);
+    const l = store.getLead(phone) || {};
+    return l.producto && l.metodoDeteccion && l.metodoDeteccion !== 'DEFAULT' ? 'conocido' : otroPais ? null : 'sin_definir';
+  }
+
+  async handleImageMessage(phone, imageObj, img = null, primera = null) {
     const settings = this.getSettings();
+    if (primera === 'conocido') store.saveLead(phone, { pitchPendiente: true });
     const leadImg = store.getLead(phone) || {};
 
     // Quien ya compró no genera una compra nueva por mandar otra imagen (salvo que esté pagando el Upsell): se le recuerda su enlace
@@ -2203,7 +2236,8 @@ Sofía:`;
       return await this.atenderComprador(phone, 'enlace');
     }
 
-    if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell && !leadImg.esperaProducto) {
+    if (internacional.esInternacional(phone, leadImg.producto || 'moldes') && (leadImg.intl || !leadImg.producto || leadImg.producto === 'moldes') && !leadImg.esperaUpsell && !leadImg.esperaProducto && primera !== 'sin_definir') {
+      if (primera === 'conocido') return await this.handleTextMessage(phone, String((imageObj && imageObj.caption) || '').trim() || 'Hola, quiero más información');
       store.marcarAtendido(phone, false);
       // 27-dic: México, transferencia a la cuenta propia: si cuadra se entrega solo; si no, queda en "Pagos por verificar"
       if (internacional.enMxn(internacional.guiaDe(phone, leadImg), phone) && internacional.cuentaMx()) {
@@ -2375,9 +2409,12 @@ Sofía:`;
 
       // CASO C1: LA IMAGEN NO ES UN COMPROBANTE (foto de un modelo, captura de un anuncio, etc.)
       if (ocrResult.esComprobante === false) {
+        // 29-dic: llegó con una foto y ya se sabe qué producto vio (por el anuncio o por lo que escribió): recibe la presentación
+        if (primera === 'conocido') return await this.handleTextMessage(phone, String((imageObj && imageObj.caption) || '').trim() || 'Hola, quiero más información');
         // 22-dic: el chat llegó sin dato del anuncio y el cliente responde con el pantallazo de lo que vio. Se lee el título y se le
         // manda ese producto; si no se reconoce, se repite la lista (antes se le hablaba de moldes, el producto por defecto).
-        if ((leadImg.esperaProducto || leadImg.productoSinAclarar) && !leadImg.productoFijado) {
+        if ((leadImg.esperaProducto || leadImg.productoSinAclarar || primera === 'sin_definir') && !leadImg.productoFijado) {
+          if (primera === 'sin_definir') store.saveLead(phone, { esperaProducto: true, preguntasProducto: 1, pitchPendiente: true, step: 'INICIO', status: 'INTERESADO' });
           const titulo = ocrResult.tituloAnuncio || '';
           const d = titulo ? productCatalog.identificarProducto(phone, titulo, null, { ...leadImg, producto: null, guia: null }) : null;
           const guia = titulo ? ((d && d.producto === 'guias' && d.guia && require('./guias/catalogo').get(d.guia)) || require('./guias/catalogo').porNombre(titulo.replace(/gu[ií]a visual/i, ''), internacional.paisConGuias(phone))) : null;

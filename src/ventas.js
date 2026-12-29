@@ -1589,7 +1589,8 @@ function pideEnvioFisico(texto) {
   const n = normalizar(texto);
   if (/\b(int[er]*a? ?rr?apidisimo|intra ?rr?apidisimo|servi ?entrega|coordinadora|transportadora|estafeta|dhl|fedex|paqueteria)\b/.test(n)) return true;
   return /\b(envi|mand)\w* .{0,25}\b(a mi (casa|direccion|domicilio|pueblo|ciudad|finca)|a domicilio|a esta direccion|a la direccion)\b/.test(n)
-    || /\b(cuanto|costo|valor|precio) .{0,20}\benvios?\b(?! (el|la|los|las|al|a (ese|este|nequi)) ?(pago|plata|dinero|comprobante|numero|nequi)?)/.test(n)
+    // 29-dic: "en cuanto lo tenga lo envío" habla del comprobante, no de un envío
+    || /\b(cuanto|costo|valor|precio) .{0,20}(?<!\b(?:lo|la|los|las|le|te|se|yo) )\benvios?\b(?! (el|la|los|las|al|a (ese|este|nequi)) ?(pago|plata|dinero|comprobante|numero|nequi)?)/.test(n)
     || /\b(mi direccion es|envios? (a|hasta) (todo|toda|mi|otra|otras))\b/.test(n);
 }
 
@@ -1883,6 +1884,11 @@ function esRespuestaAutomatica(texto) {
     /\b(mensaje|respuesta) automatic[oa]\b/.test(n) || /\bfuera (del|de) horario\b/.test(n);
 }
 
+// 29-dic: "en cuanto lo tenga lo envío, estoy ocupada", "cuando lo haga te lo mando": habla del comprobante
+function enviaLuego(texto) {
+  const n = normalizar(texto);
+  return !n.includes('?') && /\b(en cuanto|apenas|cuando) (ya )?(lo |la )?(tenga|haga|pueda)( \w+){0,2} (lo |la |se lo |te lo |se la |te la |le |te )(envio|mando|paso|deposito|pago|transfiero|consigno)\b/.test(n);
+}
 function esPagoPospuesto(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || /\bsera que\b/.test(n) || esAvisoPago(texto)) return false;
@@ -1894,7 +1900,8 @@ function esPagoPospuesto(texto) {
   const fuerte = /\b(cuando (me paguen|me pague|baje|bajo|llegue|salga|vaya|pueda|tenga)|(sin|no tengo|no hay|poca|mala) (senal|cobertura|datos|internet)|zona rural|en el campo|en la finca|en la vereda|no tengo (plata|dinero|saldo)|no me han pagado|ahorita no (tengo|puedo)|ahora no puedo|mientras me pagan|no tengo (el |los )?recursos?|(estoy|vivo) (en la montana|en el monte|lejos|retirad[oa]|en zona rural)|no he podido salir)\b/.test(n);
   // 23-dic: "Estoy esperando la quincena", "que caiga la platica", "estoy esperando el pago" (4 casos reales)
   const esperaPlata = /\b(esperando|en espera de)( a)?( que)?( me| nos)?( caiga| entre| llegue| paguen| pague| consignen)?( el| la| mi| un| una)? (pago|platica|plata|quincena|sueldo|prima|dinero|nomina)\b|\besperando( a)? que (me|nos) (paguen|pague|consignen)\b|\bque (me )?(caiga|entre) (el|la|mi) (pago|platica|plata|quincena|sueldo|prima|dinero)\b/.test(n);
-  return (cuando && pago) || fuerte || esperaPlata || SIN_COMO_PAGAR.test(n) || PLATA_NO_LLEGO.test(n);
+  const luegoEnvia = enviaLuego(texto);
+  return (cuando && pago) || fuerte || esperaPlata || luegoEnvia || SIN_COMO_PAGAR.test(n) || PLATA_NO_LLEGO.test(n);
 }
 
 // 23-dic: pregunta concreta dentro del primer mensaje ("¡Hola! Quiero más información, ¿tiene esquemático incluido?").
@@ -1987,5 +1994,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  esperaVerMuestra, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  esperaVerMuestra, enviaLuego, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

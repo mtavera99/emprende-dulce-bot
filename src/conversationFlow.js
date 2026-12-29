@@ -19,6 +19,7 @@ const entregas = require('./entregas');
 const aporte = require('./aporte');
 const cambio = require('./cambioProducto');
 const saldoGuia = require('./saldoGuia');
+const combo = require('./combo');
 
 // Limpia la respuesta de la IA: sin enlaces inventados, sin [placeholders] y sin frases cortadas
 function limpiarRespuestaIA(texto, finishReason) {
@@ -1410,7 +1411,7 @@ class ConversationFlow {
 - Si el cliente PIDE uno de estos en vez del que está viendo (quiere información, comprarlo o dice que su anuncio era de ese), responde SOLO con [OTRO:id], usando el id que va entre corchetes en la lista, y nada más: el sistema le pregunta cuál quiere. Nunca digas que no lo tenemos.
 - NO uses [OTRO:id] si solo lo menciona, cuenta qué negocio tiene, pregunta si el producto que está viendo trae ese tema, o dice que quiere uno de los productos físicos o animales: ahí responde sobre el producto que está viendo.
 - EXCEPCIÓN: si cuenta que su negocio es una droguería, peluquería, barbería, spa, consultorio odontológico o alojamiento y lo que está viendo no es para ese tipo de negocio, responde SOLO con [OTRO:id] del kit que sí es para su negocio. No le digas que no tenemos nada para él.
-- Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat.
+- Si pide los dos, dile que una persona del equipo le arma un combo con descuento por este chat. Habla de combo SOLO si él pide dos productos: si solo pide rebaja, contesta el precio de lo que está viendo.
 - Si pregunta por un tema que no está en esta lista ni en tu producto, dilo con honestidad.
 `;
     } catch (e) { return ''; }
@@ -2135,10 +2136,12 @@ Sofía:`;
     }
     if (lead.producto === 'guias' && internacional.esInternacional(phone, 'guias', lead)) return await this.enviarLinkGuiaIntl(phone);
     if (lead.intl && internacional.esInternacional(phone, lead.producto)) return await this.enviarLinkIntl(phone, lead.intlPlan || null);
-    const monto = Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);
+    const co = combo.activo(lead);
+    const monto = co ? co.precio : Number(String(precio).replace(/\D/g, '')) || ventas.precioDe(lead);
     const sinPlan = ventas.conPlanes(lead.producto) && !lead.plan;
     let textoPago = ventas.textoPago(lead.producto || 'helados', settings, monto, { ofrecerMuestra: !lead.muestraEnviada, plan: lead.plan, guia: lead.guia,
       planes: sinPlan ? ventas.preciosPlanes(!!lead.descuentoPlanes || monto < ventas.precioNormal(lead.producto, lead.plan), lead.producto) : null });
+    if (co) textoPago = combo.textoOferta(co, ventas.cuentas(settings));
     // Link de pago con tarjeta/PSE (Wompi, Bold, Mercado Pago...) si está configurado en Render
     const linkPago = ventas.linkPago(lead.producto, lead.plan);
     // 16-dic (dueño): solo se avisa que hay tarjeta/PSE; el link se manda si el cliente lo pide
@@ -2232,7 +2235,7 @@ Sofía:`;
       let ocrResult = { isValid: false };
       const lead = store.getLead(phone) || {};
       // Mínimo aceptado: $5.000 si está pagando el Upsell, o el menor precio que se le ofreció
-      const minEsperado = aporte.esAporte(lead, phone) && !lead.esperaUpgrade ? 1000 : lead.esperaUpsell ? 5000 : lead.esperaUpgrade ? (lead.montoUpgrade || 5000) : Math.min(ventas.precioDe(lead), ventas.precioNormal(lead.producto));
+      const minEsperado = aporte.esAporte(lead, phone) && !lead.esperaUpgrade ? 1000 : lead.esperaUpsell ? 5000 : lead.esperaUpgrade ? (lead.montoUpgrade || 5000) : combo.activo(lead) ? ventas.precioDe(lead) : Math.min(ventas.precioDe(lead), ventas.precioNormal(lead.producto));
       if (buffer) {
         ocrResult = await ocrValidator.validateReceipt(buffer, {
           mimeType: img && img.mimeType ? img.mimeType : 'image/jpeg',
@@ -2747,6 +2750,8 @@ Sofía:`;
     if (producto === 'sanidad' && !acceso.negocio) await this.iniciarCapturaSanidad(phone);
     // Guías: además del enlace, el PDF directo en el chat
     if (opciones.documentoGuia) await this.enviarDocumento(phone, { ...opciones.documentoGuia, caption: '📘 Tu guía completa' });
+    // 29-dic: combo pagado completo: también la otra guía
+    if (producto === 'guias' && combo.activo(lead) && !saldoGuia.abierto(store.getLead(phone))) await this.entregarRestoCombo(phone, acceso.guia, pedido);
 
     // 16-dic: guías → a los minutos se ofrece una 2.ª guía del mismo nicho con descuento (src/guias/nichos.js)
     if (producto === 'guias' && !opciones.sinOferta2) {
@@ -2781,6 +2786,7 @@ Sofía:`;
     else if (lead.optOut || store.isPaused(phone)) motivo = 'no quiere mensajes o chat pausado';
     else if (lead.guia !== guiaComprada) motivo = 'el chat ya cambió de guía';
     else if (lead.saldoGuia && lead.saldoGuia.guia === guiaComprada) motivo = 'pagó incompleto';
+    else if (lead.combo && (lead.combo.guias || []).includes(guiaComprada)) motivo = 'compró el combo';
     else {
       const msgs = (store.obtenerConversacion(phone).messages || []).filter((m) => m.from !== 'bot' && (m.timestamp || m.at || 0) >= entregadoAt);
       if (msgs.some((m) => ventas.esSoporteDescarga(m.text || ''))) motivo = 'reportó un problema con la descarga';
@@ -2796,6 +2802,37 @@ Sofía:`;
     await waService.sendButtons(phone, texto, [{ id: 'btn_guia2_si', title: `✅ Sí, por ${ventas.cop(precio)}` }, { id: 'btn_guia2_no', title: 'No, gracias' }]);
     store.agregarMensaje(phone, { from: 'bot', text: `${texto}\n[Botones: ✅ Sí, por ${ventas.cop(precio)} | No, gracias]`, type: 'interactive' });
     return true;
+  }
+
+  // 29-dic: el combo se arma en el panel (src/combo.js): un mensaje con las dos guías, el total y las cuentas
+  async ofrecerCombo(phone, guias, precio) {
+    const lead = store.getLead(phone);
+    if (!lead) return { error: 'Chat no encontrado' };
+    if (lead.intl || !/^57/.test(String(phone)) || internacional.esInternacional(phone, 'guias', lead)) return { error: 'El combo es solo para clientes de Colombia' };
+    const r = combo.crear(guias, precio, (s) => !!accesos.completoDe(phone, 'guias', s));
+    if (r.error) return r;
+    const primera = r.combo.guias.includes(lead.guia) && lead.producto === 'guias' ? lead.guia : r.combo.guias[0];
+    if (lead.producto !== 'guias' || lead.guia !== primera) this.cambiarProducto(phone, lead, 'guias', { guia: primera });
+    const of = lead.oferta2;
+    store.saveLead(phone, { combo: r.combo, productoFijado: true, pitchPendiente: false, muestraEnviada: true, plan: null, precioOfrecido: r.combo.precio, precioProducto: 'guias', saldoGuia: null,
+      pideCombo: null, pidePersona: null, pagoPospuesto: null, noLeSirve: null, ...(of && !of.respuesta ? { oferta2: { ...of, respuesta: 'combo', respondioAt: Date.now() } } : {}) });
+    store.setPaused(phone, false);
+    await this.sendPaymentDetails(phone, this.getSettings(), r.combo.precio);
+    store.marcarAtendido(phone, true);
+    return { ok: true, combo: r.combo };
+  }
+
+  async entregarRestoCombo(phone, entregada, pedido = null) {
+    const c = (store.getLead(phone) || {}).combo;
+    if (!c || c.entregadoAt) return;
+    store.saveLead(phone, { combo: { ...c, entregadoAt: Date.now() } });
+    if (pedido) store.actualizarPedido(pedido.id, { combo: c.guias, notas: `Combo: ${combo.titulos(c).join(' + ')}` });
+    for (const slug of c.guias.filter((s) => s !== entregada)) {
+      const a = accesos.crear(phone, 'guias', 'completo', { guia: slug, pedidoId: pedido && pedido.id }), g = require('./guias/catalogo').get(slug);
+      const enlace = `${ventas.host()}/acceso/${a.token}`;
+      await this.decir(phone, `Y la segunda de tu combo: *${g ? g.titulo : slug}* ${(g && g.icono) || '📘'}\n\n📥 *Su enlace personal:*\n${enlace}\n\nTe la mando también en PDF 👇`);
+      await this.enviarDocumento(phone, { url: `${enlace.replace('/acceso/', '/d/')}/guia`, nombre: `${(g ? g.titulo : 'Guia').replace(/[^\wáéíóúñÁÉÍÓÚÑ ,.-]/g, '').slice(0, 90)}.pdf`, caption: '📘 La segunda guía de tu combo' });
+    }
   }
 
   // 28-dic: el chat vuelve a la guía que el cliente sí compró (estaba en la 2.ª guía ofrecida, o le llegó otra)
@@ -2850,6 +2887,7 @@ Sofía:`;
     store.actualizarPedido(ped.id, { amount: s.pagado + o.amount, pagoEnPartes: [s.pagado, o.amount], referenciaSaldo: ref || null, comprobanteSaldoUrl: (img && img.url) || null });
     store.saveLead(phone, { saldoGuia: { ...s, completadoAt: Date.now() } });
     await this.decir(phone, `¡Listo! ✅ Con estos *${ventas.cop(o.amount)}* quedó completo el pago de *${titulo}* ${(g && g.icono) || '📘'} No tienes que pagar nada más.\n\n📥 *Tu enlace personal:*\n${ventas.host()}/acceso/${a.token}\n\nEl PDF también está arriba en este chat. ¡Gracias por tu compra! 🙌`);
+    if (combo.activo(store.getLead(phone))) await this.entregarRestoCombo(phone, s.guia, ped);
     return true;
   }
 

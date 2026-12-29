@@ -39,6 +39,21 @@ function conToken(url, tk) {
   return `${url}?token=${encodeURIComponent(tk)}`;
 }
 
+// 29-dic: combo de dos guías: se ve abierto cuando el cliente lo pidió (48 h); si no, cerrado en la misma barra
+function cajaCombo(phone, lead, tk) {
+  const l = lead || {}, pide = l.pideCombo && Date.now() - l.pideCombo < 48 * 3600e3 && !(l.pideComboAtendido > l.pideCombo);
+  if (l.intl || !/^57/.test(String(phone)) || (!pide && l.producto !== 'guias')) return '';
+  const accesos = require('./accesos'), lista = require('./guias/catalogo').lista().filter((g) => !accesos.completoDe(phone, 'guias', g.slug)).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+  const ops = (sel) => '<option value="">Elige la guía…</option>' + lista.map((g) => `<option value="${esc(g.slug)}" ${g.slug === sel ? 'selected' : ''}>${esc(g.titulo)}</option>`).join('');
+  const of = l.oferta2 && l.oferta2.slug !== l.guia ? l.oferta2.slug : l.guiaAnterior;
+  return `<details class="combo" ${pide ? 'open' : ''}><summary>🎁 ${pide ? 'Pidió un combo: mándale el precio de las dos' : 'Armar combo de 2 guías'}</summary>
+    <form method="POST" action="/api/chats/${esc(phone)}/combo?token=${esc(tk)}" onsubmit="return confirm('¿Mandarle el combo con el precio y las cuentas?');">
+      <select name="guia1" required aria-label="Primera guía">${ops(l.guia)}</select>
+      <select name="guia2" required aria-label="Segunda guía">${ops(of)}</select>
+      <div class="combo-fin"><input type="number" name="precio" required min="10000" max="200000" step="100" inputmode="numeric" placeholder="Total por las dos, ej. 49900"><button type="submit" class="btn btn-green">Enviar</button></div>
+    </form></details>`;
+}
+
 function renderChat(phone, aviso = '') {
   const tk = panelToken();
   const conv = store.obtenerConversacion(phone);
@@ -145,6 +160,12 @@ function renderChat(phone, aviso = '') {
     .msg img { max-width: 100%; max-height: 300px; border-radius: 10px; margin-top: 6px; cursor: zoom-in; display: block; }
     .dia { align-self: center; font-size: .72rem; font-weight: 800; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; margin: 6px 0; }
 
+    .combo { background: var(--card); border-top: 1px solid var(--border); padding: 0 12px; flex-shrink: 0; }
+    .combo summary { min-height: 44px; display: flex; align-items: center; font-weight: 750; font-size: .88rem; cursor: pointer; list-style: none; }
+    .combo summary::-webkit-details-marker { display: none; }
+    .combo form { display: grid; gap: 8px; padding-bottom: 10px; max-width: 960px; margin: 0 auto; }
+    .combo select, .combo input { width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+    .combo-fin { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     .snippets-bar { background: var(--card); padding: 8px 10px 0; display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-shrink: 0; border-top: 1px solid var(--border); }
     .snippets-bar::-webkit-scrollbar { display: none; }
     .chip { flex-shrink: 0; background: var(--card2); border: 1px solid var(--border); color: var(--text); min-height: 36px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -264,6 +285,7 @@ function renderChat(phone, aviso = '') {
     </div>
   </div>
 
+  ${cajaCombo(phone, lead, tk)}
   <!-- Atajos de respuesta rápida -->
   <div class="snippets-bar">
     <button type="button" class="chip" data-texto="${esc(textoCuentas)}" onclick="pegarTexto(this.dataset.texto)">💳 Enviar cuentas</button>
@@ -296,6 +318,11 @@ function renderChat(phone, aviso = '') {
     var input = document.getElementById('inputMensaje');
     function ajustar() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
     input.addEventListener('input', ajustar);
+    // Pidió un combo y el mensaje lleva un precio: que quede claro qué incluye (29-dic)
+    var pideCombo = !!document.querySelector('.combo[open]');
+    document.getElementById('formTexto').addEventListener('submit', function (e) {
+      if (pideCombo && /\d{2}[.,]?\d{3}/.test(input.value) && !confirm('Este cliente espera el precio de un combo. ¿Tu mensaje dice si el precio es por las dos guías o por una? Si no, usa el cuadro del combo.')) e.preventDefault();
+    });
     function pegarTexto(t) { input.value = t; ajustar(); input.focus(); }
     function toggleAcc() { document.getElementById('acciones').classList.toggle('on'); }
   </script>

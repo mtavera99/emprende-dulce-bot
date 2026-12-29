@@ -106,6 +106,8 @@ function preciosPlanes(conDescuento = false, producto = 'moldes') {
 // Precio que se le ofreció a este cliente (quien ya recibió $7.000 lo conserva).
 // Una oferta hecha para otro producto no cuenta (precioProducto marca de qué producto era).
 function precioDe(lead) {
+  const co = lead && lead.combo && require('./combo').activo(lead); // 29-dic: el combo vale lo que se acordó, por las dos guías
+  if (co) return co.precio;
   const prod = lead && lead.producto;
   const ofrecido = lead && Number(lead.precioOfrecido);
   if (ofrecido && (!lead.precioProducto || lead.precioProducto === prod)) return ofrecido;
@@ -317,7 +319,8 @@ function conocimiento(producto, lead = {}) {
     const cat = require('./guias/catalogo');
     const g = lead.guia && cat.get(lead.guia);
     if (!g) return 'PRODUCTO: guía visual en PDF. Pregunta qué guía le interesa y no inventes contenidos.';
-    return `PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Si preguntan cuánto trae, di siempre "${cat.tamano(g)}": son la misma guía, no dos cosas. Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
+    const co = require('./combo').activo(lead);
+    return `${co ? require('./combo').paraIA(co) + '\n' : ''}PRODUCTO: ${g.titulo}. Guía visual en PDF de ${g.paginas || ''} páginas con ${g.fichas || ''} fichas ilustradas (una por tema: ilustración, paso a paso, dato clave, error común y aplicación práctica). Si preguntan cuánto trae, di siempre "${cat.tamano(g)}": son la misma guía, no dos cosas. Se entrega al instante por este chat con un enlace personal, se lee en el celular o se imprime.
 PARA QUIÉN: ${g.publico || 'quien quiere aprender el tema desde cero'}.
 CONTENIDO (unidades): ${(g.unidades || []).join(' · ')}.
 ${((t) => (t.length ? `TEMAS (índice completo, una ficha por tema): ${t.map((u, i) => `Unidad ${i + 1}, ${u.unidad}: ${u.temas.join('; ')}`).join('. ')}.
@@ -1329,6 +1332,7 @@ const PLATA_NO_LLEGO = /\b(dinero|plata|platica|pago|sueldo|quincena|prima|giro)
 
 // Pide expresamente cómo pagar
 function esPedidoPago(texto) {
+  if (/^(si |ok |listo |bueno |hola )*((me )?(pasa|manda|envia|da|regala)(me|s|rme)? )?(por favor |porfa )?(otra vez )?(las |los |tus |sus )?(numeros? de )?cuentas?( de (pago|nequi))?( por favor| porfa| otra vez| gracias)*$/.test(normalizar(texto))) return true; // 29-dic: "cuentas", "pásame las cuentas"
   const n = normalizar(texto);
   if (preguntaNoEsPago(texto) || SIN_COMO_PAGAR.test(n)) return false;
   // 21-dic: las palabras tienen que ir cerca ("él ya sabe los datos míos… apenas me trae los documentos le pago" no pide las cuentas)

@@ -798,6 +798,14 @@ app.post('/api/chats/:id/producto', authPanel, (req, res) => {
   res.json({ ok: true, anterior, producto: nuevo, guia: guia || null });
 });
 
+// 29-dic: combo de dos guías armado desde el chat del panel
+app.post('/api/chats/:id/combo', authPanel, async (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, '');
+  let r;
+  try { r = await conversationFlow.ofrecerCombo(phone, [req.body?.guia1, req.body?.guia2], req.body?.precio); } catch (e) { r = { error: 'no se pudo enviar: ' + e.message }; }
+  res.redirect(`/panel/chat?id=${phone}&token=${PANEL_TOKEN}&aviso=${encodeURIComponent(r.ok ? '🎁 Combo enviado con las cuentas' : 'Error: ' + r.error)}`);
+});
+
 // 19-dic: chat en pausa porque no se supo qué producto quería: reanuda el bot y le vuelve a mandar la lista de opciones
 app.post('/api/chats/:id/preguntar-producto', authPanel, (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');

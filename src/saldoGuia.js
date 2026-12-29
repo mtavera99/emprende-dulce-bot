@@ -15,7 +15,7 @@ function alEntregar(lead, pedido, guia) {
   if (pedido.montoMxn || (pedido.moneda && pedido.moneda !== 'COP')) return null;
   // Pagar el precio con descuento, o el que una persona le escribió en el chat ("te la dejo en 24.900"), es pago completo
   const g = catalogo.get(guia), pagado = Number(pedido.amount) || 0;
-  const falta = Math.min(ventas.precioDe(lead), (g && catalogo.precioDescuento(g)) || Infinity) - pagado;
+  const falta = (require('./combo').activo(lead) ? ventas.precioDe(lead) : Math.min(ventas.precioDe(lead), (g && catalogo.precioDescuento(g)) || Infinity)) - pagado;
   const loOfrecio = (require('./store').obtenerConversacion(lead.phone || pedido.phone).messages || []).some((m) => m.from === 'operador' && String(m.text || '').replace(/\D/g, ' ').replace(/(\d) (?=\d{3}\b)/g, '$1').split(' ').includes(String(pagado)));
   if (loOfrecio) return null;
   return pagado > 0 && falta > 500 ? { guia, pedidoId: pedido.id, pagado, falta, at: Date.now() } : null;

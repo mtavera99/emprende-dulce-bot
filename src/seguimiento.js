@@ -51,6 +51,18 @@ async function _ejecutarSeguimientos() {
       if (actual.status === 'PAGADO' || actual.paused || actual.optOut || actual.noLeSirve || ventas.esperaPersona(actual) || actual.esperaProducto || store.compradorDe(phone, actual.producto) || (!aporte.esAporte(actual, phone) && accesos.completoDe(phone, actual.producto)) || store.isPaused(phone)) continue;
       const producto = actual.producto || lead.producto || 'helados';
 
+      // 29-dic: combo acordado: un solo recordatorio, con las dos guías y el total
+      const co = require('./combo').activo(actual);
+      if (co) {
+        if (paso === 2) {
+          const tc = require('./combo').textoRecordatorio(co);
+          await waService.sendTextMessage(phone, tc);
+          store.agregarMensaje(phone, { from: 'bot', text: `[SEGUIMIENTO ${paso}/4] ${tc}`, type: 'text' });
+        }
+        store.registrarSeguimientoEnviado(phone, paso);
+        continue;
+      }
+
       // Moldes con aporte voluntario: ya tiene el pack; solo 2 recordatorios (2 h y 18 h), sin precio ni plantilla
       if (aporte.esAporte(actual, phone)) {
         store.saveLead(phone, { step: `SEGUIMIENTO_${paso}` });

@@ -1693,7 +1693,7 @@ function prometeNoEscribir(texto) {
 function esTextoSinTema(texto) {
   const n = normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!n) return true;
-  return /^((hola+|holi|buen[oa]s?|dias?|tardes?|noches?|si|claro|ok|okay|vale|listo|dale|bien|gracias|muchas|por favor|porfa|porfavor|me|estoy|interesa|intereso|interesad[oa]|interesa(ria)?|gustaria|quiero|quisiera|deseo|necesito|mas|saber|conocer|recibir|informacion|info|informes|del|el|la|sobre|de|eso|esto|anuncio|y|a|que tal|como (esta|estas|estan)|precio|cuanto|vale|cuesta)( |$))+$/.test(n);
+  return /^((hola+|holi|buen[oa]s?|dias?|tardes?|noches?|si|claro|ok|okay|vale|listo|dale|bien|gracias|muchas|por favor|porfa|porfavor|me|estoy|interesa|intereso|interesad[oa]|interesa(ria)?|gustaria|quiero|quisiera|deseo|necesito|mas|saber|conocer|recibir|conseguir|obtener|informacion|info|informes|del|el|la|sobre|de|eso|esto|anuncio|y|a|que tal|como (esta|estas|estan)|precio|cuanto|vale|cuesta)( |$))+$/.test(n);
 }
 
 // La IA ofrece la muestra ("¿Te envío gratis un patrón completo?") o dice que ya envió un archivo

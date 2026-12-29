@@ -104,7 +104,20 @@ function porNombre(texto, pais = null) {
     for (const w of palabras.map(raiz)) if (w.length >= 3 && [...suyas].some((s) => s === w || (w.length >= 5 && s.length >= 5 && (s.startsWith(w) || w.startsWith(s))))) n++;
     if (n > max) { max = n; mejor = g; empate = false; } else if (n && n === max) empate = true;
   }
-  return max && !empate ? mejor : null;
+  if (max) return !empate ? mejor : null;
+  // 29-dic: con un error de dedo ("quiero vender empanafa"). Solo contra los nombres cortos de arriba y con una letra de diferencia:
+  // comparar con los títulos confundía "congelador" con "congeladas"
+  const { parecida } = require('../cambioProducto');
+  const cerca = new Set();
+  for (const w of palabras) if (w.length >= 7) for (const [k, slug] of Object.entries(ALIAS)) {
+    for (const x of new Set([k, raiz(k)])) if (x.length >= 7 && x[0] === w[0] && Math.abs(x.length - w.length) <= 1 && parecida(w.slice(0, 8), x.slice(0, 8))) cerca.add(slug);
+  }
+  return cerca.size === 1 ? guias.find((x) => cerca.has(x.base || x.slug)) || null : null;
+}
+// 29-dic: "Empanadas" llevaba a Comida Callejera (la nombra entre sus palabras clave). Va a la guía de Empanadas, salvo que hable de la calle o de otras frituras
+function soloEmpanadas(texto) {
+  const t = normal(texto).join(' ');
+  return /\bempanadas?\b/.test(t) && !/\b(callejer\w*|calle|salchipapas?|perros?|chuzos?|hamburguesas?|arepas?|comidas? rapidas?|visita|sanidad|saneamiento|secretaria)\b/.test(t) ? lista().find((g) => g.slug === 'empanadas-negocio') || null : null;
 }
 
 function ruta(slug, archivo) {
@@ -134,4 +147,4 @@ function tamano(g) {
   return p && f ? `${p} con ${f}` : p || f;
 }
 
-module.exports = { temas, ALIAS, DIR, ARCHIVOS, lista, listaTodas, edicion, get, porAnuncio, porTexto, porNombre, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };
+module.exports = { temas, ALIAS, DIR, ARCHIVOS, lista, listaTodas, edicion, get, porAnuncio, porTexto, porNombre, soloEmpanadas, ruta, existe, guardarArchivo, precio, precioDescuento, tamano, limpiarCache };

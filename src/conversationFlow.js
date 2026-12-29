@@ -144,7 +144,23 @@ class ConversationFlow {
     intentar(0);
   }
 
+  // La pausa la puso el bot (no una persona) y el texto nombra un producto
+  yaAclaro(phone, texto) {
+    const lead = store.getLead(phone) || {};
+    if (!lead.productoSinAclarar || lead.productoFijado || lead.optOut || lead.status === 'PAGADO' || store.comprobantePendiente(phone) || !String(texto).trim()) return false;
+    const ult = [...((store.obtenerConversacion(phone) || {}).messages || [])].reverse().find((m) => m.from !== 'cliente');
+    if (!ult || ult.from !== 'bot' || !/En un momento una persona del equipo te escribe/.test(ult.text || '')) return false;
+    const pais = internacional.paisConGuias(phone);
+    if (!pais && internacional.activo() && internacional.pais(phone)) return false;
+    return productCatalog.identificarProducto(phone, String(texto).toLowerCase(), null, { ...lead, producto: null }).metodo !== 'DEFAULT' || !!require('./guias/catalogo').porNombre(texto, pais);
+  }
+
   async _handleIncomingMessage(phone, message) {
+    // 29-dic: el bot se puso en pausa solo porque no sabía qué anuncio vio, y ahora el cliente dice qué busca ("Quiero vender empanada"): sigue atendiendo
+    if (message.type === 'text' && store.isPaused(phone) && this.yaAclaro(phone, (message.text && message.text.body) || '')) {
+      store.setPaused(phone, false);
+      store.saveLead(phone, { esperaProducto: true, productoSinAclarar: false, productoFijado: false, metodoDeteccion: 'DEFAULT', pitchPendiente: true, step: 'INICIO' });
+    }
     // Si el bot está pausado por el operador humano, no responde automáticamente
     if (store.isPaused(phone)) {
       console.log(`[FLOW] Chat ${phone} está pausado por operador humano. Bot en silencio.`);
@@ -667,8 +683,8 @@ class ConversationFlow {
     // 16-dic: también si vuelve días después con el mismo texto genérico y sin anuncio (antes del 15-dic esos chats quedaron en Moldes)
     const msgsCliente = (conv?.messages || []).filter(m => m.from === 'cliente');
     const previo = msgsCliente.length >= 2 ? msgsCliente[msgsCliente.length - 2] : null;
-    const vuelveGenerico = !lead.esperaProducto && botMessages.length > 0 && !(message && message.referral)
-      && /^(hola\W*)?(buen[oa]s\W*\w*\W*)?(quiero|quisiera|deseo|me gustaria|necesito)\s+(mas\s+)?informacion\W*$/.test(ventas.normalizar(text))
+    const vuelveGenerico = (!lead.esperaProducto || (lead.preguntasProducto || 0) >= 2) && botMessages.length > 0 && !(message && message.referral)
+      && /^(hola\W*)?(buen[oa]s\W*\w*\W*)?(quiero|quisiera|deseo|me gustaria|necesito)\s+((conseguir|obtener|recibir|tener)\s+)?(mas\s+)?informacion(\s+sobre\s+(esto|eso))?\W*$/.test(ventas.normalizar(text))
       && previo && (Date.now() - (previo.timestamp || 0)) > 12 * 3600e3;
     // (después del primer mensaje el método pasa a LEAD_HISTORY: se reconoce por Moldes sin ningún anuncio registrado)
     const moldesSinAnuncio = lead.producto === 'moldes' && !lead.adId && !lead.referral;

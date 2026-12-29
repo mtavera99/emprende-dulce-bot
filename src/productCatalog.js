@@ -458,7 +458,8 @@ function identificar(phone, text = '', message = null, lead = null) {
   if (paletas) return { producto: 'guias', guia: paletas.slug, metodo: 'TEXT_KEYWORD_GUIAS' };
 
   // 2b. Una guía nombrada en el texto ("guía de gallinas ponedoras")
-  const guiaTexto = t && guias.porTexto(t);
+  let guiaTexto = t && guias.porTexto(t);
+  if (guiaTexto && guiaTexto.slug === 'comida-callejera') guiaTexto = guias.soloEmpanadas(t) || guiaTexto;
   if (guiaTexto) {
     console.log(`[CATALOG] ✅ Guía detectada por palabras clave: ${guiaTexto.slug}`);
     return { producto: 'guias', guia: guiaTexto.slug, metodo: 'TEXT_KEYWORD_GUIAS' };

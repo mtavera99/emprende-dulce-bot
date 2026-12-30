@@ -1358,6 +1358,14 @@ function esPedidoPago(texto) {
 
 // La última pregunta del bot fue si le pasa los datos de pago ("¿Te los envío de una vez?", "¿Te paso los datos?")
 // Lo último que se le preguntó fue si quiere la muestra gratis (presentación o seguimientos)
+// ¿Lo último que se nombra es la muestra, y no los datos de pago? Con pronombre ("¿Te la envío?") basta que la nombre; sin pregunta tiene que ser "si gusta, le comparto la muestra"
+function ofertaMuestra(texto, conPregunta) {
+  const f = String(texto || '').split(/[.!?\n]+/).map(normalizar).filter((x) => /[a-z]/.test(x));
+  const i = f.map((x) => /\bmuestra\b/.test(x)).lastIndexOf(true);
+  if (i < 0 || i < f.length - 2 || f.slice(i).some((x) => /\b(datos|cuentas?|link|transf\w+|comprobante|captura)\b/.test(x))) return false;
+  if (/\b(ya|arriba)\b.*\bmuestra\b|\bmuestra\b.*\b(arriba|que te (envie|mande)|que le (envie|mande))\b/.test(f[i])) return false;
+  return conPregunta || /\bsi (gustas?|quieres?|desea[s]?|prefieres?|te sirve|le sirve|te parece|le parece)\b.{0,25}\b(te|le) (envio|mando|comparto|paso|dejo) (primero |antes )?(la|una) muestra\b/.test(f[i]);
+}
 function ofrecioMuestraGratis(texto) {
   const tx = String(texto || '');
   if (/te paso los datos|Responde \*1\* o \*2\*/i.test(tx)) return false;
@@ -1365,6 +1373,9 @@ function ofrecioMuestraGratis(texto) {
   // 28-dic: la IA lo pregunta con otras palabras ("¿Quiere ver primero la muestra gratis en PDF, o le cuento más?"). Si la misma pregunta
   // también ofrece comprar o los datos de pago, el "sí" no es solo para la muestra
   const q = normalizar((tx.match(/¿[^¿?]*\?/g) || []).pop() || '');
+  // 29-dic: "Te mando la muestra gratis… ¿Te la envío?" / "Con la muestra puede comparar. ¿Se la comparto?" / "Si gusta, le comparto la muestra gratis." sin pregunta después
+  if (/^(quieres que |quiere que )?(te|se|le) (la|las) (envio|envie|mando|mande|comparto|comparta|paso|pase|dejo|deje)( ahora| por aqui| por este chat| gratis)?$/.test(q.replace(/[^a-z ]/g, '').trim())) return ofertaMuestra(tx.slice(0, tx.lastIndexOf('¿')), true);
+  if (!q && ofertaMuestra(tx, false)) return true;
   return /\bmuestra\b/.test(q) && /\b(ver|verla|revisar\w*|mirar\w*|echar\w*|envi\w+|mand\w+|compart\w+|pas[oe]\w*|prefier\w+|gustaria|quier\w+|arm\w+|gener\w+)\b/.test(q) &&
     !/\b(datos|pag\w+|compr\w+|llev\w+|aprovech\w+|adquir\w+|pesos|mxn|cuentas?|link|enlace|complet[ao]|pudiste|pudo|viste|vio|llego|abrio|pareci\w*)\b|\$/.test(q);
 }
@@ -1709,6 +1720,8 @@ function frasesDe(texto) {
 // 24-dic: la IA describe la muestra como si ya estuviera en el chat ("Si no te aparece aquí, escribe MUESTRA"). Solo se usa si no se ha enviado
 function iaCreeMuestraEnviada(texto) {
   const n = normalizar(texto);
+  // 29-dic: "¡Va! La muestra gratis es un PDF con la portada…; revísala con calma" y el PDF nunca salió
+  if (/\bmuestra\b[^?]{0,140}\b(revisala|revisela|mirala|mirela|leela|leala|echale un vistazo|echele un vistazo)\b/.test(n) && !/\bmuestra\b[^?]*\?/.test(n) && !/\b(escribe|escriba|escribeme|responde|responda|si (quieres?|gustas?|deseas?))\b[^.!]{0,40}\bmuestra\b/.test(n)) return true;
   return /\b(muestra|pdf|primeras fichas)\b/.test(n) && /\bsi no (te|le|la|lo) (aparece|aparecio|llega|llego|sale|salio|ves|ve)\b/.test(n);
 }
 

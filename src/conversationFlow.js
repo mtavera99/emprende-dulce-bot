@@ -1079,7 +1079,8 @@ class ConversationFlow {
       return;
     }
     // 26-dic: "Si por fa" a "¿Quieres ver antes unas páginas?" es para la muestra (antes la IA mandaba las cuentas)
-    if (pitchYaEnviado && !lead.muestraEnviada && lead.step !== 'DATOS_PAGO_ENVIADOS' && lead.status !== 'ESPERA_PAGO' && !store.comprobantePendiente(phone)
+    // 29-dic: también si ya tenía las cuentas: manda lo último que se le ofreció
+    if (pitchYaEnviado && !lead.muestraEnviada && !store.comprobantePendiente(phone)
       && ultBot && ventas.ofrecioMuestraGratis(ultBot.text) && ventas.aceptaMuestra(text)) return await this.enviarMuestra(phone, producto);
     const ofrecioDatos = lead.step === 'DATOS_OFRECIDOS' || (ultBot && ventas.ofreceDatosPago(ultBot.text || ''));
     if (pitchYaEnviado && ofrecioDatos && ventas.aceptaDatosPago(text)) return await this.sendPaymentDetails(phone, settings, ventas.precioDe(lead));
@@ -1849,7 +1850,7 @@ Sofía:`;
       if (!conLink && internacional.pideCuentaMx(text)) return await this.enviarLinkGuiaIntl(phone);
     }
     // 27-dic: "Sí" a "¿Quieres ver primero una muestra gratis?" es para la muestra (antes salía el link de pago)
-    if (!lead.muestraEnviada && lead.status !== 'ESPERA_PAGO' && ventas.ofrecioMuestraGratis((this.ultimoDelBot(phone) || {}).text || '') && ventas.aceptaMuestra(text)) return await this.enviarMuestraGuia(phone);
+    if (!lead.muestraEnviada && ventas.ofrecioMuestraGratis((this.ultimoDelBot(phone) || {}).text || '') && ventas.aceptaMuestra(text)) return await this.enviarMuestraGuia(phone);
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
     if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');

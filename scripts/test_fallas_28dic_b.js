@@ -33,5 +33,19 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
     const p = await nuevo(); check(/whop|\/ox\/|CLABE|Nequi/.test(await t(p, 'La quiero comprar, pásame los datos de pago')), `${pais}: pedir los datos sigue mandando las cuentas`);
     check(/whop|\/ox\/|CLABE|Nequi/.test(await (async () => { const q = tel + '90'; await t(q, '¡Hola! Quiero más información', ref); store.saveLead(q, { muestraEnviada: true }); return t(q, 'Quiero comprar'); })()), `${pais}: comprar sigue igual`);
   }
+  // 29-dic: la pregunta no repite "muestra" ("¿Te la envío?") o la IA la describe y no la manda
+  const O29 = ['La guía te sirve para prepararte desde antes. Si gustas, te mando la muestra gratis para que la revises con calma. ¿Te la envío?', 'La guía no trae NIV confidenciales por marca. Con la muestra gratis puede comparar sin pagar 🚗 ¿Se la comparto?', 'Lo más cercano es la Unidad 3. Si gusta, le comparto la muestra gratis para que lo confirme.'];
+  for (const x of O29) check(v.ofrecioMuestraGratis(x), 'ofrece la muestra: ' + x.slice(-60));
+  for (const x of ['Ya te envié la muestra. ¿Te la envío otra vez con los datos de pago?', 'La muestra está arriba 👆 Son $149 MXN. Pagas por transferencia. ¿Te la envío?', 'Si gustas te paso los datos de pago.', 'Revisa la muestra y me cuentas.', 'La guía completa cuesta $149. ¿Te la envío?']) check(!v.ofrecioMuestraGratis(x), 'no es la muestra: ' + x.slice(-60));
+  const DESC = '¡Va! 🎁 La muestra gratis es un PDF con la portada y las primeras fichas, para que veas cómo viene explicada la guía. Revísala con calma y me cuentas qué te parece.';
+  check(v.iaCreeMuestraEnviada(DESC) && !v.iaCreeMuestraEnviada('La muestra es un PDF con las primeras fichas. ¿Te la envío?'), 'reconoce cuando la IA la describe sin mandarla');
+  for (const [ref, pais, tel] of [['111', 'México', '52155000004'], ['222', 'Colombia', '57300555004']]) {
+    let i = 0; const nuevo = async (ia, extra) => { const p = tel + String(10 + i++).slice(-2); await t(p, '¡Hola! Quiero más información', ref); store.saveLead(p, { muestraEnviada: false, step: 'PITCH_ENVIADO', ...(extra || {}) }); store.agregarMensaje(p, { from: 'bot', text: ia, type: 'text' }); return p; };
+    const bien = (r) => /doc .*muestra/.test(r) && !/CLABE|Nequi|whop|\/ox\//.test(r.replace(/^doc.*$/m, ''));
+    for (const [ia, x] of [[O29[0], 'si está bien'], [O29[1], 'Okey'], [O29[2], 'Ok']]) check(bien(await t(await nuevo(ia), x)), `${pais}: "${x}" → muestra, no cuentas`);
+    check(bien(await t(await nuevo(O29[1], { step: 'DATOS_PAGO_ENVIADOS', status: 'ESPERA_PAGO' }), 'Okey')), `${pais}: ya tenía las cuentas y acepta la muestra → muestra`);
+    global.RIA = DESC; check(/doc .*muestra/.test(await t(await nuevo('¿Tienes alguna duda del material?'), 'Tengo una inquietud sobre el material de la unidad cuatro')), `${pais}: la IA la describe → sale el PDF`);
+    check(!/doc .*muestra/.test(await t(await nuevo('Tu pago es de $149. ¿Te paso los datos?'), 'Si')), `${pais}: "Si" a los datos no manda la muestra`);
+  }
   di(`\n${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);
 })();

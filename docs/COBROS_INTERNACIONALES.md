@@ -203,3 +203,20 @@ También tenemos: Contabilidad del transporte (26), Ventilación mecánica (32, 
 - **Yape con un botón (`src/yapePagina.js`, PUBLICADO el 29-dic, aprobado por el dueño):** `/yp/<token>`; el cliente toca el botón, sale "Abrir Yape" y aprueba en su app. No llena correo ni dirección. Probado en producción: Whop creó el pago y abrió Yape. **Solo sirve desde el celular que tiene la app** (en computador da error). Falta un pago real. Usa el mismo correo del panel que OXXO. Ver `GET /api/yape-pagos`; prueba sin cliente `POST /api/yape-prueba?guia=&pen=`; `node scripts/test_peru.js` (41 comprobaciones).
 - **Nuestro cobro (publicado el 29-dic):** S/ 22,90, tachado 39, último seguimiento 17,90, todo por el link de Whop en soles.
 - Fuentes: https://docs.whop.com/payments-and-billing/local-payment-methods.md · https://docs.whop.com/payments-and-billing/fees/regional-fees.md · https://www.yape.com.pe/terminos-y-condiciones/yape-persona · https://orientacion.sunat.gob.pe/igv-servicios-digitales
+
+## Qué país sigue, Estados Unidos y Europa (30-dic-2026, pedido del dueño; nada encendido)
+**AprendIA hoy** (Biblioteca de anuncios, búsqueda exacta "aprendia.shop"): México ~1.800, Perú ~1.600, **Venezuela ~810, Bolivia ~760**, Colombia ~570. Mundo ~5.600: esos 5 países suman casi todo. **0 anuncios** en Estados Unidos, España, Italia, Argentina, Chile, Ecuador y Guatemala (podría anunciar con otro dominio; no se encontró).
+- **Venezuela y Bolivia:** el problema es cobrar. Whop bloquea Venezuela y no tiene medios de Bolivia; el QR boliviano sale de una cuenta en un banco de allá.
+- **España, otros sí venden:** "guía visual" ~1.900 anuncios (EE. UU. ~700). Muchos apuntan a varios países a la vez. Uno dirigido solo a España ("Psicología en Mapas", 220 fichas en PDF) lleva desde el 26-oct y alcanzó 51.890 personas; lo vende a ~US$17 en página, con tarjeta. No se ven sus ventas.
+- **Littio Europa:** IBAN, 2,99 euros por pago, 1 a 3 días hábiles, y **no acepta transferencias de terceros** ([ayuda](https://intercom.help/littio/es/articles/10552281-como-solicito-los-datos-de-mi-cuenta-europa)). No sirve para cobrarle a clientes. La de EE. UU. cobra US$2,99 por pago.
+- **Whop en España:** tarjeta, transferencia europea (1 % + US$0,30) y PayPal; no aparece Bizum. Chile: Webpay 4,9 % + US$0,30. Argentina: MODO y Rapipago. Ecuador: solo globales.
+- **IVA:** a consumidores de la UE se les cobra desde la primera venta (España 21 %). Falta confirmar si Whop lo declara por nosotros.
+- **Costo real nuestro en diciembre (CPM / chat):** Colombia 7.241 / 674, México 7.371 / 531, Perú 7.249 / 777, Ecuador 8.329 / 1.108, Chile 12.478 / 632 (9 chats).
+
+| Estimado, sin probar | CPM publicado | Chat | Precio | Cierre para empatar |
+| :-- | --: | --: | --: | --: |
+| España | US$5,5-8 | 1.800-2.600 | US$17 | 4-6 % (con el IVA descontado) |
+| EE. UU. en español | US$16-21 | 5.100-6.700 | US$24,99 | 6-8 % |
+
+Colombia cierra ~3 % y México ~5 %. CPM: [Adligator](https://adligator.com/blog/meta-ads-cpm-by-country-benchmarks). Leer una prueba de ~30 chats costaría ~65.000 pesos en España y ~180.000 en EE. UU.
+**Propuesta:** Perú primero; después una prueba pequeña en España antes que en EE. UU., con edición propia. Bolivia y Venezuela solo si aparece cómo cobrar.

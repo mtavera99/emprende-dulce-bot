@@ -135,6 +135,10 @@ const espera = () => new Promise((r) => setTimeout(r, 5));
   await espera(); lectura = valido(); t = await nuevo(p, img()); check(/\/acceso\//.test(t) && deP(p).length === 1, 'y después, con su ticket bueno, recibe la guía', t); store.descartarPedido(deP(p)[0].id);
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); v0 = hoy().ventas; lectura = ticket({ monto: 17, solo_comision: true }); t = await nuevo(p, img());
   check(!deP(p).length && hoy().ventas === v0 && /comisión/.test(t) && !/\/acceso\//.test(t), 'con el link enviado, un ticket que solo trae la comisión tampoco cuenta', t);
+  await espera(); { const q = await cliente(); const vq = hoy().ventas; lectura = valido({ monto: 477.76 }); const tq = await nuevo(q, img());
+    check(!deP(q).length && hoy().ventas === vq && /ticket completo/.test(tq), 'D LOCAL por otro valor y sin haberle dado el código: es de otra compra, no cuenta', tq);
+    await espera(); const q2 = await cliente(); await nuevo(q2, btn('intl_guia')); lectura = valido({ monto: 477.76 }); const t2 = await nuevo(q2, img());
+    check(!deP(q2).length && !/\/acceso\//.test(t2), 'con el link enviado, un pago de otro valor tampoco cuenta', t2); }
   await espera(); lectura = valido({ solo_comision: false }); t = await nuevo(p, img()); check(/\/acceso\//.test(t), 'manda después el ticket del pago: se entrega', t); store.descartarPedido(deP(p)[0].id);
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img()); lectura = ticket({ monto: 17, solo_comision: true }); t = await nuevo(p, img());
   check(deP(p).length === 1 && deP(p)[0].montoMxn === 149 && /ya quedó anotado/.test(t), 'si el pago ya estaba anotado, la foto de la comisión no lo cambia', t); store.descartarPedido(deP(p)[0].id);

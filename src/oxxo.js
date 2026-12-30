@@ -49,10 +49,12 @@ function dudas(j, { precio, phone, ahora = Date.now() }) {
 
 // 29-dic: un ticket que solo mostraba la comisión de $17, de un cliente que nunca recibió el código, contó como venta de $500 (el billete con que pagó).
 // ¿El ticket no es un pago nuestro? Solo trae la comisión, o el cliente no tenía cómo pagarnos y el cobro no es de D LOCAL. Ese no se anota: se le pregunta.
-function ajeno(j, phone) {
+function ajeno(j, phone, precio = 0) {
   if (j.solo_comision === true) return 'comision';
-  const nuestro = /d\W*local/i.test(String(j.beneficiario || '')) || codigoDado(phone, String(j.referencia || ''));
-  return !(store.getLead(phone) || {}).intlLinkAt && !nuestro ? 'sin_link' : null;
+  if (codigoDado(phone, String(j.referencia || ''))) return null;
+  // 30-dic: D LOCAL cobra para muchos comercios. Un pago de otro valor (más que la guía) sin nuestro código es de otra compra.
+  if (precio && Number(j.monto) > precio + 2) return 'otro_valor';
+  return !(store.getLead(phone) || {}).intlLinkAt && !/d\W*local/i.test(String(j.beneficiario || '')) ? 'sin_link' : null;
 }
 // Queda el aviso a una persona. A la segunda foto ya no se le pide lo mismo.
 function preguntarTicket(phone, motivo) {

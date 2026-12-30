@@ -183,6 +183,8 @@ Perú: leídos 1.230, todos con botón de WhatsApp; 311 guías, 109 con 60 días
 | 12 | Lean construction | 10 | 90 | no |
 | 13 | Geomecánica | 7 | 84 | no |
 
+**29-dic, 7:39 p. m. (segunda lectura, ~1.600 anuncios, leídos 870, 288 guías):** siguen arriba Planta concentradora (1 · 91 días · 8 anuncios), Transferencias municipales (5 · 84 · 3) y Lean construction (11 · 90 · 9). El dueño pidió esas tres: tanda `pe1-29dic` encargada a la fábrica, EN PAUSA al terminar. "Transferencias" es sobre canon, FONCOMUN y presupuesto, no sobre el cambio de alcaldes. Las siguientes candidatas: Pruebas metalúrgicas (9 · 89 · 10) y Geomecánica (12 · 84 · 7).
+
 También tenemos: Contabilidad del transporte (26), Ventilación mecánica (32, 75 días), Identificación vehicular (43, edición México), Forestal (95), Diseño vial (96), Ingeniería económica (110), Seguridad privada (150), Calderas (204, 98 días, edición México) y DJ (244, 91 días). El puesto y los días no son ventas.
 
 **Cobro:**

@@ -127,6 +127,18 @@ const espera = () => new Promise((r) => setTimeout(r, 5));
   z = await conCodigo({ referencia: '871017099999902701100000149001', fecha: malAnio(bien) }); check(!z.e && /la fecha del ticket/.test(z.d), 'con otro código, el año sí lo frena', JSON.stringify(z));
   z = await conCodigo({ referencia: DADO, fecha: '02/11/2024 10:00' }); check(!z.e && /la fecha del ticket/.test(z.d), 'si el día y el mes tampoco cuadran, espera', JSON.stringify(z));
 
+  console.log('5c) Ticket que no es un pago nuestro (29-dic)');
+  await espera(); p = await cliente(); let v0 = hoy().ventas; lectura = ticket({ monto: 500, referencia: '5498857' }); t = await nuevo(p, img());
+  check(!deP(p).length && hoy().ventas === v0 && /ticket completo/.test(t) && /a qué cuenta/.test(t) && store.getLead(p).pidePersona, 'nunca recibió el código y no es de D LOCAL: no cuenta, se le pregunta y queda el aviso', t);
+  t = await nuevo(p, img()); check(!deP(p).length && /Una persona revisa/.test(t) && !/COMPRAR/.test(t), 'segunda foto igual: no se le repite la pregunta', t);
+  t = await nuevo(p, txt('COMPRAR')); check(/CLABE/.test(t), '"COMPRAR": recibe los datos de pago', t);
+  await espera(); lectura = valido(); t = await nuevo(p, img()); check(/\/acceso\//.test(t) && deP(p).length === 1, 'y después, con su ticket bueno, recibe la guía', t); store.descartarPedido(deP(p)[0].id);
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); v0 = hoy().ventas; lectura = ticket({ monto: 17, solo_comision: true }); t = await nuevo(p, img());
+  check(!deP(p).length && hoy().ventas === v0 && /comisión/.test(t) && !/\/acceso\//.test(t), 'con el link enviado, un ticket que solo trae la comisión tampoco cuenta', t);
+  await espera(); lectura = valido({ solo_comision: false }); t = await nuevo(p, img()); check(/\/acceso\//.test(t), 'manda después el ticket del pago: se entrega', t); store.descartarPedido(deP(p)[0].id);
+  await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img()); lectura = ticket({ monto: 17, solo_comision: true }); t = await nuevo(p, img());
+  check(deP(p).length === 1 && deP(p)[0].montoMxn === 149 && /ya quedó anotado/.test(t), 'si el pago ya estaba anotado, la foto de la comisión no lo cambia', t); store.descartarPedido(deP(p)[0].id);
+
   console.log('6) Panel');
   await espera(); p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ticket(); await nuevo(p, img());
   const h = panel.render('', {});

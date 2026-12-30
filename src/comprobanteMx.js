@@ -31,15 +31,16 @@ function titularCuadra(beneficiario, titular) {
 
 const PROMPT = `Eres un auditor de pagos en México (SPEI, BBVA, Banamex, Santander, Banorte, Nu, Mercado Pago, Spin, tickets de OXXO).
 Analiza la imagen y responde ÚNICAMENTE un JSON estricto con:
-{"es_comprobante": boolean, "tipo": "transferencia" | "ticket_oxxo" | "tarjeta" | "otro", "banco": string, "monto": number, "cuenta_destino": string, "beneficiario": string, "ordenante": string, "referencia": string, "fecha": string, "estado": "exitosa" | "pendiente" | "rechazada" | "no_se_ve"}
+{"es_comprobante": boolean, "tipo": "transferencia" | "ticket_oxxo" | "tarjeta" | "otro", "banco": string, "monto": number, "cuenta_destino": string, "beneficiario": string, "ordenante": string, "referencia": string, "fecha": string, "estado": "exitosa" | "pendiente" | "rechazada" | "no_se_ve", "solo_comision": boolean}
 Reglas:
 1. "es_comprobante": true solo si se ve el comprobante de una transferencia, un depósito o un pago. Una foto cualquiera, un anuncio o la pantalla antes de confirmar el envío: false.
 2. "tipo": "ticket_oxxo" si es un recibo de caja o una referencia de OXXO; "tarjeta" si es un pago con tarjeta o en una página de pago.
-3. "monto": lo transferido en pesos mexicanos, sin la comisión (149 si dice $149.00).
+3. "monto": lo transferido en pesos mexicanos, sin la comisión (149 si dice $149.00). En un ticket de caja, "Efectivo", "Pago" y "Cambio" son el billete que entregó y la vuelta: nunca son el monto; usa el valor del depósito o servicio pagado, o el Total.
 4. "cuenta_destino": los dígitos visibles de la cuenta, CLABE o tarjeta que RECIBE (si está enmascarada, solo los que se ven). Si no se ve, "".
 5. "beneficiario": nombre de quien recibe. "ordenante": nombre de quien envía. Si no se ve, "".
 6. "referencia": la clave de rastreo; si no está, el folio o número de operación.
 7. "estado": "pendiente" si dice en proceso, programada o por confirmar. En un ticket_oxxo: "exitosa" solo si es el recibo de la caja con el pago ya hecho (dice pagada, trae hora y cajero o folio); "pendiente" si es apenas la referencia o el código de barras para ir a pagar.
+8. "solo_comision": true si en el ticket_oxxo lo único cobrado es una comisión (el Total es la comisión) y no aparece el depósito o servicio pagado. En los demás casos, false.
 No inventes nada.`;
 
 // null = no se pudo leer

@@ -603,6 +603,8 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   // Ticket de OXXO ya pagado: cuenta como venta pendiente de acreditación. La referencia sin pagar no cuenta.
   if (j && j.es_comprobante && j.tipo === 'ticket_oxxo') {
     if (j.estado === 'pendiente' || j.estado === 'rechazada') return anotado ? oxxo.textoRecibido(anotado.montoMxn) : null;
+    const ajeno = oxxo.ajeno(j, phone);
+    if (ajeno) return anotado ? oxxo.textoRecibido(anotado.montoMxn) : oxxo.preguntarTicket(phone, ajeno);
     const mxn = Number(j.monto) || precio;
     const d = oxxo.dudas(j, { precio, phone });
     const ped = oxxo.registrar(phone, { guia: g.slug, mxn, montoUsd: +(mxn / PAISES['52'].porUsd).toFixed(2), url, referencia: String(j.referencia || '').slice(0, 40) || null, nota: d.join(' · ') });

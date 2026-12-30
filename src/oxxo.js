@@ -47,6 +47,21 @@ function dudas(j, { precio, phone, ahora = Date.now() }) {
   return d;
 }
 
+// 29-dic: un ticket que solo mostraba la comisión de $17, de un cliente que nunca recibió el código, contó como venta de $500 (el billete con que pagó).
+// ¿El ticket no es un pago nuestro? Solo trae la comisión, o el cliente no tenía cómo pagarnos y el cobro no es de D LOCAL. Ese no se anota: se le pregunta.
+function ajeno(j, phone) {
+  if (j.solo_comision === true) return 'comision';
+  const nuestro = /d\W*local/i.test(String(j.beneficiario || '')) || codigoDado(phone, String(j.referencia || ''));
+  return !(store.getLead(phone) || {}).intlLinkAt && !nuestro ? 'sin_link' : null;
+}
+// Queda el aviso a una persona. A la segunda foto ya no se le pide lo mismo.
+function preguntarTicket(phone, motivo) {
+  const otra = (store.getLead(phone) || {}).ticketAjenoAt || store.pedidosDeTelefono(phone).some((o) => o.paymentMethod === 'OXXO' && o.status === 'DESCARTADO');
+  store.saveLead(phone, { ticketAjenoAt: Date.now(), pidePersona: Date.now() });
+  if (otra) return 'Recibí tu foto 🙌 Una persona revisa tu ticket y te responde por aquí. Si tienes el comprobante completo del pago, guárdalo.';
+  return `Recibí la foto de tu ticket 🙌 ${motivo === 'comision' ? 'Ahí solo alcanzo a ver el cobro de la *comisión*, no el pago de la guía.' : 'No alcanzo a ver que sea el pago de la guía.'}\n\n¿Me mandas la foto del *ticket completo* y me dices a qué cuenta o número lo pagaste? Así lo revisamos.\n\nSi todavía no has pagado la guía, responde *COMPRAR* y te paso los datos.`;
+}
+
 // Anota el pago. Otra foto del mismo ticket solo actualiza el pedido.
 function registrar(phone, { guia, mxn, montoUsd, url = null, referencia = null, pagadoAt = Date.now(), nota = '', entregado = false }) {
   const datos = { amount: Math.round(montoUsd * TASA_COP()), montoMxn: mxn, montoUsd, ...(url ? { comprobanteUrl: url } : {}), ...(referencia ? { ticket: referencia } : {}),
@@ -83,4 +98,4 @@ async function entregarYa(pedido, flow) {
 
 const textoRecibido = (mxn) => `¡Recibí tu ticket de *OXXO* por *$${mxn} MXN*! 🙌 Tu pago ya quedó anotado.\n\nOXXO nos avisa con algo de retraso, normalmente en 1 día hábil. Apenas se acredite, tu guía en PDF te llega sola a este chat. Guarda tu ticket; no tienes que enviar nada más.`;
 
-module.exports = { dudas, ESTADO, lista, de, registrar, acreditar, entregarYa, textoRecibido };
+module.exports = { ajeno, preguntarTicket, dudas, ESTADO, lista, de, registrar, acreditar, entregarYa, textoRecibido };

@@ -1816,7 +1816,7 @@ Sofía:`;
     if (cuentaMx && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && internacional.pideTitular(text)) {
       return await this.decir(phone, internacional.textoTitular(gi, internacional.precioGuia(gi, lead, phone)));
     }
-    if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
+    if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|ok[iy]|okeo|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
       return await this.decir(phone, lead.intlPasos === 'oxxo' ? '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.' : '¡Perfecto! 🙌 Quedo pendiente: cuando pagues, mándame aquí la captura o la foto del ticket.');
     }
     // 29-dic, Perú: "¿cuál es tu Yape?", "pásame tu número de cuenta", "¿aceptan Plin?": va el link con los pasos. Si se enreda, lo ayuda una persona
@@ -1860,7 +1860,7 @@ Sofía:`;
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
     // 30-dic, Perú: "Ya" a "¿Te paso los datos de pago?" es un sí (a "¿pudiste pagar?" no: ahí puede ser que ya pagó)
     if (ventas.esYaSi(text) && internacional.enPen(gi, phone) && !store.comprobantePendiente(phone) && !/¿Pudiste (hacer|abrir|pagar)/i.test(ultBot) && (ventas.ofreceDatosPago(ultBot) || /responde \*s[ií]\* y te env[ií]o|¿Te paso (los datos|tu link)/i.test(ultBot))) return await this.enviarLinkGuiaIntl(phone);
-    if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
+    if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|ok[iy]|okeo|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');
   }
 

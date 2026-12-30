@@ -70,5 +70,13 @@ const sale = async (p, ms) => { const i = env.length, D = Date.now; Date.now = (
   }
   p = pe(); await t(p, 'hola', '13'); r = await t(p, 'En la tarde te yapeo'); check(/whop\.com|\/yp\//.test(r) && store.getLead(p).pagoPospuesto, 'si aún no tenía el link, se le manda y queda anotado', r);
   check(await sale(p, 16 * 60e3) === 0, 'y tampoco se le insiste');
+  console.log('3. "Oki" es "ok"');
+  const adios = 'Muchas gracias a ti, un abrazo y que estés muy bien. Quedo a la orden por acá si algún día necesitas algo.';
+  for (const x of ['Oki', 'oky', 'Okeo', 'Oki gracias']) check(v.esOkDeCierre(x, adios) && v.esAcuse(x), `cierra la charla: ${x}`);
+  check(v.esAfirmacion('Oki') && !v.esOkDeCierre('Oki', '¿Te paso los datos de pago?'), '"Oki" a "¿Te paso los datos de pago?" sigue siendo un sí');
+  for (const [num, ad] of [[co, '11'], [mx, '12'], [pe, '13']]) {
+    p = num(); await t(p, 'hola', ad); store.agregarMensaje(p, { from: 'bot', text: adios, type: 'text' }); r = await t(p, 'Oki'); check(r === '', '"Oki" a la despedida: no manda cuentas ni link', r);
+    store.agregarMensaje(p, { from: 'bot', text: '¿Te paso los datos de pago?', type: 'text' }); r = await t(p, 'Oki'); check(/Nequi|whop\.com|\/yp\//.test(r), '"Oki" a los datos de pago: los manda', r);
+  }
   console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.log('ERROR', e.stack); process.exit(1); });

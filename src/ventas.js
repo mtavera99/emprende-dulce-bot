@@ -1214,7 +1214,7 @@ function normalizar(t) {
   return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s?¿]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const PALABRAS_SI = new Set(('si sii siii claro dale de una bueno listo ok oka okey okay okis vale hagale perfecto excelente super va yes ' +
+const PALABRAS_SI = new Set(('si sii siii claro dale de una bueno listo ok oka okey okay okis oki okii oky okeo vale hagale perfecto excelente super va yes ' +
   'por favor porfa porfavor gracias muchas quiero lo la los me interesa deseo nequi daviplata pasame pasa mandame enviame envia manda ' +
   'el los dato datos cuenta numero senora senor amor reina linda corazon bendiciones amen y a mi una ya hagamosle de una vez ' +
   'regalame regala dame muestra pues entonces obvio seguro yo').split(' '));
@@ -1267,7 +1267,7 @@ function esCierreCortes(texto) {
 }
 
 // 20-dic: "Ok", "Gracias", "Listo don Manuel, feliz tarde", "Atento", "Así quedamos": cortesía sin pedir nada
-const PALABRAS_ACUSE = new Set(('ok oka okey okay okis listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
+const PALABRAS_ACUSE = new Set(('ok oka okey okay okis oki okii oky okeo listo gracias muchas mil muchisimas bueno vale perfecto atento atenta entendido de acuerdo ' +
   'feliz dia tarde noche buen buena buenas igualmente igual bendiciones bendicion amen asi aso quedamos quedo con gusto muy amable ' +
   'nuevamente agradezco agradecido agradecida don dona senor senora manuel sofia amigo amiga y a usted ti tambien que este bien le lo te pues').split(' '));
 // 26-dic: ya dijo que paga después y solo confirma interés ("Sí estoy interesada", "Me interesa", "Si la quiero"): no está pidiendo las cuentas

@@ -1788,14 +1788,16 @@ Sofía:`;
       (ventas.aceptaMuestra(text) || (/^(si+|claro|ok|okay|dale|sale|va|por favor|porfa)\b/.test(n) && n.split(' ').length <= 6 && !/[?¿]/.test(text) && !ventas.esPedidoPago(text) && !/\b(quiero|compr\w*|pag\w*|oxxo|transfer\w*|gracias|no|pero|manana)\b/.test(n)))) return await this.enviarMuestraGuia(phone);
     // 29-dic: dijo qué día paga ("me pagan hasta el 1ro de enero"): se le respeta el precio y no se le vuelve a cobrar antes.
     // Si de una vez pide OXXO o la cuenta, se le manda y también queda anotado.
-    if (gi && !store.comprobantePendiente(phone) && ventas.diaDePago(text)) {
+    // 30-dic: también si paga más tarde el mismo día ("saliendo de la oficina hago el movimiento", "en la tarde te yapeo"): antes el bot le insistía a los 15 y 25 min
+    const luegoHoy = !ventas.diaDePago(text) && ventas.pagaMasTarde(text);
+    if (gi && !store.comprobantePendiente(phone) && (luegoHoy || ventas.diaDePago(text))) {
       const conDatos = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
-      const recordarAt = /\bmanana\b/.test(n) ? ventas.momentoRecordatorio(text) : null;
+      const recordarAt = luegoHoy || /\bmanana\b/.test(n) ? ventas.momentoRecordatorio(text) : null;
       store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, recordarAt, enviado: false, texto: text.slice(0, 120) } });
       const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : internacional.enPen(gi, phone) ? internacional.pideMedioPe(text) : null;
       const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
       if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
-      return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, !!recordarAt));
+      return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, recordarAt ? (luegoHoy ? 'hoy' : true) : false));
     } else if (lead.pagoPospuesto && lead.pagoPospuesto.dia && ventas.pagoPospuestoActivo(lead)) {
       // Sigue conversando antes de ese día: no se le insiste. Si pide pagar ya, se olvida la espera
       const yaQuiere = ventas.esPedidoPago(text) || /^(si+|comprar|la quiero|lo quiero|dale)$/.test(n) || !!internacional.pideMedioMx(text, true);
@@ -1856,6 +1858,8 @@ Sofía:`;
     // 27-dic: "Sí" a "¿Quieres ver primero una muestra gratis?" es para la muestra (antes salía el link de pago)
     if (!lead.muestraEnviada && ventas.ofrecioMuestraGratis((this.ultimoDelBot(phone) || {}).text || '') && ventas.aceptaMuestra(text)) return await this.enviarMuestraGuia(phone);
     if (ventas.esAvisoPago(text) || /\bya pague\b/.test(n)) return await this.decir(phone, internacional.textoAvisoPago(phone, internacional.guiaDe(phone)));
+    // 30-dic, Perú: "Ya" a "¿Te paso los datos de pago?" es un sí (a "¿pudiste pagar?" no: ahí puede ser que ya pagó)
+    if (ventas.esYaSi(text) && internacional.enPen(gi, phone) && !store.comprobantePendiente(phone) && !/¿Pudiste (hacer|abrir|pagar)/i.test(ultBot) && (ventas.ofreceDatosPago(ultBot) || /responde \*s[ií]\* y te env[ií]o|¿Te paso (los datos|tu link)/i.test(ultBot))) return await this.enviarLinkGuiaIntl(phone);
     if (ventas.esPedidoPago(text) || /^(si+|si quiero|si la quiero|dale|ok|okay|listo|claro|quiero|la quiero|lo quiero|me interesa|de una|comprar)$/.test(n)) return await this.enviarLinkGuiaIntl(phone);
     return await this._responderConGemini(phone, text, this.getSettings(), 'guias');
   }

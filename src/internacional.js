@@ -394,7 +394,7 @@ function textoSeguimientoGuia(paso, g, lead = {}, phone = '') {
 }
 // 29-dic: dijo qué día paga: se le respeta el precio y no se le cobra antes
 const textoDiaDePago = (g, lead, phone, conDatos, manana) => `¡Claro que sí! 🙌 Sin afán, te respeto el precio de ${montoTexto(g, phone, precioGuia(g, lead, phone))}.\n\n` +
-  (conDatos ? 'Ya tienes los datos de pago más arriba. Cuando pagues, mándame aquí la captura o la foto del ticket y te llega tu guía.' : 'Cuando ya puedas, escríbeme aquí *COMPRAR* y te paso los datos de pago.') + (manana ? ' Mañana te escribo para recordarte 😊' : ' 😊');
+  (conDatos ? 'Ya tienes los datos de pago más arriba. Cuando pagues, mándame aquí la captura o la foto del ticket y te llega tu guía.' : 'Cuando ya puedas, escríbeme aquí *COMPRAR* y te paso los datos de pago.') + (manana ? ` ${manana === 'hoy' ? 'Más tarde' : 'Mañana'} te escribo para recordarte 😊` : ' 😊');
 const textoRecordatorioDia = (g, lead, phone) => `¡Hola! 🙌 Como quedamos, te recuerdo tu guía *${g.titulo}*. Sigue en ${montoTexto(g, phone, precioGuia(g, lead, phone))}.\n\n¿Te paso los datos de pago? Responde *SÍ*.`;
 function textoRescateGuia(tipo, g, phone) {
   if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'tu link de pago'} para que te llegue la guía completa en PDF.`;

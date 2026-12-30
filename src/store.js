@@ -471,7 +471,7 @@ const store = {
       // 26-dic: volvió a escribir, pero lo último que dijo fue otra vez "mañana": tampoco se le insiste
       if (lead.pagoPospuesto) {
         const v = require('./ventas'), ultC = [...(conv.messages || [])].reverse().find((m) => m.from !== 'bot' && m.from !== 'operador');
-        if (v.pagoPospuestoActivo(lead, ahora) && ultC && v.esPagoPospuesto(ultC.text || '')) continue;
+        if (v.pagoPospuestoActivo(lead, ahora) && ultC && (v.esPagoPospuesto(ultC.text || '') || v.pideEspera(ultC.text || ''))) continue;
       }
 
       const tiempoDesdeCliente = ahora - ultCliente;

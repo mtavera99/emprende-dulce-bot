@@ -985,6 +985,14 @@ class ConversationFlow {
       return await this.decir(phone, ventas.textoPagoPospuesto(ventas.precioDe(lead), recordarAt, yaTieneCuentas ? null : ventas.cuentas(settings), ahora, aplazaSinNequi && !internacional.esInternacional(phone, producto, lead)));
     }
 
+    // 30-dic: pide que lo esperen: igual, sin seguimientos y con un solo recordatorio suave
+    if (pitchYaEnviado && ventas.pideEspera(text) && !ventas.esPedidoPago(text) && !store.comprobantePendiente(phone) && lead.step !== 'ESPERA_DATOS_MUESTRA' && !internacional.esInternacional(phone, producto, lead)) {
+      const conDatos = (conv?.messages || []).some((m) => m.from === 'bot' && /Nequi \/ Llave/.test(m.text || ''));
+      store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, espera: true, recordarAt: ventas.momentoEspera(text), enviado: false, texto: text.slice(0, 120) } });
+      if (/Sin afán, tómate tu tiempo/.test((this.ultimoDelBot(phone) || {}).text || '')) return store.marcarAtendido(phone, true);
+      return await this.decir(phone, ventas.textoEspera(ventas.cop(ventas.precioDe(lead)), conDatos));
+    }
+
     // 25-dic: paga en efectivo o consignando (sin Nequi): se le explica cómo, con el número y su precio
     if (pitchYaEnviado && ventas.pagaEnEfectivo(text) && !(ventas.conPlanes(producto) && !lead.plan) && !store.comprobantePendiente(phone) && !internacional.esInternacional(phone, producto, lead)) {
       const monto = ventas.precioDe(lead);
@@ -1798,6 +1806,12 @@ Sofía:`;
       const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
       if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
       return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, recordarAt ? (luegoHoy ? 'hoy' : true) : false));
+    } else if (gi && !store.comprobantePendiente(phone) && ventas.pideEspera(text) && !ventas.esPagoPospuesto(text) && !ventas.esPedidoPago(text)
+      && (lead.intlLinkAt || !internacional.pideMedioMx(text, false))) {
+      // 30-dic: "aguanta un par de horas", "calma, no he tenido chanza de ir al Oxxo": ni código ni seguimientos, solo un recordatorio suave
+      store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, espera: true, recordarAt: ventas.momentoEspera(text), enviado: false, texto: text.slice(0, 120) } });
+      if (/Sin afán, tómate tu tiempo/.test(ultBot)) return store.marcarAtendido(phone, true);
+      return await this.decir(phone, ventas.textoEspera(internacional.montoTexto(gi, phone, internacional.precioGuia(gi, lead, phone)).replace(/\*/g, ''), !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO'));
     } else if (lead.pagoPospuesto && lead.pagoPospuesto.dia && ventas.pagoPospuestoActivo(lead)) {
       // Sigue conversando antes de ese día: no se le insiste. Si pide pagar ya, se olvida la espera
       const yaQuiere = ventas.esPedidoPago(text) || /^(si+|comprar|la quiero|lo quiero|dale)$/.test(n) || !!internacional.pideMedioMx(text, true);

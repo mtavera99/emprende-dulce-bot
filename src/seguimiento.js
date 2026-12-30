@@ -281,7 +281,7 @@ async function _ejecutarRescate15(ahora = Date.now()) {
     if (!conv || conv.pausado || (conv.ultimoDelCliente || 0) > r.at) continue; // ya respondió
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || lead.status === 'PAGADO' || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     // 26-dic: dijo que paga mañana y volvió a pedir las cuentas: solo recibe el recordatorio acordado, no "¿pudiste hacer la transferencia?"
-    if (r.tipo === 'datos' && ventas.pagoPospuestoActivo(lead, ahora)) { store.saveLead(phone, { rescate: { ...r, enviado: true }, pagoPospuesto: { ...lead.pagoPospuesto, at: ahora } }); continue; }
+    if ((r.tipo === 'datos' || (lead.pagoPospuesto || {}).espera) && ventas.pagoPospuestoActivo(lead, ahora)) { store.saveLead(phone, { rescate: { ...r, enviado: true }, pagoPospuesto: { ...lead.pagoPospuesto, at: ahora } }); continue; }
     // 27-dic: solo saludó y la muestra salió con la presentación: el seguimiento 1 (25 min) pregunta lo mismo. Dos seguidos cansan y bloquean el número.
     if (r.tipo === 'muestra' && store.soloSaludo(conv)) { store.saveLead(phone, { rescate: { ...r, enviado: true, omitido: true } }); continue; }
     if (lead.rescateEnviadoAt && ahora - lead.rescateEnviadoAt < 24 * 60 * 60 * 1000) { store.saveLead(phone, { rescate: { ...r, enviado: true } }); continue; }
@@ -328,14 +328,15 @@ async function _ejecutarRecordatorioPago(ahora = Date.now()) {
     const conv = convs[phone];
     const ultC = conv && [...(conv.messages || [])].reverse().find((m) => m.from !== 'bot' && m.from !== 'operador');
     // ya volvió a escribir (salvo que lo último que dijo fue otra vez "mañana")
-    if (!conv || conv.pausado || ((conv.ultimoDelCliente || 0) > pp.at && !(ultC && ventas.esPagoPospuesto(ultC.text || '')))) continue;
+    if (!conv || conv.pausado || ((conv.ultimoDelCliente || 0) > pp.at && !(ultC && (ventas.esPagoPospuesto(ultC.text || '') || ventas.pideEspera(ultC.text || ''))))) continue;
     if (ahora - store.ultimoDelCliente(conv) >= 23.5 * 60 * 60 * 1000) { store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, vencido: true } }); continue; }
     if (lead.paused || lead.optOut || lead.noLeSirve || ventas.esperaPersona(lead) || lead.esperaProducto || store.compradorDe(phone, lead.producto) || accesos.completoDe(phone, lead.producto) || store.comprobantePendiente(phone)) continue;
     try {
       // 29-dic: México recibe el recordatorio con su precio en pesos mexicanos (una hora atrás de Colombia)
       const gMx = lead.intl && lead.producto === 'guias' ? internacional.guiaDe(phone, lead) : null;
       if (gMx && String(phone).startsWith('52') && ventas.enHorarioSilencio(ahora - 3600e3)) continue;
-      const texto = gMx ? internacional.textoRecordatorioDia(gMx, lead, phone) : ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));
+      const g = pp.espera && lead.producto === 'guias' ? require('./guias/catalogo').get(lead.guia) : null;
+      const texto = pp.espera ? ventas.textoRecordatorioEspera(g ? `*${g.titulo}*` : 'tu material', gMx ? internacional.montoTexto(gMx, phone, internacional.precioGuia(gMx, lead, phone)).replace(/\*/g, '') : ventas.cop(ventas.precioDe(lead)), lead.status === 'ESPERA_PAGO') : gMx ? internacional.textoRecordatorioDia(gMx, lead, phone) : ventas.textoRecordatorioPago(ventas.precioDe(lead), ventas.cuentas(store.getSettings()));
       await waService.sendTextMessage(phone, texto);
       store.agregarMensaje(phone, { from: 'bot', text: `[RECORDATORIO DE PAGO ACORDADO] ${texto}`, type: 'text' });
       store.saveLead(phone, { pagoPospuesto: { ...pp, enviado: true, enviadoAt: ahora } });

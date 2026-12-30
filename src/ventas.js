@@ -1932,6 +1932,37 @@ function pagaMasTarde(texto) {
   if (!n || n.length > 200 || /[?¿]/.test(String(texto)) || esAvisoPago(texto) || esRechazo(texto) || /\bno (puedo|voy|quiero|lo hago|pago)\b/.test(n)) return false;
   return LUEGO_HOY.test(n) && PAGO_LUEGO.test(n);
 }
+// 30-dic: pide que lo esperen ("aguanta un par de horas", "calma, no he tenido chanza de ir", "dame un tiempito", "la reviso con calma", "ustedes acosan
+// mucho"): se le respeta el precio, no recibe seguimientos y solo le llega un recordatorio suave. Antes le seguía llegando "¿te quedó alguna duda?"
+function pideEspera(texto) {
+  const n = normalizar(texto).replace(/[^a-z0-9ñ? ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.length > 220 || /[?¿]/.test(String(texto)) || esAvisoPago(texto) || esRechazo(texto)) return false;
+  if (/\bno (me )?(abre|abren|carga|cargan|descarga|deja|sirve|funciona)\b|\b(busco|buscando) (el|la|mi)\b|\b(en|sala de|la) espera de\b/.test(n)) return false;
+  return /(^|\b(ok|si|pero|por favor|porfa|calma|hola|listo|bueno|amig[oa]|yo) )aguant(a|e|ame|eme|enme|en)\b/.test(n) ||
+    /(^|[^a-z]|\b(me|que|no|si|pero|por favor|dias|tardes|noches|trabajo|ummm|ahorita) )(espera|espere|esperame|espereme|esperese|esperenme|esperen)\b/.test(n) && !/\bse espera\b/.test(n) ||
+    /^(ya )?calma\b|\bya estas calma\b|\b(ten|tenga|tengan|tenme|tengame|tenganme|me tienen?|cuestion de) (un poco de |mas |mucha )?(calma|paciencia)\b/.test(n) ||
+    /\b(reviso|revisare|revisarl[oa]s?|revisar|veo|ver|leo|leer|leerl[oa]|miro|mirar|mirarl[oa]|estudio|estudiar|observarl[oa]|analizarl[oa]|hago|hare|are|hacerl[oa])( \w+){0,3} con (mas |mucha )?calma\b|\bcon (mas |mucha )?calma (l[oa]s? )?(reviso|veo|leo|miro|hago)\b/.test(n) ||
+    /\b(dame|deme|denme|dejame|regalame|regaleme|permitame|permiteme|necesito) (un |unos |una |unas )?(par de )?(momento|momentico|momentito|rat(o|ico|ito)|minuto|minutos|minutico|tiempo|tiempito|tiempico|dias|diitas|diicas|horas|horitas|semanas?|chance|chanza|espacio|espera|esperita|compas de espera)\b/.test(n) ||
+    /^(un|1) (momento|momentico|momentito|ratico|ratito|minuto|segundo)( por favor| porfa)?$/.test(n) ||
+    /\bno (he|e|eh) (tenido|tendido) (el |mucho |un )?(tiempo|chance|chanza|oportunidad|espacio)\b|\bno (he|e|eh) podido (ir|salir|pasar|revisar\w*|leer\w*|estudiar\w*|sacar (el )?tiempo)\b/.test(n) ||
+    /\b(estoy|he estado|e estado|ando) (un poco |un poquito |muy |bien |bastante |super )?ocupad(o|a|ito|ita)\b|\bacosan?\b/.test(n) ||
+    /\b(mas tarde|luego|despues|en la (tarde|noche)|esta (tarde|noche)|manana|mas tardecito) (yo )?(l[oa]s? )?(reviso|veo|miro|leo|chequeo)\b/.test(n) ||
+    avisaDespues(texto);
+}
+// Un solo recordatorio suave: a las 3 h si pidió un rato, o mañana a las 10 a. m. Si pidió días, ninguno.
+function momentoEspera(texto, ahora = Date.now()) {
+  const n = normalizar(texto), H = 3600e3;
+  if (/\b(dias|diitas|diicas|semanas?|mes|enero|febrero|marzo|abril|mayo|junio|lunes|acosan?|mas adelante|en contacto|contrato|cuando (lo |la |me )?(necesite|vaya|valla|vea|revise|alivie|aliviane))\b/.test(n)) return null;
+  const pedido = momentoRecordatorio(texto, ahora) || (/\b(aguant\w+|rat(o|ico|ito)|moment\w+|minut\w+|horas|horitas)\b/.test(n) ? ahora + 3 * H : null);
+  if (pedido && !enHorarioSilencio(pedido)) return pedido;
+  const d = new Date(ahora - 5 * H); d.setUTCDate(d.getUTCDate() + (d.getUTCHours() < 5 ? 0 : 1)); d.setUTCHours(10, 0, 0, 0);
+  const t = d.getTime() + 5 * H;
+  return t - ahora > 22 * H ? ahora + 22 * H : t;
+}
+const textoEspera = (precio, conDatos) => `¡Claro que sí! 🙌 Sin afán, tómate tu tiempo. Te respeto el precio de *${precio}*.\n\n` +
+  (conDatos ? 'Los datos de pago te quedan más arriba. Cuando pagues, mándame aquí la foto o captura y te llega de una 😊' : 'Cuando puedas, me escribes por aquí y seguimos 😊');
+const textoRecordatorioEspera = (nombre, precio, conDatos) => `¡Hola! 🙌 ¿Ya tuviste un ratico? Te sigo guardando ${nombre} en *${precio}*.\n\n` +
+  (conDatos ? 'Los datos de pago están más arriba. Si no es buen momento, tranquilo, me escribes cuando puedas 😊' : 'Si la quieres o tienes alguna duda, me escribes por aquí cuando puedas 😊');
 function esPagoPospuesto(texto) {
   const n = normalizar(texto);
   if (!n || n.includes('?') || n.includes('¿') || /\bsera que\b/.test(n) || esAvisoPago(texto)) return false;
@@ -2039,5 +2070,5 @@ module.exports = {
   infoPack, conocimiento, imagenes, documentosMuestra, descripcionMuestra, host,
   pideIndice, preguntaTema, grupoPrueba, atiendeClaude, soloMensaje, preguntaPrimerMensaje, esPedidoTarjeta, textoPitch, botonesPitch, textoRescate, linkPago, enlaceCalculadora, textoPago, textoDespuesMuestra, textoConfianza, textoSeguimiento, cuentas,
   normalizar, esAfirmacion, esDespedida, esPedidoPago, preguntaNoEsPago, ofreceDatosPago, quitarOfertaDatos, aceptaDatosPago, noEsMomentoDeCuentas, pideEjemploLleno, esPedidoMuestra, esDesconfianza, textoConfianzaPago, lineaCompras, esRechazo, esPedidoDescuento, esAvisoPago, esSoporteDescarga,
-  esperaVerMuestra, enviaLuego, pagaMasTarde, esYaSi, diaDePago, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
+  pideEspera, momentoEspera, textoEspera, textoRecordatorioEspera, esperaVerMuestra, enviaLuego, pagaMasTarde, esYaSi, diaDePago, pideEnvioFisico, pideDatosYSilencio, qrPagoUrl, iaPideFraseNoLlego, pagaEnEfectivo, textoPagoEfectivo, pideMuestraYCuentas, planAcordado, pideRecibirPrimero, esNoLlego, esNoVeMuestra, pideVerMuestra, nombreNegocioLargo, esFraseNoNombre, preguntaPorPlanes, llaveDePago, sinPromesaDeEnvio, esPideImagenes, esContraEntrega, prometePersona, esperaPersona, prometeNoEscribir, pideNoContacto, esTextoSinTema, esNoAbre, iaOfreceMuestra, iaDiceQueEnvio, preguntaDeContenido, iaGeneraMuestraKit, pareceNombreNegocio, sinEmojis, esRespuestaAutomatica, esPagoPospuesto, esAcuse, esCierreCortes, avisaDespues, pideAudio, preguntaFormato, momentoRecordatorio, textoPagoPospuesto, textoRecordatorioPago,
 };

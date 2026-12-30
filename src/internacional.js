@@ -83,7 +83,7 @@ function cuentaMx() {
   const clabe = String(s.clabeMx || '').replace(/\D/g, '');
   const c = require('./comprobanteMx');
   const titular = s.clabeTitularMx || s.nequiTitular || '';
-  // titular = completo, solo para comparar; al cliente siempre le sale tapado
+  // titular = completo, solo para comparar; al cliente le sale tapado (solo se dice si lo necesita para transferir: textoTitular)
   return c.clabeValida(clabe) ? { clabe, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(clabe) } : null;
 }
 function textoMetodos(moneda) {
@@ -296,6 +296,19 @@ function pideCuentaMx(texto) {
   const n = require('./ventas').normalizar(texto);
   return n.split(/\s+/).length <= 9 && /\b(la|su|una|de|numero|que) cuenta\b|^cuenta\b/.test(n) && !/\bcuenta (con|que)\b|\bpague\b/.test(n);
 }
+// 29-dic (dueño): el titular sale tapado; el nombre solo se dice a quien ya tiene la cuenta y lo pregunta o su app se lo pide para transferir
+function pideTitular(texto) {
+  const o = String(texto || ''), n = require('./ventas').normalizar(texto).replace(/[^a-z0-9? ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || n.split(' ').length > 30 || /\b(mi nombre|a mi nombre|factura|recibo|constancia|certificado|diploma)\b/.test(n)) return false;
+  if (/^(el )?(titular|beneficiario)( de la cuenta)?\??$/.test(n) || /\basteriscos?\b/.test(n) || /[A-Za-z]{2,4}\*{2,}/.test(o)) return true;
+  if (/\b(a|de) (nombre de )?(kien|quien|qien|quen|que persona)\b.{0,25}\b(cuenta|clabe|transf\w*|deposit\w*|nombre)\b|\ba nombre de (kien|quien|qien|quen)\b|\ba que nombre\b/.test(n)) return true;
+  if (/\b(que|cual|como|k) (es (el )?)?nombre( completo)? (le )?(pongo|ponemos|escribo|va|lleva|sale|aparece|es|del|de la cuenta)\b|\bnombre (completo )?(del|de el|de la) (beneficiari[oa]|titular|destinatari[oa]|cuenta|dueno|propietari[oa]|persona)\b/.test(n)) return true;
+  if (/\b(beneficiari[oa]|titular|destinatari[oa])\b/.test(n) && (/\?/.test(o) || /\b(nombre|quien|cual|completo|pide|piden|falta|pongo|es)\b/.test(n))) return true;
+  if (/\b(pide|piden|exige|solicita|necesito|falta|ocupo|dame|deme|pasame|paseme)\b.{0,25}\bnombre\b/.test(n) && !/\b(negocio|guia|correo|producto)\b/.test(n)) return true;
+  return /\?/.test(o) && palabrasTitular().some((w) => new RegExp(`\\b${w}\\b`).test(n)) && /\b(cuenta|nombre|es|clabe|transf\w*)\b/.test(n);
+}
+const palabrasTitular = () => { const c = cuentaMx(); return c ? require('./ventas').normalizar(c.titular).split(/\s+/).filter((w) => w.length > 3) : []; };
+const textoTitular = (g, precio) => { const c = cuentaMx(); return `Claro 🙌 La cuenta está a nombre de *${c.titular.toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase())}*${c.banco ? `, banco *${c.banco}*` : ''}. Escríbelo así en tu app, sin asteriscos.\n\nRevisa que la CLABE sea la misma que te mandé y que el valor sea *${pesosMx(precio)}*. Cuando la hagas, mándame aquí la captura y te llega tu guía.`; };
 const textoAyudaPago = () => 'Qué pena la vuelta 🙏 No tienes que resolverlo solo: una persona del equipo te escribe por aquí y te ayuda paso a paso con el pago. Si puedes, mándame una captura de la pantalla donde te quedaste.';
 // Cuenta para transferir + (si hay link) OXXO y tarjeta. La CLABE sale además sola en otro mensaje, para copiarla con un toque.
 // Un bloque con título por medio de pago (27-dic, orden tomado de AprendIA). Con medio 'spei' o sin link ni PayPal sale solo la cuenta.
@@ -394,7 +407,7 @@ function reglasIAGuia(phone, g, lead = {}) {
   const cta = mxn && cuentaMx();
   const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m) && !(m === 'spei' && cta)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
   return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : pe ? 'soles (di "soles" o "S/", nunca dólares ni pesos)' : 'dólares'}.
-- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(local(g, phone))}${pe ? '. Yape se paga desde el link: abre su app de Yape en el celular y ahí lo aprueba: no hay un número de Yape para darle. Plin, depósito y transferencia a cuenta no están disponibles, dilo con honestidad' : ''}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
+- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo: si lo necesita para transferir, dile que escriba *TITULAR* y el sistema se lo muestra; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(local(g, phone))}${pe ? '. Yape se paga desde el link: abre su app de Yape en el celular y ahí lo aprueba: no hay un número de Yape para darle. Plin, depósito y transferencia a cuenta no están disponibles, dilo con honestidad' : ''}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
 ${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? `- ${require('./oxxoPagina').listo() ? 'Para pagar en OXXO recibe un link: lo abre, toca un botón y le sale su código para la caja (también le llega a este chat). Paga en efectivo y manda la foto del ticket. Si pide el código, la cuenta o la tarjeta para OXXO, responde SOLO [ENVIAR_DATOS_PAGO].' : 'El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja.'} Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n` : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: ${cta ? 'los manda el sistema. NUNCA digas que un pago ya entró o quedó confirmado: eso lo avisa el sistema' : 'todo se paga dentro del link'}.
 - Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía ${cta ? 'la cuenta y el link' : 'su link'}.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;
@@ -643,7 +656,7 @@ async function linkPrueba(slug, phone = null) {
   return { ...l, metodos: pe ? (conYape() ? ['yape'] : []) : metodosMx() };
 }
 
-module.exports = { enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

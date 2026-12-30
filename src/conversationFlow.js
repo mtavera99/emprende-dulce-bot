@@ -1810,6 +1810,10 @@ Sofía:`;
       if (/tengo tu comprobante|Recibí tu comprobante/.test((this.ultimoDelBot(phone) || {}).text || '') && ventas.esAcuse(text)) return store.marcarAtendido(phone, false);
       return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
     }
+    // 29-dic (dueño): el nombre del titular solo se le dice a quien ya tiene la cuenta y lo pregunta para poder transferir
+    if (cuentaMx && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && internacional.pideTitular(text)) {
+      return await this.decir(phone, internacional.textoTitular(gi, internacional.precioGuia(gi, lead, phone)));
+    }
     if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|oki|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
       return await this.decir(phone, lead.intlPasos === 'oxxo' ? '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.' : '¡Perfecto! 🙌 Quedo pendiente: cuando pagues, mándame aquí la captura o la foto del ticket.');
     }

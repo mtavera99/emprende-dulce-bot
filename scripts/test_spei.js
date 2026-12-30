@@ -67,6 +67,12 @@ const pend = (p) => store.pedidosDeTelefono(p).filter((o) => o.status === 'PENDI
   t = await nuevo(p, txt('por transferencia')); check(t.includes(CLABE) && !/una persona del equipo/.test(t), 'la pide otra vez: se repite, no va a una persona', t);
   t = await nuevo(p, txt('en Oxxo como es')); check(/whop/.test(t) && /referencia/.test(t) && !t.includes(CLABE) && !/no hay un número de cuenta/.test(t), 'OXXO: pasos del link', t);
   t = await nuevo(p, txt('ya pagué')); check(/captura/.test(t) && !/whop\.com/.test(t), '"ya pagué": pide la captura', t);
+  console.log('2b) Nombre del titular (29-dic): tapado, y solo se dice si ya tiene la cuenta y lo necesita');
+  p = await cliente(); t = await nuevo(p, txt('¿a nombre de quién está la cuenta?')); check(!/Titular Prueba/.test(t), 'sin haber recibido la cuenta: no se dice', t);
+  p = await cliente(); await nuevo(p, btn('intl_guia'));
+  for (const x of ['El Beneficiario es Titular Prueba?', 'Es que los asteriscos no me deja ponerlos mi teléfono', 'Ok a nombre de kien?', 'Que nombre pongo', 'Me pide el nombre completo del beneficiario', 'titular']) { t = await nuevo(p, txt(x)); check(/a nombre de \*Titular Prueba\*/.test(t) && /sin asteriscos/.test(t) && /\$149 MXN/.test(t) && !/undefined|null/.test(t), `"${x}" → lo dice`, t); }
+  t = await nuevo(p, txt('me pasa la cuenta')); check(/TIT\*\*\* PRU\*\*\*/.test(t) && !/Titular Prueba/.test(t), 'el mensaje de la cuenta sigue tapado', t);
+  for (const x of ['Mi nombre es Titular López', 'Le envío mi nombre', '¿Me dan factura a mi nombre?', 'Gracias Manuel', '¿Qué trae la guía?', '¿Cuál es el nombre de la guía?', 'Listo don Titular']) check(!intl.pideTitular(x), `"${x}" → no`);
   whopCae = true; p = await cliente(); t = await nuevo(p, btn('intl_guia')); whopCae = false;
   check(t.includes(CLABE) && !/null|undefined/.test(t), 'si Whop falla, queda la transferencia', t);
 

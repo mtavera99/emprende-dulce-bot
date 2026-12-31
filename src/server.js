@@ -946,7 +946,8 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx, paypalComercio, oxxoCorreo, oxxoDireccion } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTitularMx, paypalComercio, oxxoCorreo, oxxoDireccion, peNombre, peTipoDoc, peDocumento, peCorreo } = req.body;
+  const txt = (v) => (v === undefined ? undefined : String(v).trim());
   const ppId = paypalComercio === undefined ? undefined : String(paypalComercio).trim().toUpperCase();
   const ppMalo = !!ppId && !require('./paypal').comercioValido(ppId);
   // Cuenta de México (SPEI): vacía = apagada; una CLABE con un dígito mal no se guarda (la plata se iría a otra cuenta)
@@ -970,6 +971,7 @@ app.post('/api/settings', authPanel, (req, res) => {
     paypalComercio: ppMalo ? undefined : ppId,
     oxxoCorreo: oxxoCorreo === undefined || (oxxoCorreo.trim() && !require('./oxxoPagina').correoValido(oxxoCorreo)) ? undefined : oxxoCorreo.trim(),
     oxxoDireccion: oxxoDireccion === undefined ? undefined : String(oxxoDireccion).trim(),
+    peNombre: txt(peNombre), peTipoDoc: ['PASS', 'DNI', 'CE', 'RUC'].includes(peTipoDoc) ? peTipoDoc : undefined, peDocumento: txt(peDocumento), peCorreo: txt(peCorreo), // titular de los QR de Perú (dlocal.js)
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'
   });
   res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(ppMalo ? '⚠️ El ID de comercio de PayPal NO quedó guardado: son 13 letras y números. Lo demás sí se guardó.' : clabeMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);

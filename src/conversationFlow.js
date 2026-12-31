@@ -1836,6 +1836,11 @@ Sofía:`;
     }
     // 29-dic, Perú: "¿cuál es tu Yape?", "pásame tu número de cuenta", "¿aceptan Plin?": va el link con los pasos. Si se enreda, lo ayuda una persona
     if (internacional.enPen(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
+      if ((internacional.yaYapeo(text) || ventas.esAvisoPago(text)) && dlocal.pendiente(phone)) { // se mira en dLocal de una
+        if (await dlocal.revisar(phone, this)) return;
+        store.marcarAtendido(phone, false);
+        return await this.decir(phone, '¡Gracias! 🙌 Estoy confirmando tu pago. Apenas entre te llega tu guía en PDF a este chat. Si tienes la captura, mándamela por aquí.');
+      }
       if (internacional.yaYapeo(text)) return await this.decir(phone, internacional.textoAvisoPago(phone, gi));
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
@@ -1890,8 +1895,10 @@ Sofía:`;
     const conOxxo = internacional.enMxn(g, phone) && medio !== 'spei' && oxxoPagina.listo();
     const conYape = internacional.enPen(g, phone) && yapePagina.listo(); // Perú: Yape con un botón
     // 31-dic, Perú: un solo link de dLocal Go (Yape, código PagoEfectivo o tarjeta). Si falla, sigue Whop como antes
-    let dl = null;
+    // y, si hay QR listos, el QR de Yape o Plin va directo en el chat (el link queda para tarjeta o banco)
+    let dl = null, qr = null;
     if (internacional.enPen(g, phone) && dlocal.listo()) {
+      try { qr = dlocal.tomarQr(phone, { guia: g.slug, pen: internacional.precioGuia(g, lead, phone), titulo: g.titulo }); } catch (e) { console.error('[DLOCAL] Sin QR:', e.message); }
       try { dl = await dlocal.crear(phone, { guia: g.slug, pen: internacional.precioGuia(g, lead, phone), titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '' }); }
       catch (e) { console.error('[DLOCAL] Sin link, sigue Whop:', e.message); }
     }
@@ -1901,7 +1908,7 @@ Sofía:`;
     } catch (e) {
       console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
       if (cuenta || conOxxo) link = soloCuenta(null);
-      else if (conYape) link = { ...soloCuenta(null), moneda: 'PEN' };
+      else if (conYape || qr) link = { ...soloCuenta(null), moneda: 'PEN' };
     }
     if (!link) {
       store.marcarAtendido(phone, false);
@@ -1910,15 +1917,16 @@ Sofía:`;
     store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
     if (medio) store.saveLead(phone, { intlPasos: medio });
     const ox = conOxxo ? oxxoPagina.crear(phone, { guia: g.slug, mxn: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
-    const yp = conYape && !dl ? yapePagina.crear(phone, { guia: g.slug, pen: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
+    if (qr && !(await this.enviarImagen(phone, dlocal.urlQr(qr), `Tu QR para pagar con *Yape* o *Plin* · S/ ${Number(link.precio).toFixed(2)}`))) qr = null;
+    const yp = conYape && !dl && !qr ? yapePagina.crear(phone, { guia: g.slug, pen: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
     const enPe = internacional.enPen(g, phone);
     const pp = (enPe ? medio === 'yape' : medio) ? null : this.cobroPaypal(phone); // Perú: también si pide cuenta o Plin
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, (dl ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp)) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    await this.decir(phone, (qr ? internacional.textoQrPe(g, link.precio, qr, link.url, medio, pp, !!dl) : dl ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp)) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     // 30-dic, Perú: a quien pide "el número de Yape" le van 2 entregas reales, una sola vez (allá desconfían de un link)
-    if ((yp || dl) && medio === 'yape' && !lead.pruebasYapeAt) {
+    if ((yp || dl || qr) && medio === 'yape' && !lead.pruebasYapeAt) {
       store.saveLead(phone, { pruebasYapeAt: Date.now() });
       const salieron = process.env.TARJETAS_ACTIVAS !== '0' ? await this.enviarTarjetasEntrega(phone, 2) : 0;
       const tx = salieron ? '📦 Son entregas reales de estos días, de nuestro chat (sin datos de los clientes) 👆' : entregas.texto(3);
@@ -2336,6 +2344,10 @@ Sofía:`;
           return await this.enviarEntregaProducto(phone, settings, { pedidoId: r.pedidoId, producto: 'guias' });
         }
         if (r) return await this.decir(phone, r);
+      }
+      if (dlocal.pendiente(phone)) {
+        if (await dlocal.revisar(phone, this)) return;
+        return await this.decir(phone, '¡Recibido! 🙌 Si es la captura de tu pago, ya lo estoy confirmando. Apenas entre te llega tu guía en PDF a este chat, no tienes que enviar nada más.');
       }
       return await this.decir(phone, internacional.textoImagen(phone, internacional.guiaDe(phone, leadImg)));
     }

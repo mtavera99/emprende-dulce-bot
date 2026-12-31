@@ -136,12 +136,14 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   store.updateSettings({ oxxoCorreo: 'pagos@example.com' });
   const orden = (x) => x.indexOf('/yp/') > -1 && x.indexOf('/yp/') < x.indexOf('checkout.dlocalgo.com');
   const y = '51900000021'; await t(y, '¡Hola! Quiero más información', '13'); r = await t(y, 'La quiero');
-  check(orden(r) && /sin DNI/.test(r) && /PagoEfectivo/.test(r) && /whop\.com/.test(r) && r.indexOf('whop.com') > r.indexOf('checkout.dlocalgo.com'), 'pide pagar: Yape, QR y tarjeta, en ese orden', r);
+  check(orden(r) && /sin DNI/.test(r) && /PagoEfectivo/.test(r) && /Transferencia bancaria/.test(r) && /BCP/.test(r) && /Tarjeta/.test(r) && !/whop\.com/.test(r), 'pide pagar: primero Yape; después un solo link con QR, bancos y tarjeta', r);
+  check(/procesador de pagos/.test(r) && !/dlocal/i.test(r.replace(/https?:\S+/g, '')), 'habla del procesador de pagos, sin nombrar a dLocal', r);
   if (process.argv[2] === 'ver') console.log(r);
   r = await t(y, '¿Cuál es el número de Yape?'); check(orden(r) && /dos formas/.test(r), 'pide el número de Yape: el botón y el QR', r);
   if (process.argv[2] === 'ver') console.log(r);
   r = await t(y, '¿Aceptan Plin?'); check(/Con \*Plin\* pagas/.test(r) && /\/yp\//.test(r), 'Plin: con el QR', r);
-  r = await t(y, 'Pásame tu número de cuenta'); check(/sacas un \*código\*/.test(r) && orden(r) === false && /\/yp\//.test(r), 'cuenta: primero el código', r);
+  r = await t(y, 'Pásame tu número de cuenta'); check(/desde tu banco/.test(r) && orden(r) === false && /\/yp\//.test(r), 'cuenta: primero su banco', r);
+  if (process.argv[2] === 'ver') console.log(r);
   const nd = Object.values(JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'dlocal_pagos.json'), 'utf8'))).filter((c) => c.phone === y);
   check(nd.length === 1, 'pedirlo varias veces no crea otro cobro', nd.length);
   pagos[nd[0].id].status = 'PAID'; const w = env.length; await avisar(nd[0].id);

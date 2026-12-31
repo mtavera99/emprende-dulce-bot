@@ -272,14 +272,21 @@ function pideTarjeta16(texto) {
 }
 const textoSin16 = () => 'No manejamos número de tarjeta de 16 dígitos 🙌 En OXXO pagas con un *código* que lo reemplaza: en la caja pides pagar un servicio, lo escanean y listo.\n_(La CLABE de 18 dígitos es solo para transferir desde la app de tu banco.)_';
 const textoSacamosCodigo = () => 'No te preocupes 🙌 Una persona del equipo te ayuda: saca tu código de OXXO y te lo manda por aquí en un rato, no tienes que llenar nada.\n\nEse código reemplaza el número de 16 dígitos, que no manejamos.';
+// 31-dic: "el lunes deposito, donde estoy no hay Oxxo", "vivo en la sierra, aquí no ay Oxxo": no está pidiendo el código de OXXO
+function sinOxxo(texto) {
+  const n = require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ');
+  return /\bno (hay|ay|ai|existen?|encuentro|tengo)( (un|una|ningun|ninguna|ni un|ni|tiendas?|cerca|aqui|por aqui|de|algun|mas)){0,3} oxx?os?\b|\boxx?os?\b( (aqui|cerca|por aqui|donde vivo|donde estoy|en mi pueblo))? no (hay|ay|ai|existen?)\b|\bsin oxx?o\b/.test(n);
+}
+const textoSinOxxo = () => 'Sin problema 🙌 No necesitas tener un OXXO cerca: puedes pagar por *transferencia* desde la app de tu banco o con *tarjeta*. Aquí te dejo los datos 👇';
+const textoOtrasFormasMx = () => `Si no tienes un OXXO cerca, también puedes pagar ${cuentaMx() ? 'por *transferencia* desde la app de tu banco o ' : ''}con *tarjeta*.`;
 // ¿Pregunta por OXXO, SPEI o un número de cuenta? conLink: ya recibió el link, "la cuenta" a secas también cuenta
 function pideMedioMx(texto, conLink = false) {
   const n = require('./ventas').normalizar(texto);
   if (/\b(pague|deposite|transferi|ticket|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
-  if (/\boxx?o\b/.test(n)) return 'oxxo';
+  if (/\boxx?o\b/.test(n) && !sinOxxo(texto)) return 'oxxo';
   if (/\b(spei|clabe|transferencia|transferir)\b/.test(n)) return 'spei';
   if (conLink && cuentaMx() && /\bcuenta\b/.test(n)) return 'spei';
-  return conLink && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
+  return conLink && !sinOxxo(texto) && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
 }
 // 28-dic: avisa que va a pagar en OXXO ("en 2 horas podré ir al oxxo", "mañana le deposito en oxxo"): no está enredado ni pide nada
 function avisaQueVaOxxo(texto) {
@@ -694,7 +701,7 @@ async function linkPrueba(slug, phone = null) {
   return { ...l, metodos: pe ? (conYape() ? ['yape'] : []) : metodosMx() };
 }
 
-module.exports = { textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { sinOxxo, textoSinOxxo, textoOtrasFormasMx, textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

@@ -1806,7 +1806,8 @@ Sofía:`;
       const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : internacional.enPen(gi, phone) ? internacional.pideMedioPe(text) : null;
       const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
       if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
-      return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, recordarAt ? (luegoHoy ? 'hoy' : true) : false));
+      const otras = internacional.enMxn(gi, phone) && internacional.sinOxxo(text) ? `\n\n${internacional.textoOtrasFormasMx()}` : '';
+      return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, recordarAt ? (luegoHoy ? 'hoy' : true) : false) + otras);
     } else if (gi && !store.comprobantePendiente(phone) && ventas.pideEspera(text) && !ventas.esPagoPospuesto(text) && !ventas.esPedidoPago(text)
       && (lead.intlLinkAt || !internacional.pideMedioMx(text, false))) {
       // 30-dic: "aguanta un par de horas", "calma, no he tenido chanza de ir al Oxxo": ni código ni seguimientos, solo un recordatorio suave
@@ -1817,6 +1818,12 @@ Sofía:`;
       // Sigue conversando antes de ese día: no se le insiste. Si pide pagar ya, se olvida la espera
       const yaQuiere = ventas.esPedidoPago(text) || /^(si+|comprar|la quiero|lo quiero|dale)$/.test(n) || !!internacional.pideMedioMx(text, true);
       store.saveLead(phone, { pagoPospuesto: yaQuiere ? null : { ...lead.pagoPospuesto, at: Date.now() } });
+    }
+    // 31-dic: "aquí no hay OXXO" recibía el link de OXXO: van la transferencia y la tarjeta (una vez; después sigue la IA)
+    if (cuentaMx && !lead.sinOxxoAt && !store.comprobantePendiente(phone) && internacional.sinOxxo(text)) {
+      store.saveLead(phone, { sinOxxoAt: Date.now() });
+      await this.decir(phone, internacional.textoSinOxxo());
+      return await this.enviarLinkGuiaIntl(phone); // transferencia, tarjeta y PayPal
     }
     // 29-dic: "en cuanto lo tenga lo envío": queda pendiente, no se le repiten los datos
     if (lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && ventas.enviaLuego(text)) {

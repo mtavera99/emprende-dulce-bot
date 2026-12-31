@@ -262,3 +262,4 @@ También tenemos: Contabilidad del transporte (26), Ventilación mecánica (32, 
 
 Colombia cierra ~3 % y México ~5 %. CPM: [Adligator](https://adligator.com/blog/meta-ads-cpm-by-country-benchmarks). Leer una prueba de ~30 chats costaría ~65.000 pesos en España y ~180.000 en EE. UU.
 **Propuesta:** Perú primero; después una prueba pequeña en España antes que en EE. UU., con edición propia. Bolivia y Venezuela solo si aparece cómo cobrar.
+- **Tarjeta en Perú, Whop contra dLocal (formularios vistos el 31-dic):** dLocal cobra 2,99 % y pide nombre, apellido, DNI y correo; Whop cobra 4,9 % + US$0,30 y pide correo, nombre, dirección, ciudad, código postal y provincia (sin DNI; también muestra Google Pay y Apple Pay). Queda dLocal: es más barato y pide menos campos. La tarjeta por Whop, sin DNI, sigue en el "Paga por aquí" de la página del botón de Yape. En S/ 22,90: tarjeta o banco por dLocal ~670 pesos, tarjeta por Whop ~2.130, QR de PagoEfectivo ~4.070.

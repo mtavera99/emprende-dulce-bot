@@ -74,9 +74,11 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   check(/\/webhooks\/dlocal$/.test(c.body.notification_url) && c.body.success_url === c.body.back_url && /github\.io/.test(c.body.success_url), 'avisa al bot y vuelve al sitio registrado', JSON.stringify(c.body));
   check(!JSON.stringify(c.body).includes(p), 'no le manda el teléfono del cliente a dLocal');
   r = await t(p, '¿Cuál es el número de Yape?');
-  check(/DP-2/.test(r) && /con tu Yape desde este link/.test(r) && creados().length === 2, 'pide el número: el mismo link, sin crear otro cobro', r);
+  check(/DP-2/.test(r) && /es un \*QR\*/.test(r) && creados().length === 2, 'pide el número: el mismo link, sin crear otro cobro', r);
   const q = '51900000003'; await t(q, '¡Hola! Quiero más información', '13'); r = await t(q, 'Pásame tu número de cuenta');
-  check(/código de PagoEfectivo/.test(r) && /DP-3/.test(r), 'pide una cuenta: se le ofrece el código', r);
+  check(/sacas un \*código\*/.test(r) && /DP-3/.test(r), 'pide una cuenta: se le ofrece el código', r);
+  r = await t(q, '¿Aceptan Plin?'); check(/Con \*Plin\* pagas/.test(r) && !/no recibimos/i.test(r), 'pregunta por Plin: sí, con el QR', r);
+  if (process.argv[2] === 'ver') console.log(intl.textoDlocal(cat.get('apicultura-pe'), 22.9, 'https://checkout.dlocalgo.com/validate/XXXX', null, { texto: 'US$6.54', url: 'https://…/pp/…' }));
 
   console.log('3. Pago');
   check(await avisar('DP-2', 'a'.repeat(64)) === 401 && !pedidos(p).length, 'aviso con firma falsa: se rechaza');

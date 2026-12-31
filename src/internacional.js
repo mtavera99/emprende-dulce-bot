@@ -87,7 +87,7 @@ function cuentaMx() {
   return c.clabeValida(clabe) ? { clabe, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(clabe) } : null;
 }
 function textoMetodos(moneda) {
-  if (moneda === 'PEN' && require('./dlocal').listo()) return 'Yape, código PagoEfectivo, transferencia o tarjeta';
+  if (moneda === 'PEN' && require('./dlocal').listo()) return 'Yape, Plin, código PagoEfectivo, tu banco o tarjeta';
   if (moneda === 'PEN') return `${conYape() ? 'Yape, ' : ''}tarjeta de débito o crédito, Apple Pay o Google Pay`;
   const mxn = !!moneda;
   const loc = mxn ? metodosMx() : [], cta = mxn && cuentaMx();
@@ -331,15 +331,16 @@ function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
 // 29-dic, Perú: todo por el link de Whop. Allá esperan "el número de Yape": se les explica que lo eligen en el link.
 // yp (29-dic): página de un botón que abre Yape sin llenar el formulario de Whop (yapePagina.js)
 // pp (29-dic): link y valor de PayPal; cobra en dólares, por eso va de último y con su monto
-// 31-dic: link único de dLocal Go (dlocal.js). A quien pide un número se le ofrece el código de PagoEfectivo, que es lo más parecido
+// 31-dic: link único de dLocal Go (dlocal.js). El dueño vio que "Efectivo → PagoEfectivo" da un código y un QR que se paga con Yape o Plin:
+// va de primero, porque allá piden un número y desconfían de un botón
 function textoDlocal(g, precio, url, medio = null, pp = null) {
-  const pasos = `👉 ${url}\n\n1️⃣ Elige cómo pagar:\n   📱 *Yape*\n   🔢 *Efectivo → PagoEfectivo*: te da un *código* para pagar desde la app de tu banco, en un agente o en una bodega\n   💳 *Tarjeta*\n2️⃣ Escribe los datos que te pide (DNI y correo) y toca *Confirmar pago*\n3️⃣ Sigue lo que te sale en la pantalla`;
-  const fin = '🔒 Es la página segura de *dLocal*. Nunca te pedimos la clave de tu Yape ni de tu banco.\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
-  const conPp = pp ? `\n\n🅿️ *Con PayPal* (${pp.texto}, cobra en dólares):\n👉 ${pp.url}` : '';
-  if (medio === 'yape') return `¡Claro que sí! 🙌 Pagas *${soles(precio)}* con tu Yape desde este link, así el pago queda a tu nombre:\n\n${pasos}\n\n${fin}`;
-  if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar *${soles(precio)}* así:\n\n${pasos}${conPp}\n\n${fin}`;
-  if (medio === 'cuenta') return `No manejamos número de cuenta 🙌 Lo más parecido es el *código de PagoEfectivo*: lo sacas aquí y pagas *${soles(precio)}* con él.\n\n${pasos}${conPp}\n\n${fin}`;
-  return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n${pasos}${conPp}\n\n${fin}`;
+  const opciones = `🟣 *YAPE O PLIN CON QR*\nElige *Efectivo* → *PagoEfectivo*. Te sale un QR: guárdalo y súbelo en tu app desde *Escanear QR*.\n\n🔢 *CÓDIGO PARA AGENTE, BODEGA O TU BANCO*\nEn la misma opción te sale un *código*. Lo das en caja o lo pagas en la app de tu banco como *PagoEfectivo*.\n\n📱 *YAPE DIRECTO*, 🏦 *BANCO* o 💳 *TARJETA*\nTambién los ves ahí.${pp ? `\n\n🅿️ *PAYPAL* (${pp.texto}, cobra en dólares)\n👉 ${pp.url}` : ''}`;
+  const fin = 'Te pide nombre, DNI y correo para poner el pago a tu nombre. 🔒 Es la página segura de *dLocal*: nunca te pedimos la clave de tu Yape ni de tu banco.\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
+  const cabeza = medio === 'yape' ? `¡Claro que sí! 🙌 Pagas *${soles(precio)}* con tu Yape. No es un número, es un *QR* que sacas aquí:`
+    : medio === 'plin' ? `¡Sí! 🙌 Con *Plin* pagas *${soles(precio)}* usando el *QR* que sacas aquí:`
+    : medio === 'cuenta' ? `No manejamos número de cuenta 🙌 En su lugar sacas un *código* aquí y pagas *${soles(precio)}* con él:`
+    : `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n✅ *Abre este link y elige cómo pagar:*`;
+  return `${cabeza}\n👉 ${url}\n\n${opciones}\n\n${fin}`;
 }
 function textoLinkPe(g, precio, url, medio = null, yp = '', pp = null) {
   const y = conYape();
@@ -419,7 +420,7 @@ function reglasIAGuia(phone, g, lead = {}) {
   const cta = mxn && cuentaMx();
   const faltan = mxn ? ['oxxo', 'spei'].filter((m) => !loc.includes(m) && !(m === 'spei' && cta)).map((m) => (m === 'oxxo' ? 'en OXXO' : 'por transferencia o SPEI')) : [];
   return `- ESTE CLIENTE ESCRIBE DESDE ${p ? p.nombre.toUpperCase() : 'FUERA DE COLOMBIA'}. Precio de la guía: ${monto(g, phone, precioGuia(g, lead, phone))}, pago único, SOLO en ${mxn ? 'pesos mexicanos (di "pesos" o "MXN", nunca dólares)' : pe ? 'soles (di "soles" o "S/", nunca dólares ni pesos)' : 'dólares'}.
-- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo: si lo necesita para transferir, dile que escriba *TITULAR* y el sistema se lo muestra; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(local(g, phone))}${pe ? (require('./dlocal').listo() ? '. En el link elige Yape, o Efectivo → PagoEfectivo si prefiere un código para pagar desde la app de su banco, en un agente o en una bodega. Le pide DNI y correo. No hay un número de Yape ni de cuenta para darle, y Plin no está disponible: dilo con honestidad' : '. Yape se paga desde el link: abre su app de Yape en el celular y ahí lo aprueba: no hay un número de Yape para darle. Plin, depósito y transferencia a cuenta no están disponibles, dilo con honestidad') : ''}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
+- ${cta ? `Se paga por transferencia SPEI a nuestra cuenta a nombre de ${cta.tapado} (nunca des el nombre completo: si lo necesita para transferir, dile que escriba *TITULAR* y el sistema se lo muestra; manda aquí la captura del comprobante, el sistema la revisa y le entrega la guía) o con un link seguro (OXXO o tarjeta)` : `Se paga con un link seguro: ${textoMetodos(local(g, phone))}${pe ? (require('./dlocal').listo() ? '. En el link, con Efectivo → PagoEfectivo le sale un QR para pagar con Yape o Plin y un código para agente, bodega o la app de su banco; también hay Yape directo, transferencia bancaria y tarjeta. Le pide nombre, DNI y correo. No hay un número de Yape ni de cuenta para darle: dilo con honestidad' : '. Yape se paga desde el link: abre su app de Yape en el celular y ahí lo aprueba: no hay un número de Yape para darle. Plin, depósito y transferencia a cuenta no están disponibles, dilo con honestidad') : ''}`}. NUNCA menciones Nequi, Daviplata, Bancolombia, ${loc.includes('spei') || cta ? '' : 'transferencias, '}pesos colombianos ni COP.
 ${faltan.length ? `- Si pide pagar ${faltan.join(' o ')}: dile con honestidad que por ahora no está disponible y que el link acepta ${textoMetodos(mxn)}.\n` : ''}${loc.includes('oxxo') ? `- ${require('./oxxoPagina').listo() ? 'Para pagar en OXXO recibe un link: lo abre, toca un botón y le sale su código para la caja (también le llega a este chat). Paga en efectivo y manda la foto del ticket. Si pide el código, la cuenta o la tarjeta para OXXO, responde SOLO [ENVIAR_DATOS_PAGO].' : 'El pago en OXXO se elige dentro del link: ahí escribe correo, nombre y dirección, toca Pagar y le sale su referencia para la caja.'} Puede tardar en confirmarse; la guía le llega sola cuando entra. No prometas una hora.\n` : ''}- NUNCA des números de cuenta, CLABE ni de tarjeta: ${cta ? 'los manda el sistema. NUNCA digas que un pago ya entró o quedó confirmado: eso lo avisa el sistema' : 'todo se paga dentro del link'}.
 - Si quiere comprar o pagar, responde SOLO con la palabra [ENVIAR_DATOS_PAGO] y el sistema le envía ${cta ? 'la cuenta y el link' : 'su link'}.
 - Es un PDF que llega por este chat: no hay envíos físicos.`;

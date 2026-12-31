@@ -309,6 +309,7 @@ require('./internacional').montar(app, conversationFlow);
 require('./paypal').montar(app, conversationFlow); // /pp/:token y /webhooks/paypal
 require('./oxxoPagina').montar(app, conversationFlow, authPanel); // /ox/:token: código de OXXO con un botón
 require('./yapePagina').montar(app, authPanel); // /yp/:token: Yape con un botón (Perú)
+require('./dlocal').montar(app, conversationFlow, authPanel); // /webhooks/dlocal: cobro en soles con dLocal Go (Perú)
 // Recuperación de leads de la caída 2→5 dic (simulacro con GET; envío con POST ...&enviar=1)
 require('./recuperacion').montar(app, authPanel);
 

@@ -1,0 +1,102 @@
+// Prueba local del cobro de Perú con dLocal Go. Sin Meta, IA, Whop ni dLocal reales.
+//   node scripts/test_dlocal.js
+const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'dlocal-'));
+for (const k of ['GEMINI_AUDIO_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'META_ACCESS_TOKEN', 'META_ADS_TOKEN', 'INTL_TASA_COP', 'GEMINI_BASE_URL', 'GEMINI_MODEL', 'DLOCALGO_API_URL', 'DLOCALGO_SITIO', 'DLOCALGO_PE']) delete process.env[k];
+Object.assign(process.env, { GEMINI_API_KEY: 'k', META_CAPI_TOKEN: 'x', META_PIXEL_ID: '1', SILENCIO_DESDE: '23', SILENCIO_HASTA: '23', WHOP_API_KEY: 'k', WHOP_ACCOUNT_ID: 'biz', WHOP_PRODUCT_ID: 'prod', WHOP_PRODUCT_ID_GUIAS: 'prod_guias', BOT_WHATSAPP: '573000000000', NEQUI_TITULAR: 'Titular Prueba', DLOCALGO_API_KEY: 'llave', DLOCALGO_SECRET_KEY: 'secreto' });
+const G = path.join(process.env.DATA_DIR, 'guias', 'apicultura-pe');
+fs.mkdirSync(G, { recursive: true });
+fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '🐝', precio: 31900, paginas: 60, fichas: 49, unidades: ['Uno', 'Dos'], titulo: 'Apicultura en Perú', metaIds: ['13'], pais: 'PE', pen: 22.9, penDescuento: 17.9, penAntes: 39 }));
+for (const f of ['guia.pdf', 'muestra.pdf']) fs.writeFileSync(path.join(G, f), '%PDF-1.4');
+fs.writeFileSync(path.join(G, 'portada.jpg'), 'jpg');
+
+const llamadas = [], pagos = {}; let cae = false, k = 0;
+const real = global.fetch;
+global.fetch = async (url, o = {}) => {
+  url = String(url);
+  if (url.startsWith('http://127.0.0.1')) return real(url, o);
+  const body = o.body && String(o.body).startsWith('{') ? JSON.parse(o.body) : null;
+  llamadas.push({ url, body, auth: o.headers && o.headers.Authorization });
+  const ok = (j, s = 200) => ({ ok: s < 400, status: s, json: async () => j, text: async () => JSON.stringify(j) });
+  if (/dlocalgo\.com\/v1\/payments$/.test(url)) {
+    if (cae) return ok({ code: 5000 }, 400);
+    const id = `DP-${++k}`; pagos[id] = { id, amount: body.amount, currency: body.currency, status: 'PENDING', status_detail: 'CREATED' };
+    return ok({ ...pagos[id], redirect_url: `https://checkout.dlocalgo.com/validate/${id}` });
+  }
+  const m = /dlocalgo\.com\/v1\/payments\/(DP-\d+)$/.exec(url);
+  if (m) return ok(pagos[m[1]] || {}, pagos[m[1]] ? 200 : 404);
+  if (/checkout_configurations/.test(url)) return ok({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' });
+  if (/generateContent/.test(url)) return ok({}, 400);
+  return ok({});
+};
+const R = path.join(__dirname, '../src/'), wa = require(R + 'whatsappService'), env = [];
+wa.sendTextMessage = async (to, t) => { env.push({ to, t }); return {}; };
+wa.sendImage = async (to, u) => { env.push({ to, t: u }); return {}; };
+wa.sendButtons = async (to, b, x) => { env.push({ to, t: b + JSON.stringify(x) }); return {}; };
+wa.sendList = async (to, b) => { env.push({ to, t: b }); return {}; };
+wa.sendDocument = async (to, u, n) => { env.push({ to, t: n + ' <- ' + u }); return {}; };
+wa.markAsRead = async () => {};
+const store = require(R + 'store'), flow = require(R + 'conversationFlow'), intl = require(R + 'internacional'), dl = require(R + 'dlocal'), cat = require(R + 'guias/catalogo');
+console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.error = () => {}; console.warn = () => {};
+let n = 0, fallos = 0;
+const check = (c, m, v) => { n++; console.log((c ? '  ✔ ' : '  ✘ ') + m); if (!c) { fallos++; if (v !== undefined) console.log('     →', String(v).slice(0, 500)); } };
+const t = async (p, texto, ad) => { const i = env.length; await flow.handleIncomingMessage(p, { type: 'text', text: { body: texto }, ...(ad ? { referral: { source_id: ad, headline: 'Guía' } } : {}) }); return env.slice(i).filter((e) => e.to === p).map((e) => e.t).join('\n---\n'); };
+const creados = () => llamadas.filter((l) => /dlocalgo\.com\/v1\/payments$/.test(l.url));
+const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod === 'DLOCAL');
+
+(async () => {
+  const app = require('express')();
+  app.use(require('express').json({ verify: (q, _r, b) => { q.rawBody = b; } }));
+  dl.montar(app, flow, (q, r, s) => (q.headers['x-panel-token'] === 'ok' ? s() : r.status(401).end()));
+  const srv = app.listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r));
+  const H = `http://127.0.0.1:${srv.address().port}`;
+  const avisar = async (id, firma) => { const b = JSON.stringify({ payment_id: id }); return (await real(H + '/webhooks/dlocal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `V2-HMAC-SHA256, Signature: ${firma || crypto.createHmac('sha256', 'secreto').update('llave' + b).digest('hex')}` }, body: b })).status; };
+  let r;
+
+  console.log('1. Con llaves pero sin encender');
+  const p0 = '51900000001'; await t(p0, '¡Hola! Quiero más información', '13'); r = await t(p0, 'La quiero');
+  check(/whop\.com/.test(r) && !/dlocal/i.test(r) && !creados().length, 'los clientes siguen con Whop', r);
+  check(!/PagoEfectivo/.test(intl.reglasIAGuia(p0, cat.get('apicultura-pe'), {})), 'la IA no ofrece PagoEfectivo');
+  r = await (await real(H + '/api/dlocal-prueba?guia=apicultura-pe&pen=22.9', { method: 'POST', headers: { 'x-panel-token': 'ok' } })).json();
+  check(r.ok && /checkout\.dlocalgo\.com/.test(r.url), 'el link de prueba del panel sí sale', JSON.stringify(r));
+  check((await real(H + '/api/dlocal-prueba?guia=apicultura-pe&pen=22.9', { method: 'POST' })).status === 401, 'sin la clave del panel no');
+  pagos['DP-1'].status = 'PAID'; const antes = env.length;
+  check(await avisar('DP-1') === 200 && env.length === antes, 'la prueba pagada no le escribe a nadie');
+
+  console.log('2. Encendido');
+  process.env.DLOCALGO_PE = '1';
+  const p = '51900000002'; r = await t(p, '¡Hola! Quiero más información', '13');
+  check(/S\/ 22\.90/.test(r) && /PagoEfectivo/.test(r), 'la presentación nombra PagoEfectivo', r);
+  r = await t(p, 'La quiero');
+  check(/checkout\.dlocalgo\.com\/validate\/DP-2/.test(r) && /S\/ 22\.90/.test(r) && /DNI/.test(r) && !/whop\.com|\/yp\//.test(r), 'pide pagar: un solo link, con los pasos y el aviso del DNI', r);
+  const c = creados().slice(-1)[0];
+  check(c.auth === 'Bearer llave:secreto' && c.body.currency === 'PEN' && c.body.amount === 22.9 && c.body.country === 'PE', 'cobro en soles', JSON.stringify(c));
+  check(/\/webhooks\/dlocal$/.test(c.body.notification_url) && c.body.success_url === c.body.back_url && /github\.io/.test(c.body.success_url), 'avisa al bot y vuelve al sitio registrado', JSON.stringify(c.body));
+  check(!JSON.stringify(c.body).includes(p), 'no le manda el teléfono del cliente a dLocal');
+  r = await t(p, '¿Cuál es el número de Yape?');
+  check(/DP-2/.test(r) && /con tu Yape desde este link/.test(r) && creados().length === 2, 'pide el número: el mismo link, sin crear otro cobro', r);
+  const q = '51900000003'; await t(q, '¡Hola! Quiero más información', '13'); r = await t(q, 'Pásame tu número de cuenta');
+  check(/código de PagoEfectivo/.test(r) && /DP-3/.test(r), 'pide una cuenta: se le ofrece el código', r);
+
+  console.log('3. Pago');
+  check(await avisar('DP-2', 'a'.repeat(64)) === 401 && !pedidos(p).length, 'aviso con firma falsa: se rechaza');
+  pagos['DP-2'].status_detail = 'PENDING_PAYMENT';
+  check(await avisar('DP-2') === 200 && !pedidos(p).length, 'código sin pagar: no entrega');
+  pagos['DP-2'].status = 'PAID'; pagos['DP-2'].payment_method_type = 'BANK_TRANSFER';
+  const i = env.length; const st = await avisar('DP-2'); r = env.slice(i).filter((e) => e.to === p).map((e) => e.t).join('\n');
+  check(st === 200 && /acceso\//.test(r) && /\.pdf/i.test(r), 'pagado: le llega la guía sola', r);
+  check(pedidos(p).length === 1 && pedidos(p)[0].amount === 22432 && /S\/ 22\.90/.test(pedidos(p)[0].notas), 'queda la venta en el panel', JSON.stringify(pedidos(p)));
+  const j = env.length; await avisar('DP-2'); check(pedidos(p).length === 1 && env.length === j, 'aviso repetido: no entrega ni cuenta dos veces');
+  pagos['DP-3'] = { ...pagos['DP-3'], status: 'PAID', amount: 5 };
+  await avisar('DP-3'); check(!pedidos(q).length, 'valor menor: no entrega y lo mira una persona');
+  check(await avisar('DP-999') === 200, 'cobro que no es del bot: se ignora');
+
+  console.log('4. dLocal falla');
+  cae = true; const f = '51900000004'; await t(f, '¡Hola! Quiero más información', '13'); r = await t(f, 'La quiero');
+  check(/whop\.com/.test(r), 'el cliente recibe el link de Whop', r);
+  cae = false;
+  r = await (await real(H + '/api/dlocal-pagos', { headers: { 'x-panel-token': 'ok' } })).json();
+  check(r.encendida && r.pagados === 1 && !JSON.stringify(r).includes(p), 'diagnóstico sin teléfonos completos', JSON.stringify(r));
+  srv.close();
+  console.log(`\n${n - fallos} de ${n} bien`); process.exit(fallos ? 1 : 0);
+})().catch((e) => { process.stdout.write('ERROR ' + e.stack + '\n'); process.exit(1); });

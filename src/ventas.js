@@ -1375,6 +1375,8 @@ function ofrecioMuestraGratis(texto) {
   const q = normalizar((tx.match(/¿[^¿?]*\?/g) || []).pop() || '');
   // 29-dic: "Te mando la muestra gratis… ¿Te la envío?" / "Con la muestra puede comparar. ¿Se la comparto?" / "Si gusta, le comparto la muestra gratis." sin pregunta después
   if (/^(quieres que |quiere que )?(te|se|le) (la|las) (envio|envie|mando|mande|comparto|comparta|paso|pase|dejo|deje)( ahora| por aqui| por este chat| gratis)?$/.test(q.replace(/[^a-z ]/g, '').trim())) return ofertaMuestra(tx.slice(0, tx.lastIndexOf('¿')), true);
+  // 30-dic: "te puedo pasar la muestra gratis, ¿te gustaría verla?": la pregunta tampoco repite "muestra"
+  if (/^(y )?((te|le|se) (gustaria|interesa|interesaria|animas|anima)|quieres?|desea[s]?|prefieres?|la quieres?)( a)? (ver(la)?|revisar(la)?|recibir(la)?|mirar(la)?|conocerla|echarle un (ojo|vistazo)|darle un vistazo)( (primero|antes|ahora|gratis|mejor|con calma|por aqui|por este chat))*$/.test(q.replace(/[^a-z ]/g, '').trim())) return ofertaMuestra(tx.slice(0, tx.lastIndexOf('¿')), true);
   if (!q && ofertaMuestra(tx, false)) return true;
   return /\bmuestra\b/.test(q) && /\b(ver|verla|revisar\w*|mirar\w*|echar\w*|envi\w+|mand\w+|compart\w+|pas[oe]\w*|prefier\w+|gustaria|quier\w+|arm\w+|gener\w+)\b/.test(q) &&
     !/\b(datos|pag\w+|compr\w+|llev\w+|aprovech\w+|adquir\w+|pesos|mxn|cuentas?|link|enlace|complet[ao]|pudiste|pudo|viste|vio|llego|abrio|pareci\w*)\b|\$/.test(q);

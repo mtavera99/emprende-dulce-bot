@@ -47,5 +47,13 @@ const t = async (p, b, ref) => { env = []; await flow.handleIncomingMessage(p, {
     global.RIA = DESC; check(/doc .*muestra/.test(await t(await nuevo('¿Tienes alguna duda del material?'), 'Tengo una inquietud sobre el material de la unidad cuatro')), `${pais}: la IA la describe → sale el PDF`);
     check(!/doc .*muestra/.test(await t(await nuevo('Tu pago es de $149. ¿Te paso los datos?'), 'Si')), `${pais}: "Si" a los datos no manda la muestra`);
   }
+  // 30-dic: "te puedo pasar la muestra gratis, ¿te gustaría verla?" → "Si" mandaba las cuentas
+  const O30 = ['Te sirve totalmente, empieza desde cero. Si quieres revisar el nivel antes, te puedo pasar la muestra gratis, ¿te gustaría verla?', 'Tengo una muestra gratis con las primeras fichas. ¿Quieres revisarla primero?', 'Le puedo compartir la muestra gratis. ¿Le gustaría recibirla?'];
+  for (const x of O30) check(v.ofrecioMuestraGratis(x), 'ofrece la muestra: ' + x.slice(-60));
+  for (const x of ['La guía trae 49 fichas. ¿Te gustaría verla?', 'La muestra está arriba 👆 ¿Quieres verla?', 'Ya te mandé la muestra. La guía cuesta $149. Pagas por transferencia. ¿Te gustaría recibirla?', 'Ya viste la muestra. ¿Quieres recibirla completa?']) check(!v.ofrecioMuestraGratis(x), 'no es la muestra: ' + x.slice(-60));
+  for (const [ref, pais, tel] of [['111', 'México', '5215500000510'], ['222', 'Colombia', '5730055500510']]) {
+    await t(tel, '¡Hola! Quiero más información', ref); store.saveLead(tel, { muestraEnviada: false, step: 'PITCH_ENVIADO' }); store.agregarMensaje(tel, { from: 'bot', text: O30[0], type: 'text' });
+    const r = await t(tel, 'Si'); check(/doc .*muestra/.test(r) && !/CLABE|Nequi|whop|\/ox\//.test(r.replace(/^doc.*$/m, '')), `${pais}: "Si" a "¿te gustaría verla?" → muestra, no cuentas`);
+  }
   di(`\n${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);
 })();

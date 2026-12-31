@@ -871,6 +871,15 @@ app.post('/api/chats/:id/datos-mx', authPanel, async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// 31-dic: a mano, las cuentas de siempre a un cliente de guías de afuera (Perú, México…), con sus propios links. ?medio=yape|plin|cuenta|oxxo|spei
+app.post('/api/chats/:id/datos-pago', authPanel, async (req, res) => {
+  const phone = String(req.params.id).replace(/\D/g, ''), intl = require('./internacional');
+  const lead = store.getLead(phone), medio = String(req.query.medio || '');
+  if (!lead || !intl.esInternacional(phone, 'guias', lead) || !intl.guiaDe(phone, lead)) return res.status(400).json({ ok: false, error: 'No es un cliente de guías de otro país' });
+  try { await conversationFlow.enviarLinkGuiaIntl(phone, ['yape', 'plin', 'cuenta', 'oxxo', 'spei'].includes(medio) ? medio : null); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // 22-dic: rescate a mano: manda la muestra del kit con el nombre del negocio que el bot no reconoció
 app.post('/api/chats/:id/muestra', authPanel, async (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, '');

@@ -1894,7 +1894,7 @@ Sofía:`;
     const soloCuenta = (url) => ({ url, precio: internacional.precioGuia(g, lead, phone), moneda: 'MXN' });
     const conOxxo = internacional.enMxn(g, phone) && medio !== 'spei' && oxxoPagina.listo();
     const conYape = internacional.enPen(g, phone) && yapePagina.listo(); // Perú: Yape con un botón
-    // 31-dic, Perú: un solo link de dLocal Go (Yape, código PagoEfectivo o tarjeta). Si falla, sigue Whop como antes
+    // 31-dic, Perú: el botón de Yape va primero (no pide DNI) y el link de dLocal Go queda de segunda opción (QR, código o banco). Si falla, sigue Whop como antes
     // y, si hay QR listos, el QR de Yape o Plin va directo en el chat (el link queda para tarjeta o banco)
     let dl = null, qr = null;
     if (internacional.enPen(g, phone) && dlocal.listo()) {
@@ -1904,11 +1904,11 @@ Sofía:`;
     }
     let link;
     try {
-      link = dl ? { ...soloCuenta(dl.url), moneda: 'PEN' } : cuenta && medio === 'spei' ? soloCuenta('') : await internacional.linkPagoGuia(phone, lead);
+      link = dl && !conYape ? { ...soloCuenta(dl.url), moneda: 'PEN' } : cuenta && medio === 'spei' ? soloCuenta('') : await internacional.linkPagoGuia(phone, lead);
     } catch (e) {
       console.error(`[INTL] Sin link de pago de guía para +${phone}:`, e.message);
       if (cuenta || conOxxo) link = soloCuenta(null);
-      else if (conYape || qr) link = { ...soloCuenta(null), moneda: 'PEN' };
+      else if (conYape || qr || dl) link = { ...soloCuenta(null), moneda: 'PEN' };
     }
     if (!link) {
       store.marcarAtendido(phone, false);
@@ -1918,11 +1918,11 @@ Sofía:`;
     if (medio) store.saveLead(phone, { intlPasos: medio });
     const ox = conOxxo ? oxxoPagina.crear(phone, { guia: g.slug, mxn: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
     if (qr && !(await this.enviarImagen(phone, dlocal.urlQr(qr), `Tu QR para pagar con *Yape* o *Plin* · S/ ${Number(link.precio).toFixed(2)}`))) qr = null;
-    const yp = conYape && !dl && !qr ? yapePagina.crear(phone, { guia: g.slug, pen: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
+    const yp = conYape && !qr ? yapePagina.crear(phone, { guia: g.slug, pen: link.precio, titulo: g.titulo, nombre: ((store.obtenerConversacion(phone) || {}).perfil || {}).nombre || '', whop: link.url || '' }) : null;
     const enPe = internacional.enPen(g, phone);
     const pp = (enPe ? medio === 'yape' : medio) ? null : this.cobroPaypal(phone); // Perú: también si pide cuenta o Plin
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, (qr ? internacional.textoQrPe(g, link.precio, qr, link.url, medio, pp, !!dl) : dl ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp)) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    await this.decir(phone, (qr ? internacional.textoQrPe(g, link.precio, qr, dl ? dl.url : link.url, medio, pp, !!dl) : dl && !yp ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp, dl ? dl.url : '')) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     // 30-dic, Perú: a quien pide "el número de Yape" le van 2 entregas reales, una sola vez (allá desconfían de un link)

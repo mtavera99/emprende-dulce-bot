@@ -131,6 +131,23 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   cae = false;
   r = await (await real(H + '/api/dlocal-pagos', { headers: { 'x-panel-token': 'ok' } })).json();
   check(r.encendida && r.pagados === 2 && !JSON.stringify(r).includes(p), 'diagnóstico sin teléfonos completos', JSON.stringify(r));
+
+  console.log('5. Con el botón de Yape: va primero y dLocal queda de segunda opción');
+  store.updateSettings({ oxxoCorreo: 'pagos@example.com' });
+  const orden = (x) => x.indexOf('/yp/') > -1 && x.indexOf('/yp/') < x.indexOf('checkout.dlocalgo.com');
+  const y = '51900000021'; await t(y, '¡Hola! Quiero más información', '13'); r = await t(y, 'La quiero');
+  check(orden(r) && /sin DNI/.test(r) && /PagoEfectivo/.test(r) && /whop\.com/.test(r) && r.indexOf('whop.com') > r.indexOf('checkout.dlocalgo.com'), 'pide pagar: Yape, QR y tarjeta, en ese orden', r);
+  if (process.argv[2] === 'ver') console.log(r);
+  r = await t(y, '¿Cuál es el número de Yape?'); check(orden(r) && /dos formas/.test(r), 'pide el número de Yape: el botón y el QR', r);
+  if (process.argv[2] === 'ver') console.log(r);
+  r = await t(y, '¿Aceptan Plin?'); check(/Con \*Plin\* pagas/.test(r) && /\/yp\//.test(r), 'Plin: con el QR', r);
+  r = await t(y, 'Pásame tu número de cuenta'); check(/sacas un \*código\*/.test(r) && orden(r) === false && /\/yp\//.test(r), 'cuenta: primero el código', r);
+  const nd = Object.values(JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'dlocal_pagos.json'), 'utf8'))).filter((c) => c.phone === y);
+  check(nd.length === 1, 'pedirlo varias veces no crea otro cobro', nd.length);
+  pagos[nd[0].id].status = 'PAID'; const w = env.length; await avisar(nd[0].id);
+  check(/acceso\//.test(env.slice(w).filter((e) => e.to === y).map((e) => e.t).join(' ')) && pedidos(y).length === 1, 'si paga con el QR, la guía llega sola');
+  cae = true; const z = '51900000022'; await t(z, '¡Hola! Quiero más información', '13'); r = await t(z, 'La quiero');
+  check(/\/yp\//.test(r) && /whop\.com/.test(r) && !/dlocal|DNI/i.test(r), 'si dLocal falla, siguen Yape y tarjeta', r); cae = false;
   srv.close();
   console.log(`\n${n - fallos} de ${n} bien`); process.exit(fallos ? 1 : 0);
 })().catch((e) => { process.stdout.write('ERROR ' + e.stack + '\n'); process.exit(1); });

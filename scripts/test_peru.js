@@ -86,11 +86,11 @@ const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url))
   p = '51987654321'; await t(p, 'hola', '13'); store.actualizarPerfil(p, { nombre: 'Rosa Quispe' }); r = await t(p, 'comprar');
   const tk = (r.match(/\/yp\/([0-9a-f]{16})/) || [])[1];
   check(tk && /botón morado/.test(r) && /Con tarjeta/.test(r) && /S\/ 22\.90/.test(r) && !/dirección|undefined/.test(r), 'manda el botón de Yape y la tarjeta, sin formulario', r);
-  for (const [x, re] of [['¿Cuál es tu número de Yape?', /Yape se hace desde este link/], ['aceptan plin?', /no recibimos \*Plin\*/], ['pásame tu número de cuenta BCP', /No manejamos número de cuenta/]]) {
+  for (const [x, re] of [['¿Cuál es tu número de Yape?', /con un botón en lugar de un número/], ['aceptan plin?', /no recibimos \*Plin\*/], ['pásame tu número de cuenta BCP', /No manejamos número de cuenta/]]) {
     const q = otro(); await t(q, 'hola', '13'); r = await t(q, x); check(re.test(r) && /\/yp\//.test(r), x + ' (con botón)', r);
   }
   const app = express(); app.use(express.json()); yp.montar(app, (q, s, sig) => sig()); const srv = app.listen(0, '127.0.0.1'); await new Promise((ok) => srv.once('listening', ok)); const H = `http://127.0.0.1:${srv.address().port}`;
-  r = await (await real(`${H}/yp/${tk}`)).text(); check(/Paga con Yape/.test(r) && /S\/ 22\.90/.test(r) && /id="nom" hidden/.test(r) && /id="cel" hidden/.test(r) && !/"k"/.test(r), 'la página trae precio, nombre y celular puestos', r.slice(0, 300));
+  r = await (await real(`${H}/yp/${tk}`)).text(); check(/Paga con Yape/.test(r) && /Por qué un botón y no un número/.test(r) && !/undefined|\[object/.test(r) && /S\/ 22\.90/.test(r) && /id="nom" hidden/.test(r) && /id="cel" hidden/.test(r) && !/"k"/.test(r), 'la página trae precio, nombre y celular puestos', r.slice(0, 300));
   const tocar = async (d = {}) => (await real(`${H}/yp/${tk}/pago`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ctok: 'ctok_prueba123', nombre: 'Rosa Quispe', celular: '987654321', ...d }) })).json();
   estadosYp = [{ status: 'confirming', next_action: null }, { status: 'requires_action', next_action: { type: 'redirect', data: { url: 'https://pay.dlocal.com/yape/1' } } }];
   const pagos = () => llamadas.filter((l) => /\/payments$/.test(l.url)); const [x1, x2] = await Promise.all([tocar(), tocar()]);
@@ -105,6 +105,11 @@ const whop = () => llamadas.filter((l) => /checkout_configurations/.test(l.url))
   p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/Con Yape[\s\S]*Con tarjeta[\s\S]*Con PayPal\* \(US\$6\.54, cobra en dólares\):\n👉 \S+\/pp\/\w+/.test(r) && (r.match(/PayPal/g) || []).length === 1, 'sale de último, con su valor en dólares', r);
   p = otro(); await t(p, 'hola', '13'); r = await t(p, 'aceptan plin?'); check(/\/pp\//.test(r) && !/undefined|null/.test(r), 'si pide Plin o cuenta, también se lo ofrece', r);
   p = otro(); await t(p, 'hola', '13'); r = await t(p, '¿Cuál es tu número de Yape?'); check(!/PayPal/.test(r), 'si pide Yape, solo Yape', r);
+  // 30-dic: a quien pide "el número" le va el botón explicado y entregas reales, una sola vez
+  const pru = (y) => (y.match(/Últimas entregas|entregas reales de estos días|\/tarjetas\//g) || []).length;
+  check(/Nunca te pedimos tu clave/.test(r) && /\/yp\//.test(r) && !/undefined|null/.test(r), 'explica el botón y que no pide la clave', r);
+  if (process.env.VER) console.log(r);
+  check(!!store.getLead(p).pruebasYapeAt, 'queda anotado que ya se le mostraron las entregas'); r = await t(p, 'numero de yape'); check(pru(r) === 0, 'si insiste no se repiten las entregas', r);
   check(/Con PayPal/.test(intl.textoLinkGuia(p, g, 22.9, 'u', null, '', '', '', { url: 'x', texto: 'US$6.54' })), 'también sin el botón de Yape');
   store.updateSettings({ paypalComercio: '' });
   whopCae = true; p = otro(); await t(p, 'hola', '13'); r = await t(p, 'comprar'); check(/\/yp\//.test(r) && !/undefined|null/.test(r), 'si falla el link de tarjeta, queda Yape', r); whopCae = false; srv.close();

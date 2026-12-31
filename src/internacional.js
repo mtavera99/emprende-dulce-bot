@@ -338,7 +338,8 @@ function textoLinkPe(g, precio, url, medio = null, yp = '', pp = null) {
     const tarjeta = (url ? `\n\n💳 *Con tarjeta:*\n👉 ${url}` : '') + conPp, cierre = '\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
     if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar así:\n\n${boton}${tarjeta}${cierre}`;
     if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* así:\n\n${boton}${tarjeta}${cierre}`;
-    if (medio === 'yape') return `¡Claro que sí! 🙌 El Yape se hace desde este link: así tu pago se confirma solo y no tienes que copiar ningún número.\n\n${boton}${cierre}`;
+    // 30-dic: 5 clientes recibieron el botón y ninguno lo tocó; 3 pidieron "el número". Se explica por qué es un botón, y detrás van entregas reales
+    if (medio === 'yape') return `¡Claro que sí! 🙌 Pagas con tu Yape, pero *con un botón en lugar de un número*: así el pago queda a tu nombre y tu guía te llega sola, sin mandar captura.\n\n📱 *Paga ${soles(precio)} con Yape:*\n👉 ${yp}\n\nÁbrelo en el celular donde tienes Yape, toca *Pagar con Yape* y aprueba en tu app.\n\n🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌`;
     return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n${boton}${tarjeta}${cierre}`;
   }
   const pasos = y ? `📱 *Con Yape:*\n1️⃣ Abre el link y elige *Yape*\n2️⃣ Escribe tu correo, celular, nombre y dirección (los pide la plataforma de pago) y toca *Pagar*\n3️⃣ Se abre Yape: ahí apruebas el pago de *${soles(precio)}*` : '';

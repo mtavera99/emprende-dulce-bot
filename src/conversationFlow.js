@@ -1910,6 +1910,13 @@ Sofía:`;
     await this.decir(phone, internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
+    // 30-dic, Perú: a quien pide "el número de Yape" le van 2 entregas reales, una sola vez (allá desconfían de un link)
+    if (yp && medio === 'yape' && !lead.pruebasYapeAt) {
+      store.saveLead(phone, { pruebasYapeAt: Date.now() });
+      const salieron = process.env.TARJETAS_ACTIVAS !== '0' ? await this.enviarTarjetasEntrega(phone, 2) : 0;
+      const tx = salieron ? '📦 Son entregas reales de estos días, de nuestro chat (sin datos de los clientes) 👆' : entregas.texto(3);
+      if (tx) await this.decir(phone, tx);
+    }
     if (lead.capiIcProducto !== 'guias') {
       store.saveLead(phone, { capiIcProducto: 'guias' });
       metaCapi.sendInitiateCheckout({ phone, value: link.precio, currency: link.moneda || 'USD', lead, producto: 'guias' }).catch(() => {});

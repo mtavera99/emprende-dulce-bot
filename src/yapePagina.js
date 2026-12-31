@@ -94,19 +94,30 @@ const soles = (v) => `S/ ${Number(v).toFixed(2)}`;
 function pagina(token, c) {
   const g = require('./guias/catalogo').get(c.guia);
   const d = { token, cuenta: process.env.WHOP_ACCOUNT_ID, centavos: Math.round(c.pen * 100), nombre: c.nombre || '', celular: c.celular || '', correo: String(c.correo || correo()).trim() };
-  return `<!doctype html><html lang="es-PE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Paga con Yape</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f5f1f7;color:#1c1917;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif}main{max-width:440px;margin:0 auto;padding:18px 16px 40px}
-.guia{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;box-shadow:0 1px 3px #0001}.guia img{width:74px;height:98px;object-fit:cover;border-radius:10px;background:#eee}.guia b{display:block;font-size:17px;line-height:1.25}.precio{font-size:22px;font-weight:800;margin-top:6px}.precio small{font-size:13px;font-weight:500;color:#78716c}
-.caja{background:#fff;border-radius:18px;padding:18px 16px;margin-top:14px;box-shadow:0 1px 3px #0001}h1{font-size:21px;margin:0 0 6px}p{margin:0 0 12px;color:#57534e}label{display:block;font-weight:600;margin:4px 0 6px}input{width:100%;font-size:17px;padding:13px;border:1px solid #d6d3d1;border-radius:12px;margin-bottom:12px}
-button{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:700;background:#742284;color:#fff;cursor:pointer}button:disabled{opacity:.55}ol{margin:14px 0 0;padding-left:20px;color:#57534e}li{margin:4px 0}
-#medio{margin-top:12px}#legal{margin-top:8px}.error{margin-top:12px;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px}.pie{text-align:center;margin-top:16px;font-size:14px}.pie a{color:#742284}[hidden]{display:none!important}</style>
-<script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script></head><body><main>
+  // 30-dic: 5 clientes la recibieron y ninguno tocó el botón: ahora dice quién vende, por qué no hay número y muestra entregas reales
+  let entregas = [], compras = '';
+  try { entregas = require('./entregas').recientes(3); compras = require('./ventas').lineaCompras(require('./store').contarCompras()) || ''; } catch (e) { console.error('[YAPE] Entregas:', e.message); }
+  const ayuda = wa() ? `https://wa.me/${wa()}?text=${encodeURIComponent('Necesito ayuda para pagar con Yape')}` : '';
+  return `<!doctype html><html lang="es-PE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#742284"><title>Paga con Yape · Novika</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f5f1f7;color:#1c1917;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif}main{max-width:440px;margin:0 auto;padding:0 16px 40px}
+.marca{background:#742284;color:#fff;text-align:center;padding:14px 16px 46px}.marca b{font-size:19px}.marca span{display:block;font-size:13px;opacity:.9}
+.guia{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin-top:-34px;box-shadow:0 2px 10px #0000001a}.guia img{width:74px;height:98px;object-fit:cover;border-radius:10px;background:#eee}.guia b{display:block;font-size:17px;line-height:1.25}.precio{font-size:22px;font-weight:800;margin-top:6px}.precio small{font-size:13px;font-weight:500;color:#78716c}
+.caja{background:#fff;border-radius:18px;padding:18px 16px;margin-top:14px;box-shadow:0 1px 3px #0001}h1{font-size:21px;margin:0 0 12px}h2{font-size:17px;margin:0 0 6px}p{margin:0;color:#57534e}label{display:block;font-weight:600;margin:4px 0 6px}input{width:100%;font-size:17px;padding:13px;border:1px solid #d6d3d1;border-radius:12px;margin-bottom:12px}
+button{display:block;width:100%;border:0;border-radius:14px;padding:17px;font-size:19px;font-weight:700;background:#742284;color:#fff;cursor:pointer}button:disabled{opacity:.55}
+ol{list-style:none;counter-reset:p;margin:0 0 16px;padding:0}ol li{counter-increment:p;display:flex;gap:10px;align-items:center;margin:9px 0}ol li:before{content:counter(p);flex:none;width:28px;height:28px;border-radius:50%;background:#efe4f2;color:#742284;font-weight:800;display:grid;place-items:center}
+.seguro{margin-top:12px;font-size:14px;text-align:center}ul{list-style:none;margin:10px 0 0;padding:0}ul li{display:flex;gap:10px;padding:9px 0;border-top:1px solid #f0ebf2;font-size:15px}ul li small{display:block;color:#78716c;font-size:13px}
+#medio{margin-top:12px}#legal{margin-top:8px}.error{margin-top:12px;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px}.pie{text-align:center;margin-top:16px;font-size:15px}.pie a{color:#742284;font-weight:600}[hidden]{display:none!important}</style>
+<script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script></head><body>
+<header class="marca"><b>Novika</b><span>Guías digitales en PDF por WhatsApp</span></header><main>
 <section class="guia">${g ? `<img src="/guias/${encodeURIComponent(c.guia)}/portada.jpg" alt="">` : ''}<div><b>${esc(c.titulo)}</b><div class="precio">${soles(c.pen)} <small>pago único</small></div></div></section>
-<section class="caja"><h1>Paga con Yape</h1><p>Hazlo desde el celular donde tienes la app de Yape.</p>
+<section class="caja"><h1>Paga con tu Yape en 3 pasos</h1>
+<ol><li><span>Toca el botón y luego <b>Abrir Yape</b></span></li><li>Aprueba ${soles(c.pen)} en tu app</li><li>Tu guía llega sola a tu WhatsApp</li></ol>
 <div id="nom"${c.nombre ? ' hidden' : ''}><label for="n">Tu nombre y apellido</label><input id="n" autocomplete="name" maxlength="60" value="${esc(c.nombre)}"></div>
 <div id="cel"${c.celular ? ' hidden' : ''}><label for="t">Tu celular con Yape</label><input id="t" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="15" value="${esc(c.celular)}"></div>
-<button id="b" disabled>Cargando…</button><div id="medio"></div><div id="legal"></div><div class="error" id="e" role="alert" hidden></div>
-<ol><li>Toca el botón y luego <b>Abrir Yape</b></li><li>Aprueba ${soles(c.pen)} en tu app</li><li>Tu guía llega sola a tu WhatsApp</li></ol></section>
+<button id="b" disabled>Cargando…</button><p class="seguro">🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.</p><div class="error" id="e" role="alert" hidden></div><div id="medio"></div><div id="legal"></div></section>
+<section class="caja"><h2>¿Por qué un botón y no un número?</h2><p>Porque así el monto ya va puesto, el pago queda a tu nombre y tu guía te llega sola. No tienes que copiar un número ni mandar captura.</p></section>
+${entregas.length >= 2 ? `<section class="caja"><h2>Últimas guías entregadas</h2>${compras ? `<p>${esc(compras.replace(/[*_]/g, '').replace('por este mismo chat', 'por WhatsApp'))}</p>` : ''}<ul>${entregas.map((x) => `<li><span>✅</span><span>${esc(x.nombre)}<small>${esc(require('./entregas').cuando(x.at))}</small></span></li>`).join('')}</ul></section>` : ''}
+${ayuda ? `<p class="pie">¿Dudas? <a href="${esc(ayuda)}">Escríbenos por WhatsApp</a></p>` : ''}
 ${c.whop ? `<p class="pie">¿No tienes Yape? <a href="${esc(c.whop)}">Paga con tarjeta</a></p>` : ''}</main>
 <script type="module">
 const D=${json(d)},$=(i)=>document.getElementById(i);

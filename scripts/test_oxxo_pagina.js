@@ -59,7 +59,19 @@ const token = (r) => (r.match(/\/ox\/([0-9a-f]{16})/) || [])[1];
   check((r = store.obtenerConversacion(p).messages.filter((m) => m.from === 'bot' && /87101 70386/.test(m.text))).length === 1 && /código de barras/.test(r[0].text) && /149 MXN/.test(r[0].text) && /foto del ticket/.test(r[0].text), 'el código llega al chat una sola vez');
   h = await (await real(`${H}/ox/${k}`)).text(); check(/87101 70386/.test(h) && !/elements\.js/.test(h), 'si abre el link otra vez, ve el mismo código');
   creados = []; await sacar(k); check(!creados.length, 'y no se crea otro pago');
-  r = await t(p, 'me pasas el código para el oxxo?'); check(/87101 70386/.test(r) && !token(r), 'si lo pide otra vez, el bot se lo repite');
+  r = await t(p, 'me pasas el código para el oxxo?'); check(/87101 70386/.test(r) && !/toca el botón/.test(r), 'si lo pide otra vez, el bot se lo repite');
+  // 1-ene: imagen del código de barras
+  const img = `img https://emprende-dulce-bot.onrender.com/ox/${k}/codigo.png`;
+  check(r.startsWith(img) && /Muestra la imagen en la caja/.test(r) && !r.includes(FICHA), 'va la imagen del código de barras, sin el enlace de la ficha');
+  r = await t(p, 'No me sale el código de barra'); check(r.startsWith(img) && /87101 70386/.test(r) && !store.getLead(p).pidePersona, '"No me sale el código de barra": va la imagen, sin esperar a una persona');
+  check(store.obtenerConversacion(p).messages.filter((m) => m.from === 'bot' && m.mediaUrl && /codigo\.png/.test(m.mediaUrl)).length === 3, 'también salió la primera vez, al sacar el código');
+  const ima = await real(`${H}/ox/${k}/codigo.png`), b0 = Buffer.from(await ima.arrayBuffer());
+  check(ima.status === 200 && /image\/png/.test(ima.headers.get('content-type')) && b0.slice(1, 4).toString() === 'PNG' && b0.length > 5000 && b0.length < 300000, 'la imagen se abre y pesa poco');
+  check((await real(`${H}/ox/0000000000000000/codigo.png`)).status === 404, 'sin código no hay imagen');
+  const bar = require(R + 'codigoBarras').barras('871017046968202701130000119004'); // leído pixel a pixel de una ficha real
+  check(bar.join('') === '2112324211122213121232211213221122141412212212313122122221221221322122222122222312122141211213221212232331112', 'las barras son iguales a las de la ficha real');
+  check(require(R + 'codigoBarras').barras('123') === null && require(R + 'codigoBarras').barras('ABC1234567') === null, 'si la referencia no sirve, no inventa barras');
+  { const wi = wa.sendImage; wa.sendImage = async () => { throw new Error('sin red'); }; r = await t(p, 'mándame el código de barras'); wa.sendImage = wi; check(/87101 70386/.test(r) && r.includes(FICHA) && !/Arriba está/.test(r), 'si la imagen no sale, va el enlace de la ficha'); }
   r = await t(p, 'ok'); check(/OXXO/.test(r) && /ticket/.test(r) && !/transferencia/.test(r), '"Ok": le pide el ticket, no una transferencia');
 
   di('4. Llega el pago por Whop');

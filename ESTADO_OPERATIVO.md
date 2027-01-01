@@ -1,6 +1,6 @@
 # Estado Operativo — Producto Digital (`lowticket-bot`)
 
-**Última actualización:** 2026-12-30 mañana (COT) — Claude Code (tickets de OXXO ajenos)
+**Última actualización:** 2027-01-01 tarde (COT) — Claude Code (Perú, Yape caído e imagen de OXXO)
 **Último commit de código en `main`:** reel cuadrado + zona segura (`scripts/guias/reel.js`).
 
 ## Estado
@@ -474,7 +474,11 @@ Aprobadas por el dueño ("arranca con las 4 guías y las 4 campañas"). 60 pági
   - **México, "No tengo cuenta bancaria"** recibía otra vez la CLABE; ahora va el pago en efectivo en OXXO (`sinCuenta` en `src/internacional.js`). Si ya había quedado en pagar otro día, se le explica y se mantiene la espera.
   - **Perú, "el domingo que recargo Yape"** cuenta como día de pago (`diaDePago`): se le respeta el precio y no se le insiste. Si pide la guía en Word, se le aclara que es PDF.
   - **"Pailería" o "pailero"** lleva a la guía de Calderería (`ALIAS` en `src/guias/catalogo.js`).
-- **31-dic: pagos de México por confirmar en Littio.** Cada transferencia llega con 3 pesos mexicanos menos (149 sale 146). Del 28 al 31-dic 12:42 p. m. llegaron 24 de 24; las de la tarde del 31 no se veían a las 6:15 p. m. Comparar con `node guias-privadas/herramientas/operacion/spei_dias.js`.
+- **1-ene ~3 p. m. (aprobado por el dueño): la imagen del código de barras de OXXO va en el chat** (`src/codigoBarras.js`, `enviarCodigo` y `noVeCodigo` en `src/oxxoPagina.js`). Sale con el código, solo a quien ya lo sacó, y otra vez si dice "no me sale el código de barras" (antes prometía la ayuda de una persona). También se ve en la página del botón. Es Code 128, comparado barra por barra con la ficha real; si la imagen falla, va el enlace de la ficha. Un cliente que no lograba abrirla pagó a los 3 minutos de recibirla. Prueba: `node scripts/test_oxxo_pagina.js` (36 comprobaciones).
+- **1-ene 2:54 p. m. (aprobado por el dueño): el botón de Yape de Whop está caído desde la mañana del 1-ene** (`requires_confirmation processing_error`; la noche del 31 abría). Si falla, el cliente ve el link de dLocal y durante una hora los mensajes salen sin ese botón (`caido` en `GET /api/yape-pagos`). "No tengo Yape" recibe cómo pagar en efectivo (`sinYape` en `src/internacional.js`, `?medio=efectivo`). Prueba: `node scripts/test_dlocal.js` (51 comprobaciones).
+- **Auditoría de Perú, 29-dic a 1-ene 2:52 p. m.:** $89.592 de pauta, 159 chats (~$563 c/u), 0 ventas. 25 personas recibieron cómo pagar; del 28-dic al 1-ene compró el 21 % de las que lo recibieron en México y el 19 % en Colombia. Con dLocal (desde el 31-dic 12:25 p. m.) fueron 21: 2 entraron al pago, 1 sacó un código de PagoEfectivo y no lo pagó. Al menos 6 pidieron el número de Yape y 1 se fue por eso. El problema es la forma de pago, no el interés.
+- **1-ene, procesadores:** dLocal no ha contestado lo del QR (preguntas del 31-dic). Localpayment ofrece cuentas CCI por cliente o por pedido con aviso automático, y QR en Bolivia; a más tardar el 4-ene confirma si acepta persona natural, desde qué billeteras se puede pagar (Yape y Plin), qué datos da el pagador, tarifas y retiro. No contestó si da número de Yape ni QR en Perú.
+- **31-dic: pagos de México por confirmar en Littio.** Cada transferencia llega con 3 pesos mexicanos menos (149 sale 146). Del 28 al 31-dic 12:42 p. m. llegaron 24 de 24; las de la tarde del 31 no se veían a las 6:15 p. m. Comparar con `node guias-privadas/herramientas/operacion/spei_dias.js`. **1-ene 2:55 p. m.:** Littio avisa por correo cada pago en 1 a 3 minutos; no han aparecido 8 transferencias (5 del 31-dic y 3 del 1-ene, 1.102 pesos mexicanos) de 5 bancos distintos. Las reclama el dueño en el soporte de Littio.
 - **29-dic ~9 p. m. (decisión del dueño): esperar con las 3 guías nuevas de Perú.** Primero se mira cómo se comportan Calderería, Cuyes y Bambú el 30-dic; cuando haya movimiento se encienden las otras 3, con su sí. Están creadas EN PAUSA ($7.500/día, S/ 22,90) y con tope (30.000 / 40.000), y las tres **ya corregidas y revisadas** el 29-dic (49 fichas ilustradas cada una).
   | Guía (slug) | Campaña | Conjunto | Anuncios 9x16 / 1x1 | Falta |
   | :-- | :-- | :-- | :-- | :-- |

@@ -1865,18 +1865,21 @@ Sofía:`;
       // Si insiste sin haberlo sacado, se lo saca una persona (aviso 🙋).
       if (gi && oxxoPagina.listo() && internacional.metodosMx().includes('oxxo') && !store.comprobantePendiente(phone) && internacional.pideTarjeta16(text)) {
         const ya = oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
-        if (ya) return await this.decir(phone, `${internacional.textoSin16()}\n\n${oxxoPagina.textoCodigo(ya)}`);
+        if (ya) { await this.decir(phone, internacional.textoSin16()); return await oxxoPagina.enviarCodigo(phone, ya, this); }
         if (lead.sin16At && Date.now() - lead.sin16At < 48 * 3600e3) return await this.decir(phone, internacional.textoSacamosCodigo());
         store.saveLead(phone, { sin16At: Date.now() });
         await this.decir(phone, internacional.textoSin16());
         return await this.enviarLinkGuiaIntl(phone, 'oxxo');
       }
+      // 1-ene: "No me sale el código de barras": si ya sacó su código, va la imagen (antes prometía la ayuda de una persona)
+      const suyo = gi && conLink && oxxoPagina.listo() && !store.comprobantePendiente(phone) && oxxoPagina.noVeCodigo(text) && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
+      if (suyo) return await oxxoPagina.enviarCodigo(phone, suyo, this);
       const medio = internacional.pideMedioMx(text, conLink);
       const directa = medio === 'spei' && !!cuentaMx; // con cuenta propia, pedirla otra vez no es enredo: se le repite
       // Ya sacó su código de OXXO y lo pide otra vez: se le repite
       const codigo = medio === 'oxxo' && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone));
       if (codigo && internacional.avisaQueVaOxxo(text)) return await this.decir(phone, `¡Perfecto! 🙌 ${oxxoPagina.textoLlevar(codigo)}`);
-      if (codigo) return await this.decir(phone, oxxoPagina.textoCodigo(codigo));
+      if (codigo) return await oxxoPagina.enviarCodigo(phone, codigo, this);
       // 28-dic: "en 2 horas voy al oxxo" o pedir otra vez "la cuenta para oxxo" no es enredo: va el link de su código (si insiste más lo ayuda una persona)
       if (medio === 'oxxo' && conLink && oxxoPagina.listo() && !internacional.seEnredaPagando(text) && (lead.oxVeces || 0) < 2) {
         store.saveLead(phone, { oxVeces: (lead.oxVeces || 0) + 1 });

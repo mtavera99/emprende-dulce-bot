@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { fetchReintento } = require('./reintento');
+const codigoBarras = require('./codigoBarras');
 
 const API = () => (process.env.WHOP_API_URL || 'https://api.whop.com/api/v1').replace(/\/$/, '');
 const cab = () => ({ Authorization: `Bearer ${process.env.WHOP_API_KEY}`, 'Content-Type': 'application/json' });
@@ -59,11 +60,27 @@ const enGrupos = (r) => String(r || '').replace(/\s/g, '').replace(/(.{5})(?=.)/
 const fecha = (ms) => new Date(ms).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
 // 28-dic: avisa que va para OXXO y ya tiene su código
 const textoLlevar = (c) => (c.referencia ? `En la caja enseña este número:\n\n🔢 *${enGrupos(c.referencia)}*\n\n` : 'En la caja enseña tu código, está más arriba en este chat.\n\n') + 'Cuando pagues, mándame aquí la *foto del ticket* y te envío tu guía 📘';
-function textoCodigo(c) {
-  return `¡Listo! 🙌 Este es tu código para pagar en *OXXO*:\n\n` + (c.referencia ? `🔢 *${enGrupos(c.referencia)}*\n` : '') +
+function textoCodigo(c, conImagen = false) {
+  return (conImagen ? '¡Listo! 🙌 Arriba está tu *código de barras* para pagar en *OXXO* 👆 Muestra la imagen en la caja. Si no la pueden escanear, dicta este número:\n\n' : '¡Listo! 🙌 Este es tu código para pagar en *OXXO*:\n\n') + (c.referencia ? `🔢 *${enGrupos(c.referencia)}*\n` : '') +
     `💵 *$${c.mxn} MXN* en efectivo\n` + (c.vence ? `📅 Vence el ${fecha(c.vence)}\n` : '') +
-    (c.ficha ? `\n📊 Tu *código de barras*, para que lo escaneen en la caja:\n👉 ${c.ficha}\n` : '') +
+    (c.ficha && !conImagen ? `\n📊 Tu *código de barras*, para que lo escaneen en la caja:\n👉 ${c.ficha}\n` : '') +
     `\nCuando pagues, mándame por aquí la *foto del ticket* y te envío tu guía 📘`;
+}
+
+// 1-ene: la imagen del código de barras va con el código y cuando el cliente dice que no le sale. Si no se puede, va el enlace de la ficha.
+const urlImagen = (token) => `${require('./ventas').host()}/ox/${token}/codigo.png`;
+async function enviarCodigo(phone, c, flow) {
+  const par = codigoBarras.barras(c.referencia) && Object.entries(leer()).find(([, x]) => !x.prueba && x.phone === String(phone) && x.referencia === c.referencia);
+  const ok = !!par && await flow.enviarImagen(phone, urlImagen(par[0]), 'Tu código de barras para OXXO 🏪');
+  return await flow.decir(phone, textoCodigo(c, ok));
+}
+// "No me sale el código de barras", "el código no lo lee", "mándame el código de barras"
+function noVeCodigo(texto) {
+  const n = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const falla = '(sale|salio|aparece|aparecio|abre|abrio|carga|cargo|ve|veo|ver|encuentro|llego|llega|lee|leyo|escanea|escaneo|escanear|pasa|paso|pueden leer)';
+  return new RegExp(`\\bno\\b[^.?!]{0,20}\\b${falla}\\b[^.?!]{0,30}\\b(codigos?|barras?|ficha|referencia)\\b`).test(n) ||
+    new RegExp(`\\b(codigo|barras?|ficha|referencia)\\b[^.?!]{0,20}\\bno\\b[^.?!]{0,15}\\b${falla}\\b`).test(n) ||
+    /\b(donde (esta|veo|sale)|cual es|mandame|enviame|pasame|manda|envia)\b[^.?!]{0,12}\bcodigo de barras?\b/.test(n);
 }
 
 // Lo que contesta Whop sobre el pago → código para la caja (null = todavía no está)
@@ -129,7 +146,7 @@ async function avisar(token, c, flow) {
   cambiar(token, { enviado: Date.now() });
   const store = require('./store');
   store.saveLead(c.phone, { intlLinkAt: Date.now(), intlPasos: 'oxxo', status: 'ESPERA_PAGO' });
-  try { await flow.decir(c.phone, textoCodigo(c)); }
+  try { await enviarCodigo(c.phone, c, flow); }
   catch (e) { cambiar(token, { enviado: null }); console.error('[OXXO] No salió el código al chat:', e.message); }
 }
 
@@ -139,7 +156,7 @@ function pagina(token, c) {
   const wa = String(process.env.BOT_WHATSAPP || '').replace(/\D/g, ''), s = ajustes();
   const hay = vigente(c), g = !c.prueba || c.guia ? require('./guias/catalogo').get(c.guia) : null;
   const d = { token, cuenta: process.env.WHOP_ACCOUNT_ID, centavos: Math.round(c.mxn * 100), nombre: c.nombre || '', correo: String(c.correo || s.oxxoCorreo || '').trim(), direccion: direccion(c.direccion || s.oxxoDireccion),
-    vuelta: wa ? `https://wa.me/${wa}` : '/', codigo: hay ? vista(c) : null };
+    vuelta: wa ? `https://wa.me/${wa}` : '/', codigo: hay ? vista(c, token) : null };
   return `<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Tu código de OXXO</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f4f1ea;color:#1c1917;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif}main{max-width:440px;margin:0 auto;padding:18px 16px 40px}
 .guia{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;box-shadow:0 1px 3px #0001}.guia img{width:74px;height:98px;object-fit:cover;border-radius:10px;background:#eee}.guia b{display:block;font-size:17px;line-height:1.25}.precio{font-size:26px;font-weight:800;margin-top:4px}.precio small{font-size:14px;font-weight:600;color:#78716c}
@@ -151,13 +168,13 @@ ${hay ? '' : '<script src="https://cdn.whop.com/elements/amber/elements.js" data
 <section class="caja" id="pedir"${hay ? ' hidden' : ''}><h1>Paga en efectivo en OXXO</h1><p>Toca el botón y te damos tu código para la caja. También te llega al chat.</p>
 <div id="nom"${c.nombre ? ' hidden' : ''}><label for="n">Tu nombre y apellido</label><input id="n" autocomplete="name" maxlength="60" value="${esc(c.nombre)}"></div>
 <button class="rojo" id="b" disabled>Cargando…</button><div id="medio"></div><div id="legal"></div><div class="error" id="e" role="alert" hidden></div></section>
-<section class="caja" id="listo" hidden><h1>¡Listo! Este es tu código</h1><p>Enséñalo en la caja de cualquier OXXO y paga en efectivo.</p><div class="num" id="r"></div>
+<section class="caja" id="listo" hidden><h1>¡Listo! Este es tu código</h1><p>Enséñalo en la caja de cualquier OXXO y paga en efectivo.</p><img id="i" alt="Código de barras para OXXO" hidden style="display:block;width:100%;border-radius:12px;margin-bottom:12px"><div class="num" id="r"></div>
 <div class="dato"><span>Valor</span><b>$${esc(c.mxn)} pesos</b></div><div class="dato" id="v"><span>Vence</span><b></b></div>
 <a class="btn verde" id="f" target="_blank" rel="noopener">Ver código de barras</a><button class="btn claro" id="k">Copiar número</button><p style="margin-top:14px">Cuando pagues, manda la <b>foto del ticket</b> por WhatsApp y te llega tu guía.</p><a class="btn claro" href="${esc(d.vuelta)}">Volver a WhatsApp</a></section>
 ${c.whop && !hay ? `<p class="pie">¿No te funciona? <a href="${esc(c.whop)}">Paga por aquí</a>, también con tarjeta.</p>` : ''}</main>
 <script type="module">
 const D=${json(d)},$=(i)=>document.getElementById(i);
-const mostrar=(c)=>{$('pedir').hidden=true;$('listo').hidden=false;$('r').textContent=c.referencia||'Tu código está en la ficha 👇';$('k').hidden=!c.referencia;$('f').hidden=!c.ficha;if(c.ficha)$('f').href=c.ficha;$('v').hidden=!c.vence;$('v').lastElementChild.textContent=c.vence||'';
+const mostrar=(c)=>{$('pedir').hidden=true;$('listo').hidden=false;$('r').textContent=c.referencia||'Tu código está en la ficha 👇';$('k').hidden=!c.referencia;$('f').hidden=!c.ficha;if(c.ficha)$('f').href=c.ficha;if(c.barras){$('i').onload=()=>{$('i').hidden=false;$('f').hidden=true};$('i').src=c.barras}$('v').hidden=!c.vence;$('v').lastElementChild.textContent=c.vence||'';
 $('k').onclick=async()=>{try{await navigator.clipboard.writeText(c.referencia.replace(/\\s/g,''));$('k').textContent='Copiado ✓'}catch(_){$('k').textContent='Mantén oprimido el número para copiarlo'}};scrollTo(0,0)};
 const falla=(t)=>{$('e').textContent=t;$('e').hidden=false;$('b').disabled=false;$('b').textContent='Intentar otra vez'};
 if(D.codigo)mostrar(D.codigo);
@@ -172,7 +189,7 @@ const r=await fetch('/ox/'+D.token+'/codigo',{method:'POST',headers:{'Content-Ty
 catch(_){falla('No pudimos sacar tu código. Intenta otra vez o escríbenos por WhatsApp y te ayudamos.')}}}
 </script></body></html>`;
 }
-const vista = (c) => ({ referencia: c.referencia ? enGrupos(c.referencia) : '', ficha: c.ficha || '', vence: c.vence ? fecha(c.vence) : '' });
+const vista = (c, token) => ({ ...(codigoBarras.barras(c.referencia) ? { barras: `/ox/${token}/codigo.png` } : {}), referencia: c.referencia ? enGrupos(c.referencia) : '', ficha: c.ficha || '', vence: c.vence ? fecha(c.vence) : '' });
 
 function montar(app, flow, authPanel) {
   app.get('/ox/:token', (req, res) => {
@@ -180,11 +197,19 @@ function montar(app, flow, authPanel) {
     if (!c || !whop()) return res.redirect(wa ? `https://wa.me/${wa}` : '/');
     res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin' }).type('html').send(pagina(req.params.token, c));
   });
+  app.get('/ox/:token/codigo.png', (req, res) => {
+    const c = leer()[req.params.token];
+    try {
+      const img = c && vigente(c) && codigoBarras.png({ referencia: c.referencia, mxn: c.mxn, vence: c.vence ? fecha(c.vence) : '' });
+      if (!img) return res.status(404).end();
+      res.set('Cache-Control', 'private, max-age=86400').type('png').send(img);
+    } catch (e) { console.error('[OXXO] Sin imagen del código:', e.message); res.status(500).end(); }
+  });
   app.post('/ox/:token/codigo', async (req, res) => {
     const token = req.params.token, c = leer()[token], ctok = String((req.body || {}).ctok || '');
     if (!c || !whop() || !/^ctok_[\w-]{4,200}$/.test(ctok)) return res.status(400).json({ ok: false });
     if ((c.intentos || 0) >= 6 && !vigente(c)) return res.status(429).json({ ok: false });
-    try { res.json({ ok: true, codigo: vista(await generar(token, ctok, (req.body || {}).nombre, flow)) }); }
+    try { res.json({ ok: true, codigo: vista(await generar(token, ctok, (req.body || {}).nombre, flow), token) }); }
     catch (e) {
       console.error(`[OXXO] Sin código (${token.slice(0, 4)}…):`, e.message);
       cambiar(token, { error: e.message.slice(0, 300) });
@@ -205,4 +230,4 @@ function montar(app, flow, authPanel) {
   });
 }
 
-module.exports = { listo, crear, codigoDe, codigosDe, textoCodigo, textoLlevar, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };
+module.exports = { enviarCodigo, noVeCodigo, listo, crear, codigoDe, codigosDe, textoCodigo, textoLlevar, codigoDeEstado, generar, nombrePersona, direccion, correoValido, pagina, montar, PAUSA };

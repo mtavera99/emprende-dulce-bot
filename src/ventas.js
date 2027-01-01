@@ -1921,8 +1921,8 @@ function diaDePago(texto) {
   if (/[?¿]/.test(String(texto)) && !espera) return false;
   const mes = '(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)';
   const num = '(1ro|1ero|1o|primero|([1-9]|[12]\\d|3[01])(?! ?(pesos|mxn|mil|%|min\\w*|horas?|digitos?|veces|dias?|:)))';
-  const dia = new RegExp(`\\b(manana|${mes}|quincena|fin de mes|(la|para la) (otra|proxima) semana|la semana que (viene|entra)|(el|hasta el|este|para el) (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(el|hasta el|para el) (dia )?${num}|dia ${num})\\b`).test(n) && !/\b(de|en|por) la manana\b/.test(n.replace(/\bmanana (en|por) la manana\b/, 'manana'));
-  const paga = /\b(yape(o|ar|are|arte|arle)|me (pagan|depositan|cae|caen|llega|liquidan)|cobro|cobrare|pag(o|ar|are|aria|arte|artela|amos)|compr(o|ar|are|arla|arlo|aria|a)|deposit(o|ar|are|arte|aria)|transfier\w*|transferir\w*|(la|lo) (hago|tomo|adquiero)|tengo (el )?dinero|tendre (el )?dinero|(te|le) (aviso|confirmo|escribo|contacto))\b/.test(n);
+  const dia = new RegExp(`\\b(manana|${mes}|quincena|fin de mes|(la|para la) (otra|proxima) semana|la semana que (viene|entra)|(el|hasta el|este|para el) (dia )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(el|hasta el|para el) (dia )?${num}|dia ${num})\\b`).test(n) && !/\b(de|en|por) la manana\b/.test(n.replace(/\bmanana (en|por) la manana\b/, 'manana'));
+  const paga = /\b(yape(o|ar|are|arte|arle)|me (pagan|depositan|cae|caen|llega|liquidan)|cobro|cobrare|pag(o|ar|are|aria|arte|artela|amos)|compr(o|ar|are|arla|arlo|aria|a)|deposit(o|ar|are|arte|aria)|transfier\w*|transferir\w*|(la|lo) (hago|tomo|adquiero)|tengo (el )?dinero|tendre (el )?dinero|recarg(o|ar|are|ue)|(te|le) (aviso|confirmo|escribo|contacto))\b/.test(n);
   return dia && (paga || espera);
 }
 // 30-dic: avisa que paga más tarde el mismo día o cuando se desocupe ("en el transcurso del día hago el movimiento", "saliendo de la oficina",

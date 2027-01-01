@@ -1798,15 +1798,21 @@ Sofía:`;
     // 29-dic: dijo qué día paga ("me pagan hasta el 1ro de enero"): se le respeta el precio y no se le vuelve a cobrar antes.
     // Si de una vez pide OXXO o la cuenta, se le manda y también queda anotado.
     // 30-dic: también si paga más tarde el mismo día ("saliendo de la oficina hago el movimiento", "en la tarde te yapeo"): antes el bot le insistía a los 15 y 25 min
+    // 31-dic: quedó en pagar otro día o no tiene OXXO cerca, y ahora dice que no tiene cuenta: se le explica y se mantiene la espera (antes salía otra vez la CLABE)
+    if (internacional.enMxn(gi, phone) && oxxoPagina.listo() && internacional.sinCuenta(text) && !store.comprobantePendiente(phone) && !ventas.diaDePago(text)
+      && (lead.sinOxxoAt || (lead.pagoPospuesto && lead.pagoPospuesto.dia && ventas.pagoPospuestoActivo(lead)))) {
+      if (lead.pagoPospuesto) store.saveLead(phone, { pagoPospuesto: { ...lead.pagoPospuesto, at: Date.now() } });
+      return await this.decir(phone, internacional.textoSinCuenta(gi, lead, phone, oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone))));
+    }
     const luegoHoy = !ventas.diaDePago(text) && ventas.pagaMasTarde(text);
     if (gi && !store.comprobantePendiente(phone) && (luegoHoy || ventas.diaDePago(text))) {
       const conDatos = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO';
       const recordarAt = luegoHoy || /\bmanana\b/.test(n) ? ventas.momentoRecordatorio(text) : null;
       store.saveLead(phone, { pagoPospuesto: { at: Date.now(), dia: true, recordarAt, enviado: false, texto: text.slice(0, 120) } });
-      const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : internacional.enPen(gi, phone) ? internacional.pideMedioPe(text) : null;
+      const m = internacional.enMxn(gi, phone) ? internacional.pideMedioMx(text, false) : internacional.enPen(gi, phone) && !/\brecarg/.test(n) ? internacional.pideMedioPe(text) : null; // "cuando recargue mi Yape" no lo está pidiendo
       const sacarOxxo = m === 'oxxo' && internacional.metodosMx().includes('oxxo') && !(oxxoPagina.listo() && oxxoPagina.codigoDe(phone, gi.slug, internacional.precioGuia(gi, lead, phone)));
       if (sacarOxxo || (!conDatos && (m || ventas.esPedidoPago(text)))) return await this.enviarLinkGuiaIntl(phone, m === 'oxxo' && !sacarOxxo ? null : m);
-      const otras = internacional.enMxn(gi, phone) && internacional.sinOxxo(text) ? `\n\n${internacional.textoOtrasFormasMx()}` : '';
+      const otras = (internacional.enMxn(gi, phone) && internacional.sinOxxo(text) ? `\n\n${internacional.textoOtrasFormasMx()}` : '') + (internacional.pideWord(text) ? `\n\n${internacional.textoNoWord()}` : '');
       return await this.decir(phone, internacional.textoDiaDePago(gi, lead, phone, conDatos, recordarAt ? (luegoHoy ? 'hoy' : true) : false) + otras);
     } else if (gi && !store.comprobantePendiente(phone) && ventas.pideEspera(text) && !ventas.esPagoPospuesto(text) && !ventas.esPedidoPago(text)
       && (lead.intlLinkAt || !internacional.pideMedioMx(text, false))) {

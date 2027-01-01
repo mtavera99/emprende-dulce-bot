@@ -277,6 +277,16 @@ function sinOxxo(texto) {
   const n = require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ');
   return /\bno (hay|ay|ai|existen?|encuentro|tengo)( (un|una|ningun|ninguna|ni un|ni|tiendas?|cerca|aqui|por aqui|de|algun|mas)){0,3} oxx?os?\b|\boxx?os?\b( (aqui|cerca|por aqui|donde vivo|donde estoy|en mi pueblo))? no (hay|ay|ai|existen?)\b|\bsin oxx?o\b/.test(n);
 }
+// 31-dic, Perú: "la deseo en Word para mi máquina, sería para el domingo que recargo Yape": se le aclara el formato junto con la espera
+const pideWord = (t) => /\b(en|formato) word\b/.test(require('./ventas').normalizar(t));
+const textoNoWord = () => 'La guía viene en *PDF*, no en Word, y te sirve igual en la computadora: abres tu enlace ahí y la descargas, sin ocupar espacio en el celular 💻';
+// 31-dic: "No tengo cuenta bancaria" recibía otra vez la CLABE: paga en efectivo en OXXO
+function sinCuenta(texto) {
+  const n = require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ');
+  return /\bno (tengo|manejo|uso|ocupo|cuento con|dispongo de)( (una|ninguna|ni una|alguna|ni|mi))? (cuentas?|tarjetas?|bancos?)\b(?! (mas|otra|con saldo|suficiente))/.test(n) || /\bsin (cuenta|tarjeta)( bancaria| de banco)?$/.test(n);
+}
+const textoSinCuenta = (g, lead, phone, codigo) => `Tranquilo 🙌 No necesitas cuenta bancaria. Cuando pases por un *OXXO* pagas en efectivo con un código y te respeto los ${montoTexto(g, phone, precioGuia(g, lead, phone))}.\n\n` +
+  (codigo ? require('./oxxoPagina').textoLlevar(codigo) : 'Escríbeme el día que vayas y te mando el código por aquí 😊');
 const textoSinOxxo = () => 'Sin problema 🙌 No necesitas tener un OXXO cerca: puedes pagar por *transferencia* desde la app de tu banco o con *tarjeta*. Aquí te dejo los datos 👇';
 const textoOtrasFormasMx = () => `Si no tienes un OXXO cerca, también puedes pagar ${cuentaMx() ? 'por *transferencia* desde la app de tu banco o ' : ''}con *tarjeta*.`;
 // ¿Pregunta por OXXO, SPEI o un número de cuenta? conLink: ya recibió el link, "la cuenta" a secas también cuenta
@@ -284,6 +294,7 @@ function pideMedioMx(texto, conLink = false) {
   const n = require('./ventas').normalizar(texto);
   if (/\b(pague|deposite|transferi|ticket|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
   if (/\boxx?o\b/.test(n) && !sinOxxo(texto)) return 'oxxo';
+  if (!/\b(oxx?o|spei|clabe)\b/.test(n) && sinCuenta(texto)) return 'oxxo';
   if (/\b(spei|clabe|transferencia|transferir)\b/.test(n)) return 'spei';
   if (conLink && cuentaMx() && /\bcuenta\b/.test(n)) return 'spei';
   return conLink && !sinOxxo(texto) && /\b(cuenta|numero de (la )?tarjeta|deposito|depositar)\b/.test(n) ? 'oxxo' : null;
@@ -701,7 +712,7 @@ async function linkPrueba(slug, phone = null) {
   return { ...l, metodos: pe ? (conYape() ? ['yape'] : []) : metodosMx() };
 }
 
-module.exports = { sinOxxo, textoSinOxxo, textoOtrasFormasMx, textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { pideWord, textoNoWord, sinCuenta, textoSinCuenta, sinOxxo, textoSinOxxo, textoOtrasFormasMx, textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

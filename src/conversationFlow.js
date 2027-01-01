@@ -14,6 +14,7 @@ const paypal = require('./paypal');
 const oxxoPagina = require('./oxxoPagina');
 const yapePagina = require('./yapePagina');
 const dlocal = require('./dlocal');
+const qrPeru = require('./qrPeru');
 const temas = require('./guias/temas');
 const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
@@ -183,7 +184,10 @@ class ConversationFlow {
     // 1. Mensaje de TEXTO
     if (msgType === 'text') {
       const text = (message.text?.body || '').trim();
-      store.agregarMensaje(phone, { from: 'cliente', text, type: 'text' });
+      // 1-ene, Perú: nombre, DNI y correo para su QR. En el chat quedan tapados y la IA no los ve
+      const daDatos = qrPeru.pidiendo(store.getLead(phone));
+      store.agregarMensaje(phone, { from: 'cliente', text: daDatos ? qrPeru.tapar(text) : text, type: 'text' });
+      if (daDatos && await qrPeru.recibir(phone, text, this)) return;
       // Respuesta automática de WhatsApp Business del cliente ("en este momento no podemos responder"): no se contesta
       if (ventas.esRespuestaAutomatica(text)) { console.log(`[FLOW] Respuesta automática de ${phone}: no se contesta.`); return; }
       return await this.handleTextMessage(phone, text, message);
@@ -1855,6 +1859,11 @@ Sofía:`;
         return await this.decir(phone, '¡Gracias! 🙌 Estoy confirmando tu pago. Apenas entre te llega tu guía en PDF a este chat. Si tienes la captura, mándamela por aquí.');
       }
       if (internacional.yaYapeo(text)) return await this.decir(phone, internacional.textoAvisoPago(phone, gi));
+      // 1-ene: pide el QR, un código, Plin o una cuenta: se le piden los datos y le llega a este chat
+      if (gi && qrPeru.activo()) {
+        const m = internacional.pideMedioPe(text);
+        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m)) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) ? null : m });
+      }
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
       if (medio) return await this.enviarLinkGuiaIntl(phone, medio);
@@ -1938,7 +1947,8 @@ Sofía:`;
     const enPe = internacional.enPen(g, phone);
     const pp = (enPe ? ['yape', 'efectivo'].includes(medio) : medio) ? null : this.cobroPaypal(phone); // Perú: también si pide cuenta o Plin
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
-    await this.decir(phone, (qr ? internacional.textoQrPe(g, link.precio, qr, dl ? dl.url : link.url, medio, pp, !!dl) : dl && !yp ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp, dl ? dl.url : '')) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
+    const corto = enPe && !qr && dl && qrPeru.activo(); // 1-ene (dueño): mensaje corto; el QR se pide escribiendo QR
+    await this.decir(phone, corto ? qrPeru.textoPago(g, link.precio, yp ? yp.url : '', dl.url, medio, pp) : (qr ? internacional.textoQrPe(g, link.precio, qr, dl ? dl.url : link.url, medio, pp, !!dl) : dl && !yp ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp, dl ? dl.url : '')) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque
     // 30-dic, Perú: a quien pide "el número de Yape" le van 2 entregas reales, una sola vez (allá desconfían de un link)

@@ -286,6 +286,7 @@ function renderChat(phone, aviso = '') {
   </div>
 
   ${cajaCombo(phone, lead, tk)}
+  ${require('./qrPeru').caja(phone, lead, tk, esc)}
   <!-- Atajos de respuesta rápida -->
   <div class="snippets-bar">
     <button type="button" class="chip" data-texto="${esc(textoCuentas)}" onclick="pegarTexto(this.dataset.texto)">💳 Enviar cuentas</button>

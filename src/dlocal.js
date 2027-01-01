@@ -49,7 +49,7 @@ function cambiar(id, d) { const t = leer(); if (!t[id]) return null; Object.assi
 
 async function crear(phone, { guia, pen, titulo, nombre = '', prueba = false }) {
   if (prueba ? !conLlaves() : !listo()) return null;
-  const igual = !prueba && Object.values(leer()).find((c) => !c.prueba && !c.reserva && !c.pagado && c.phone === String(phone) && c.guia === guia && c.pen === pen
+  const igual = !prueba && Object.values(leer()).find((c) => !c.prueba && !c.reserva && !c.deCliente && !c.pagado && c.phone === String(phone) && c.guia === guia && c.pen === pen
     && c.at > Date.now() - REPITE && !/EXPIRED|CANCELLED|REJECTED/.test(c.estado || ''));
   if (igual) return igual;
   const nom = nombrePersona(nombre);
@@ -61,6 +61,16 @@ async function reservar(pen) {
   const payer = pagador();
   if (!conLlaves() || !payer) throw new Error('Faltan las llaves o los datos del titular en el panel');
   return await cobrar({ description: 'Guía digital en PDF · Novika', payer, payment_type: 'VOUCHER' }, DIAS_QR, { phone: '', guia: '', pen, titulo: '', reserva: true });
+}
+
+// 1-ene: cobro con los datos que dio el cliente en el chat (qrPeru.js); de su página se saca el QR para mandárselo. Los datos no se guardan aquí.
+async function crearConDatos(phone, { guia, pen, titulo, payer }) {
+  return await cobrar({ description: `Guía ${titulo} (PDF)`.slice(0, 100), payer, payment_type: 'VOUCHER' }, DIAS_QR, { phone: String(phone), guia, pen, titulo, deCliente: true });
+}
+const cobro = (id) => leer()[id] || null;
+function qrDe(phone, guia, pen) {
+  return Object.values(leer()).filter((c) => c.deCliente && c.phone === String(phone) && c.guia === guia && c.pen === pen && !c.pagado && !/EXPIRED|CANCELLED|REJECTED/.test(c.estado || '') &&
+    (c.vence ? c.vence > Date.now() + 3600e3 : c.at > Date.now() - 3 * 24 * 3600e3)).sort((a, b) => b.at - a.at)[0] || null;
 }
 
 async function cobrar(datos, dias, registro) {
@@ -166,15 +176,36 @@ function montar(app, flow, authPanel) {
     fs.mkdirSync(carpetaQr(), { recursive: true }); fs.writeFileSync(path.join(carpetaQr(), `${qr}.png`), req.body);
     cambiar(req.params.id, { qr, cip, vence }); res.json({ ok: true, libres: libres() });
   });
+  // QR sacado con los datos de un cliente: se sube desde su chat en el panel y el bot se lo manda
+  app.post('/api/dlocal-qr-cliente/:id', authPanel, require('express').raw({ type: () => true, limit: '6mb' }), async (req, res) => {
+    const c = leer()[req.params.id], cip = String(req.query.cip || '').replace(/\D/g, ''), b = req.body, v = String(req.query.vence || '');
+    const jpg = Buffer.isBuffer(b) && b[0] === 0xff && b[1] === 0xd8, png = Buffer.isBuffer(b) && b.slice(1, 4).toString() === 'PNG';
+    const vence = v ? (/^\d{4}-\d\d-\d\d$/.test(v) ? Date.parse(`${v}T23:59:00-05:00`) : Number(v)) : null;
+    const mal = (error) => res.status(400).json({ ok: false, error });
+    if (!c || !c.deCliente || !c.phone) return mal('Ese cobro no existe');
+    if (c.pagado) return mal('Ese cobro ya está pagado');
+    if (c.qr) return mal('Ese QR ya se envió');
+    if (!jpg && !png) return mal('La imagen debe ser PNG o JPG');
+    if (!/^\d{6,12}$/.test(cip)) return mal('Revisa el código de PagoEfectivo');
+    if (v && !(vence > Date.now())) return mal('Revisa la fecha en que vence');
+    if (Object.values(leer()).some((x) => x.cip === cip)) return mal('Ese código ya está cargado');
+    try {
+      const qr = crypto.randomBytes(12).toString('hex');
+      fs.mkdirSync(carpetaQr(), { recursive: true }); fs.writeFileSync(path.join(carpetaQr(), `${qr}.png`), b);
+      const imagen = await require('./qrPeru').enviar(c.phone, flow, cambiar(req.params.id, { qr, cip, vence, dadoAt: Date.now() }));
+      res.json({ ok: true, imagen: !!imagen });
+    } catch (e) { console.error('[DLOCAL] No se pudo enviar el QR:', e.message); res.status(502).json({ ok: false, error: 'No se pudo enviar. Revisa el chat.' }); }
+  });
   app.get('/qrpe/:archivo', (req, res) => {
     const m = /^([a-f0-9]{24})\.png$/.exec(req.params.archivo), f = m && path.join(carpetaQr(), m[0]);
     if (!f || !fs.existsSync(f)) return res.status(404).end();
-    res.set('Cache-Control', 'private, max-age=86400').type('image/png').sendFile(f);
+    res.set('Cache-Control', 'private, max-age=86400').type(fs.readFileSync(f)[0] === 0xff ? 'image/jpeg' : 'image/png').send(fs.readFileSync(f));
   });
   app.get('/api/dlocal-pagos', authPanel, (req, res) => {
     const l = Object.entries(leer()).map(([id, c]) => ({ id, tel: c.phone.slice(-4), guia: c.guia, pen: c.pen, at: c.at, estado: c.estado || 'CREATED', detalle: c.detalle, medio: c.medio, pagado: !!c.pagado, prueba: !!c.prueba, qr: c.reserva ? (c.phone ? 'dado' : c.qr ? 'libre' : 'sin imagen') : undefined }));
-    res.json({ encendida: listo(), llaves: conLlaves(), titular: !!pagador(), qrLibres: libres(), total: l.length, pagados: l.filter((c) => c.pagado && !c.prueba).length, lista: l.sort((a, b) => b.at - a.at).slice(0, 60) });
+    const porSacar = Object.entries(leer()).filter(([id, c]) => c.deCliente && !c.qr && !c.pagado && c.at > Date.now() - 3 * 24 * 3600e3 && ((require('./store').getLead(c.phone) || {}).qrPe || {}).id === id).map(([id, c]) => ({ id, tel: c.phone.slice(-4), guia: c.guia, pen: c.pen, at: c.at, url: c.url }));
+    res.json({ qrPorChat: require('./qrPeru').activo(), porSacar, encendida: listo(), llaves: conLlaves(), titular: !!pagador(), qrLibres: libres(), total: l.length, pagados: l.filter((c) => c.pagado && !c.prueba).length, lista: l.sort((a, b) => b.at - a.at).slice(0, 60) });
   });
 }
 
-module.exports = { conLlaves, listo, crear, reservar, tomarQr, urlQr, hayQr, libres, revisar, pendiente, firmaValida, consultar, procesar, montar };
+module.exports = { crearConDatos, cobro, qrDe, conLlaves, listo, crear, reservar, tomarQr, urlQr, hayQr, libres, revisar, pendiente, firmaValida, consultar, procesar, montar };

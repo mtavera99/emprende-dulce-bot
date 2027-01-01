@@ -877,6 +877,12 @@ app.post('/api/chats/:id/datos-pago', authPanel, async (req, res) => {
   const lead = store.getLead(phone), medio = String(req.query.medio || '');
   if (!lead || !intl.esInternacional(phone, 'guias', lead) || !intl.guiaDe(phone, lead)) return res.status(400).json({ ok: false, error: 'No es un cliente de guías de otro país' });
   if (req.query.descuento === '1') store.saveLead(phone, { intlDescuento: true }); // precio del último seguimiento
+  if (medio === 'qr') { // Perú: le pide los datos para sacarle el QR
+    const g = intl.guiaDe(phone, lead), qr = require('./qrPeru');
+    if (!qr.activo() || !intl.enPen(g, phone)) return res.status(400).json({ ok: false, error: 'El QR es solo para clientes de Perú' });
+    try { await qr.pedir(phone, conversationFlow, { guia: g.slug, pen: intl.precioGuia(g, store.getLead(phone), phone) }); return res.json({ ok: true }); }
+    catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
+  }
   try { await conversationFlow.enviarLinkGuiaIntl(phone, ['yape', 'plin', 'cuenta', 'efectivo', 'oxxo', 'spei'].includes(medio) ? medio : null); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });

@@ -33,6 +33,10 @@ const tapar = (texto) => String(texto || '').replace(CORREO, (c) => `${c[0]}•�
 const pidiendo = (lead) => !!(activo() && lead && lead.qrPe && lead.qrPe.estado === 'datos' && Date.now() - lead.qrPe.at < PLAZO);
 const pideQr = (texto) => /\b(qr|codigo de pago|pago ?efectivo)\b/.test(require('./ventas').normalizar(texto));
 
+// Ya vio cómo pagar y contesta "Yape", "Número" o "pásame el número": se le piden los datos de una, sin hacerle escribir QR
+const insiste = (lead, texto) => !!(lead && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && Date.now() - lead.intlLinkAt < 72 * 3600e3)
+  && /^((el|tu|su|un|con|por|a|de|si|ok|me|das|da|dame|deme|pasa|pasame|paseme|manda|mandame|envia|enviame|cual|es|quiero|prefiero|seria|hola) )*(numero|numerito|nro|num|yape|yapeo|yapear|codigo|celular|cel)( (de|del|para|tu|su|el|yape|yapear|plin|cuenta|celular|numero|pago|pagar|por|favor|porfa|porfavor|gracias))*$/.test(require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim());
+
 // Primer mensaje de pago: corto. El DNI solo se le pide a quien quiere el QR, para no espantar.
 function textoPago(g, precio, yp, tarjeta, medio = null, pp = null) {
   const paypal = pp ? `\n\n🅿️ Con PayPal (${pp.texto}):\n${pp.url}` : ''; // de último, para no enredar (pedido del dueño)
@@ -123,4 +127,4 @@ function caja(phone, lead, tk, esc) {
     </form></details>`;
 }
 
-module.exports = { activo, leer, tapar, pidiendo, pideQr, textoPago, textoDatos, textoQr, pedir, recibir, enviar, caja };
+module.exports = { activo, leer, tapar, pidiendo, pideQr, insiste, textoPago, textoDatos, textoQr, pedir, recibir, enviar, caja };

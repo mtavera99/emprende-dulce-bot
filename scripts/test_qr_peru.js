@@ -98,6 +98,11 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
 
   console.log('4. Casos');
   { process.env.WHOP_METODOS_PE = 'ninguno'; const z = '51900000005'; await nuevo(z); const x = await t(z, 'La quiero'); delete process.env.WHOP_METODOS_PE; check(!/\/yp\/|whop\.com|Paga con Yape aquí/.test(x) && /Escribe \*QR\*/.test(x), 'sin el botón de Whop: primero el QR', x); }
+  { process.env.WHOP_METODOS_PE = 'ninguno';
+    for (const [i, f] of ['Yape', 'Numero', 'Pásame el número', 'Número de yape por favor', 'Con yape'].entries()) { const z = `5190000001${i}`; await nuevo(z); await t(z, 'La quiero'); const x = await t(z, f); check(/Nombre y apellido/.test(x) && /DNI/.test(x), `ya vio cómo pagar y dice "${f}": le pide los datos de una`, x); }
+    const z = '51900000019'; await nuevo(z); let x = await t(z, 'Yape'); check(!/Nombre y apellido/.test(x), 'si todavía no ha visto cómo pagar, primero el mensaje de pago', x);
+    for (const f of ['¿Cuál es el número de páginas?', 'numero de unidades', 'gracias', 'Ya pagué por yape', 'mi número es 900000000']) check(!Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" no pide los datos`);
+    delete process.env.WHOP_METODOS_PE; }
   const q = '51900000003'; await nuevo(q); r = await t(q, '¿Cuál es el número de Yape?'); check(/Escribe \*QR\*/.test(r) && !/DNI/.test(r), 'pide el número de Yape: link o QR', r);
   r = await t(q, '¿Aceptan Plin?'); check(/Nombre y apellido/.test(r), 'Plin: directo al QR', r);
   r = await t(q, 'para qué quieren mi DNI?'); check(/a tu nombre/.test(r) && !/encontré|falta/.test(r), 'si desconfía del DNI, se le explica', r);

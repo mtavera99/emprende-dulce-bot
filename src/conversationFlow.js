@@ -1862,7 +1862,8 @@ Sofía:`;
       // 1-ene: pide el QR, un código, Plin o una cuenta: se le piden los datos y le llega a este chat
       if (gi && qrPeru.activo()) {
         const m = internacional.pideMedioPe(text);
-        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m)) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) ? null : m });
+        const sinBoton = !require('./yapePagina').listo(); // si vuelve el botón de Yape, "Yape" lo recibe a él
+        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m) || (sinBoton && qrPeru.insiste(lead, text))) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) || m === 'yape' ? null : m });
       }
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());

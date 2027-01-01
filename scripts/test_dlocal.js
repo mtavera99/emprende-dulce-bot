@@ -10,7 +10,7 @@ fs.writeFileSync(path.join(G, 'info.json'), JSON.stringify({ icono: '🐝', prec
 for (const f of ['guia.pdf', 'muestra.pdf']) fs.writeFileSync(path.join(G, f), '%PDF-1.4');
 fs.writeFileSync(path.join(G, 'portada.jpg'), 'jpg');
 
-const llamadas = [], pagos = {}; let cae = false, k = 0;
+const llamadas = [], pagos = {}; let cae = false, yapeFalla = false, k = 0;
 const real = global.fetch;
 global.fetch = async (url, o = {}) => {
   url = String(url);
@@ -25,6 +25,8 @@ global.fetch = async (url, o = {}) => {
   }
   const m = /dlocalgo\.com\/v1\/payments\/(DP-\d+)$/.exec(url);
   if (m) return ok(pagos[m[1]] || {}, pagos[m[1]] ? 200 : 404);
+  if (yapeFalla && /whop\.com\S*\/payments$/.test(url)) return ok({ id: 'pay_1' });
+  if (yapeFalla && /\/payments\/pay_1\/status$/.test(url)) return ok({ status: 'requires_confirmation', last_payment_error: { code: 'processing_error' } });
   if (/checkout_configurations/.test(url)) return ok({ id: 'ch', purchase_url: 'https://whop.com/checkout/ch_1' });
   if (/generateContent/.test(url)) return ok({}, 400);
   return ok({});
@@ -36,7 +38,7 @@ wa.sendButtons = async (to, b, x) => { env.push({ to, t: b + JSON.stringify(x) }
 wa.sendList = async (to, b) => { env.push({ to, t: b }); return {}; };
 wa.sendDocument = async (to, u, n) => { env.push({ to, t: n + ' <- ' + u }); return {}; };
 wa.markAsRead = async () => {};
-const store = require(R + 'store'), flow = require(R + 'conversationFlow'), intl = require(R + 'internacional'), dl = require(R + 'dlocal'), cat = require(R + 'guias/catalogo');
+const store = require(R + 'store'), flow = require(R + 'conversationFlow'), intl = require(R + 'internacional'), dl = require(R + 'dlocal'), cat = require(R + 'guias/catalogo'), yapeP = require(R + 'yapePagina');
 console.log = ((o) => (...a) => (/^\[/.test(String(a[0])) ? null : o(...a)))(console.log); console.error = () => {}; console.warn = () => {};
 let n = 0, fallos = 0;
 const check = (c, m, v) => { n++; console.log((c ? '  ✔ ' : '  ✘ ') + m); if (!c) { fallos++; if (v !== undefined) console.log('     →', String(v).slice(0, 500)); } };
@@ -48,6 +50,7 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   const app = require('express')();
   app.use(require('express').json({ verify: (q, _r, b) => { q.rawBody = b; } }));
   dl.montar(app, flow, (q, r, s) => (q.headers['x-panel-token'] === 'ok' ? s() : r.status(401).end()));
+  yapeP.montar(app, (q, r, nx) => nx());
   const srv = app.listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r));
   const H = `http://127.0.0.1:${srv.address().port}`;
   const avisar = async (id, firma) => { const b = JSON.stringify({ payment_id: id }); return (await real(H + '/webhooks/dlocal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `V2-HMAC-SHA256, Signature: ${firma || crypto.createHmac('sha256', 'secreto').update('llave' + b).digest('hex')}` }, body: b })).status; };
@@ -150,6 +153,23 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   check(/acceso\//.test(env.slice(w).filter((e) => e.to === y).map((e) => e.t).join(' ')) && pedidos(y).length === 1, 'si paga con el QR, la guía llega sola');
   cae = true; const z = '51900000022'; await t(z, '¡Hola! Quiero más información', '13'); r = await t(z, 'La quiero');
   check(/\/yp\//.test(r) && /whop\.com/.test(r) && !/dlocal|DNI/i.test(r), 'si dLocal falla, siguen Yape y tarjeta', r); cae = false;
+  console.log('5b. Whop no abre Yape (1-ene)');
+  const yc = '51900000041'; await t(yc, '¡Hola! Quiero más información', '13'); r = await t(yc, 'La quiero');
+  const tk = /\/yp\/([a-f0-9]{16})/.exec(r)[1]; yapeFalla = true; yapeP.PAUSA.corta = yapeP.PAUSA.larga = 1;
+  const rf = await real(`${H}/yp/${tk}/pago`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ctok: 'ctok_prueba1', nombre: 'Ana Prueba', celular: '900000041' }) }), jf = await rf.json();
+  check(rf.status === 502 && /checkout\.dlocalgo\.com/.test(jf.otra || '') && r.includes(jf.otra), 'la página le da el otro link, el mismo del chat', JSON.stringify(jf));
+  const yd = '51900000042'; await t(yd, '¡Hola! Quiero más información', '13'); r = await t(yd, 'La quiero');
+  check(!/\/yp\//.test(r) && /checkout\.dlocalgo\.com/.test(r) && /QR/.test(r), 'los siguientes reciben solo el link que funciona', r);
+  if (process.argv[2] === 'ver') console.log(r);
+  const ahora = Date.now; Date.now = () => ahora() + 61 * 60e3; check(!yapeP.caido() && yapeP.listo(), 'a la hora se prueba otra vez el botón'); Date.now = ahora; yapeFalla = false;
+  console.log('6. Cliente sin Yape (1-ene)');
+  const sy = ['No tengo yape', 'No tengo pues yape', 'Yo no tengo yape ni tarjeta', 'No tengo el aplicativo de yape', 'no uso Yape', 'sin yape', 'yape no tengo'], cy = ['¿Cuál es tu número de Yape?', 'No tengo tarjeta, solo yape', 'No tengo plata en el yape', 'Te yapeo', 'No puedo por Yape'];
+  check(sy.every((x) => intl.pideMedioPe(x) === 'efectivo'), 'reconoce que no tiene Yape', sy.filter((x) => intl.pideMedioPe(x) !== 'efectivo').join(' | '));
+  check(cy.every((x) => intl.pideMedioPe(x) !== 'efectivo'), 'quien sí tiene Yape no cae ahí', cy.filter((x) => intl.pideMedioPe(x) === 'efectivo').join(' | '));
+  const s1 = '51900000031'; await t(s1, '¡Hola! Quiero más información', '13'); r = await t(s1, 'No tengo pues yape');
+  check(/en efectivo/.test(r) && /agente o bodega/.test(r) && /checkout\.dlocalgo\.com/.test(r) && !/\/yp\//.test(r) && !/dlocal/i.test(r.replace(/https?:\S+/g, '')), 'recibe el pago en efectivo, sin el botón de Yape', r);
+  if (process.argv[2] === 'ver') console.log(r);
+  r = await t(s1, 'No tengo yape'); check(!/\/yp\//.test(r) && store.getLead(s1).pidePersona, 'si lo repite, queda el aviso para una persona', r);
   srv.close();
   console.log(`\n${n - fallos} de ${n} bien`); process.exit(fallos ? 1 : 0);
 })().catch((e) => { process.stdout.write('ERROR ' + e.stack + '\n'); process.exit(1); });

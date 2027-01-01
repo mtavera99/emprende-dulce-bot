@@ -14,7 +14,17 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const producto = () => (process.env.WHOP_PRODUCT_ID_GUIAS || process.env.WHOP_PRODUCT_ID || '').trim();
 const correo = () => String((require('./store').getSettings() || {}).oxxoCorreo || '').trim();
 const whop = () => !!(process.env.WHOP_API_KEY && process.env.WHOP_ACCOUNT_ID && producto());
-function listo() { return whop() && correoValido(correo()) && require('./internacional').conYape(); }
+// 1-ene: Whop dejó de abrir Yape (processing_error) y el cliente quedaba en una página de error. Si falla, por 1 hora el mensaje sale solo
+// con el link de dLocal (QR de Yape, código, banco o tarjeta); después se prueba otra vez. Sin dLocal encendido, sigue el botón.
+const CAIDA = 60 * 60e3;
+let fallaAt = 0;
+const caido = () => fallaAt > Date.now() - CAIDA && require('./dlocal').listo();
+function listo() { return whop() && correoValido(correo()) && require('./internacional').conYape() && !caido(); }
+async function otraForma(c) { // el link de dLocal de ese mismo cliente, con su precio
+  if (!c.phone) return '';
+  try { const d = await require('./dlocal').crear(c.phone, { guia: c.guia, pen: c.pen, titulo: c.titulo, nombre: c.nombre }); return d ? d.url : ''; }
+  catch (e) { console.error('[YAPE] Sin otra forma de pago:', e.message); return ''; }
+}
 const wa = () => String(process.env.BOT_WHATSAPP || '').replace(/\D/g, '');
 const VIGENCIA = 3 * 60e3; // un toque repetido abre el mismo pago; después se crea otro (si no aprobó el primero)
 
@@ -106,7 +116,7 @@ function pagina(token, c) {
 button{display:block;width:100%;border:0;border-radius:14px;padding:17px;font-size:19px;font-weight:700;background:#742284;color:#fff;cursor:pointer}button:disabled{opacity:.55}
 ol{list-style:none;counter-reset:p;margin:0 0 16px;padding:0}ol li{counter-increment:p;display:flex;gap:10px;align-items:center;margin:9px 0}ol li:before{content:counter(p);flex:none;width:28px;height:28px;border-radius:50%;background:#efe4f2;color:#742284;font-weight:800;display:grid;place-items:center}
 .seguro{margin-top:12px;font-size:14px;text-align:center}ul{list-style:none;margin:10px 0 0;padding:0}ul li{display:flex;gap:10px;padding:9px 0;border-top:1px solid #f0ebf2;font-size:15px}ul li small{display:block;color:#78716c;font-size:13px}
-#medio{margin-top:12px}#legal{margin-top:8px}.error{margin-top:12px;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px}.pie{text-align:center;margin-top:16px;font-size:15px}.pie a{color:#742284;font-weight:600}[hidden]{display:none!important}</style>
+#medio{margin-top:12px}#legal{margin-top:8px}.error{margin-top:12px;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px}.otra{display:block;margin-top:12px;border-radius:14px;padding:16px;font-size:18px;font-weight:700;text-align:center;text-decoration:none;background:#742284;color:#fff}.pie{text-align:center;margin-top:16px;font-size:15px}.pie a{color:#742284;font-weight:600}[hidden]{display:none!important}</style>
 <script src="https://cdn.whop.com/elements/amber/elements.js" data-whop-elements></script></head><body>
 <header class="marca"><b>Novika</b><span>Guías digitales en PDF por WhatsApp</span></header><main>
 <section class="guia">${g ? `<img src="/guias/${encodeURIComponent(c.guia)}/portada.jpg" alt="">` : ''}<div><b>${esc(c.titulo)}</b><div class="precio">${soles(c.pen)} <small>pago único</small></div></div></section>
@@ -114,7 +124,7 @@ ol{list-style:none;counter-reset:p;margin:0 0 16px;padding:0}ol li{counter-incre
 <ol><li><span>Toca el botón y luego <b>Abrir Yape</b></span></li><li>Aprueba ${soles(c.pen)} en tu app</li><li>Tu guía llega sola a tu WhatsApp</li></ol>
 <div id="nom"${c.nombre ? ' hidden' : ''}><label for="n">Tu nombre y apellido</label><input id="n" autocomplete="name" maxlength="60" value="${esc(c.nombre)}"></div>
 <div id="cel"${c.celular ? ' hidden' : ''}><label for="t">Tu celular con Yape</label><input id="t" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="15" value="${esc(c.celular)}"></div>
-<button id="b" disabled>Cargando…</button><p class="seguro">🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.</p><div class="error" id="e" role="alert" hidden></div><div id="medio"></div><div id="legal"></div></section>
+<button id="b" disabled>Cargando…</button><p class="seguro">🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.</p><div class="error" id="e" role="alert" hidden></div><a class="otra" id="o" hidden>Pagar con QR de Yape, banco o efectivo</a><div id="medio"></div><div id="legal"></div></section>
 <section class="caja"><h2>¿Por qué un botón y no un número?</h2><p>Porque así el monto ya va puesto, el pago queda a tu nombre y tu guía te llega sola. No tienes que copiar un número ni mandar captura.</p></section>
 ${entregas.length >= 2 ? `<section class="caja"><h2>Últimas guías entregadas</h2>${compras ? `<p>${esc(compras.replace(/[*_]/g, '').replace('por este mismo chat', 'por WhatsApp'))}</p>` : ''}<ul>${entregas.map((x) => `<li><span>✅</span><span>${esc(x.nombre)}<small>${esc(require('./entregas').cuando(x.at))}</small></span></li>`).join('')}</ul></section>` : ''}
 ${ayuda ? `<p class="pie">¿Dudas? <a href="${esc(ayuda)}">Escríbenos por WhatsApp</a></p>` : ''}
@@ -131,7 +141,7 @@ if(!/\\S\\s+\\S/.test(n)){$('nom').hidden=false;$('n').focus();return falla('Esc
 if(!/^9\\d{8}$/.test(t)){$('cel').hidden=false;$('t').focus();return falla('Escribe tu celular de 9 dígitos.')}
 $('e').hidden=true;$('b').dataset.uso='1';$('b').disabled=true;$('b').textContent='Abriendo Yape…';
 try{const k=await p.createConfirmationToken({billingDetails:{email:D.correo,name:n,phone:'+51'+t,address:{country:'PE'}}});
-const r=await fetch('/yp/'+D.token+'/pago',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ctok:k.confirmationToken,nombre:n,celular:t})});const j=await r.json();if(!j.ok)throw 0;location.href=j.url}
+const r=await fetch('/yp/'+D.token+'/pago',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ctok:k.confirmationToken,nombre:n,celular:t})});const j=await r.json();if(!j.ok&&/^https:/.test(j.otra||'')){falla('Yape no está abriendo directo en este momento. Paga aquí con un QR que escaneas desde tu Yape, con tu banco o en efectivo:');$('b').hidden=true;$('o').href=j.otra;$('o').hidden=false;return}if(!j.ok)throw 0;location.href=j.url}
 catch(_){falla('No pudimos abrir Yape. Intenta otra vez o escríbenos por WhatsApp y te ayudamos.')}}}
 </script></body></html>`;
 }
@@ -146,11 +156,12 @@ function montar(app, authPanel) {
     const token = req.params.token, c = leer()[token], b = req.body || {}, ctok = String(b.ctok || '');
     if (!c || !whop() || !/^ctok_[\w-]{4,200}$/.test(ctok)) return res.status(400).json({ ok: false });
     if ((c.intentos || 0) >= 10 && !vigente(c)) return res.status(429).json({ ok: false });
-    try { res.json({ ok: true, url: (await generar(token, ctok, b)).url }); }
+    try { const url = (await generar(token, ctok, b)).url; fallaAt = 0; res.json({ ok: true, url }); }
     catch (e) {
       console.error(`[YAPE] No abrió (${token.slice(0, 4)}…):`, e.message);
       cambiar(token, { error: e.message.slice(0, 300) });
-      res.status(502).json({ ok: false });
+      fallaAt = Date.now();
+      res.status(502).json({ ok: false, otra: await otraForma(c) });
     }
   });
   // Prueba sin cliente (panel): crea una página que no le escribe a nadie
@@ -161,8 +172,8 @@ function montar(app, authPanel) {
   });
   app.get('/api/yape-pagos', authPanel, (req, res) => {
     const l = Object.entries(leer()).map(([k, c]) => ({ token: k.slice(0, 4), tel: c.phone.slice(-4), guia: c.guia, pen: c.pen, at: c.at, abrioYape: !!c.url, intentos: c.intentos || 0, error: c.error, prueba: !!c.prueba }));
-    res.json({ encendida: listo(), total: l.length, abrieronYape: l.filter((c) => c.abrioYape && !c.prueba).length, lista: l.sort((a, b) => b.at - a.at).slice(0, 60) });
+    res.json({ encendida: listo(), caido: caido(), total: l.length, abrieronYape: l.filter((c) => c.abrioYape && !c.prueba).length, lista: l.sort((a, b) => b.at - a.at).slice(0, 60) });
   });
 }
 
-module.exports = { listo, crear, generar, celularPe, pagina, montar, PAUSA };
+module.exports = { listo, caido, crear, generar, celularPe, pagina, montar, PAUSA };

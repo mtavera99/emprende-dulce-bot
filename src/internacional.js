@@ -349,9 +349,12 @@ function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
 // 29-dic, Perú: todo por el link de Whop. Allá esperan "el número de Yape": se les explica que lo eligen en el link.
 // yp (29-dic): página de un botón que abre Yape sin llenar el formulario de Whop (yapePagina.js)
 // pp (29-dic): link y valor de PayPal; cobra en dólares, por eso va de último y con su monto
+// 1-ene: quien no tiene Yape recibe el pago en efectivo, sin el botón de Yape
+const textoSinYape = (precio, url) => `Sin Yape también puedes 🙌 Pagas *${soles(precio)}* *en efectivo*, con un código:\n\n1️⃣ Abre este link:\n👉 ${url}\n2️⃣ Elige *Efectivo* → *PagoEfectivo* y te sale tu código\n3️⃣ Díctalo en un *agente o bodega* y pagas ahí\n\nTe pide nombre, DNI y correo: son los datos que pide el *procesador de pagos* para poner el pago a tu nombre.\n\nSi no puedes ir, un familiar o amigo puede pagar tu código por ti. En el mismo link también puedes pagar desde *tu banco* o con *tarjeta*.\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌`;
 // 31-dic: link único de dLocal Go (dlocal.js). El dueño vio que "Efectivo → PagoEfectivo" da un código y un QR que se paga con Yape o Plin:
 // va de primero, porque allá piden un número y desconfían de un botón
 function textoDlocal(g, precio, url, medio = null, pp = null) {
+  if (medio === 'efectivo') return textoSinYape(precio, url);
   const opciones = `🟣 *YAPE O PLIN CON QR*\nElige *Efectivo* → *PagoEfectivo*. Te sale un QR: guárdalo y súbelo en tu app desde *Escanear QR*.\n\n🔢 *CÓDIGO PARA AGENTE, BODEGA O TU BANCO*\nEn la misma opción te sale un *código*. Lo das en caja o lo pagas en la app de tu banco como *PagoEfectivo*.\n\n📱 *YAPE DIRECTO*, 🏦 *BANCO* o 💳 *TARJETA*\nTambién los ves ahí.${pp ? `\n\n🅿️ *PAYPAL* (${pp.texto}, cobra en dólares)\n👉 ${pp.url}` : ''}`;
   const fin = 'Te pide nombre, DNI y correo: son los datos que pide el *procesador de pagos* para poner el pago a tu nombre. 🔒 Nunca te pedimos la clave de tu Yape ni de tu banco.\n\n✅ Apenas se confirme, tu guía en PDF te llega sola a este chat.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
   const cabeza = medio === 'yape' ? `¡Claro que sí! 🙌 Pagas *${soles(precio)}* con tu Yape. No es un número, es un *QR* que sacas aquí:`
@@ -362,6 +365,7 @@ function textoDlocal(g, precio, url, medio = null, pp = null) {
 }
 // 31-dic: el QR ya va en la imagen de arriba; aquí van el código y las demás formas de pago
 function textoQrPe(g, precio, qr, url, medio = null, pp = null, banco = true) {
+  if (medio === 'efectivo') medio = 'cuenta';
   const vence = new Date(qr.vence).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', timeZone: 'America/Lima' });
   const cabeza = medio === 'yape' ? `¡Claro que sí! 🙌 Con tu *Yape* pagas *${soles(precio)}* con el QR de arriba 👆`
     : medio === 'plin' ? `¡Sí! 🙌 Con tu *Plin* pagas *${soles(precio)}* con el QR de arriba 👆`
@@ -386,11 +390,12 @@ function textoLinkPe(g, precio, url, medio = null, yp = '', pp = null, dl = '') 
       const otras = (...l) => `👉 ${dl}\n${l.join('\n')}\n\n${datos}`, titulo = '*Con QR, tu banco o tarjeta:*';
       if (medio === 'plin') return `¡Sí! 🙌 Con *Plin* pagas *${soles(precio)}* con un QR que sacas aquí:\n${otras(conQr, conBanco, conTarjeta)}\n\n¿Tienes Yape? Es más rápido, sin llenar datos:\n👉 ${yp}${conPp}${cierre}`;
       if (medio === 'cuenta') return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* desde tu banco. No es un número de cuenta: eliges tu banco en este link y sigues los pasos:\n${otras(conBanco, conQr, conTarjeta)}\n\n${boton}${conPp}${cierre}`;
+      if (medio === 'efectivo') return textoSinYape(precio, dl);
       if (medio === 'yape') return `¡Claro que sí! 🙌 Pagas *${soles(precio)}* con tu Yape. No es un número: así el pago queda a tu nombre y tu guía te llega sola. Tienes dos formas:\n\n${boton}\n\n${titulo}\n${otras(conQr, conBanco, conTarjeta)}\n\n🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌`;
       return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n${boton.replace('*Con Yape:*', '*Con Yape* (lo más rápido, sin DNI):')}\n\n${titulo}\n${otras(conQr, conBanco, conTarjeta)}${conPp}${cierre}`;
     }
     if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar así:\n\n${boton}${tarjeta}${cierre}`;
-    if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* así:\n\n${boton}${tarjeta}${cierre}`;
+    if (medio === 'cuenta' || medio === 'efectivo') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* así:\n\n${boton}${tarjeta}${cierre}`;
     // 30-dic: 5 clientes recibieron el botón y ninguno lo tocó; 3 pidieron "el número". Se explica por qué es un botón, y detrás van entregas reales
     if (medio === 'yape') return `¡Claro que sí! 🙌 Pagas con tu Yape, pero *con un botón en lugar de un número*: así el pago queda a tu nombre y tu guía te llega sola, sin mandar captura.\n\n📱 *Paga ${soles(precio)} con Yape:*\n👉 ${yp}\n\nÁbrelo en el celular donde tienes Yape, toca *Pagar con Yape* y aprueba en tu app.\n\n🔒 Apruebas dentro de tu Yape. Nunca te pedimos tu clave.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌`;
     return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n${boton}${tarjeta}${cierre}`;
@@ -398,16 +403,18 @@ function textoLinkPe(g, precio, url, medio = null, yp = '', pp = null, dl = '') 
   const pasos = y ? `📱 *Con Yape:*\n1️⃣ Abre el link y elige *Yape*\n2️⃣ Escribe tu correo, celular, nombre y dirección (los pide la plataforma de pago) y toca *Pagar*\n3️⃣ Se abre Yape: ahí apruebas el pago de *${soles(precio)}*` : '';
   const fin = '✅ Apenas se confirme, tu guía en PDF te llega sola a este chat. No tienes que mandar captura.\n\nSi te atoras en un paso, dime en cuál y te ayudo 🙌';
   if (medio === 'plin') return `Por ahora no recibimos *Plin* 🙏 Puedes pagar con ${textoMetodos('PEN')}:\n\n👉 ${url}${pasos ? '\n\n' + pasos : ''}${conPp}\n\n${fin}`;
-  if (medio === 'cuenta') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* en este link seguro${y ? ', con *Yape* o tarjeta' : ', con tarjeta'}:\n\n👉 ${url}${pasos ? '\n\n' + pasos : ''}${conPp}\n\n${fin}`;
+  if (medio === 'cuenta' || medio === 'efectivo') return `No manejamos número de cuenta ni depósito 🙌 Pagas *${soles(precio)}* en este link seguro${y ? ', con *Yape* o tarjeta' : ', con tarjeta'}:\n\n👉 ${url}${pasos ? '\n\n' + pasos : ''}${conPp}\n\n${fin}`;
   if (medio === 'yape' && y) return `¡Claro que sí! 🙌 El Yape se hace desde este link: así tu pago se confirma solo y no tienes que copiar ningún número.\n\n👉 ${url}\n\n${pasos}\n\n${fin}`;
   return `¡Excelente! ${g.icono || '📘'} *${g.titulo}*\n*Total: ${soles(precio)}*, pago único\n\n👉 Paga aquí, es seguro: ${url}\n\n${pasos ? pasos + '\n\n💳 También puedes pagar con tarjeta, Apple Pay o Google Pay en el mismo link.' : `Puedes pagar con ${textoMetodos('PEN')}.`}${conPp}\n\n${fin}`;
 }
+// "No tengo Yape", "no tengo pues yape" (1-ene: recibía otra vez cómo pagar con Yape). "No tengo tarjeta, solo Yape" sí lo tiene.
+const sinYape = (n) => /\bsin yape\b|\bno (tengo|uso|manejo|cuento con|hay)( (pues|ni|el|la|mi|un|app|aplicacion|aplicativo|de|del|cuenta|todavia|aun|en|nada|ese|eso|plin|tarjeta ni|plin ni))* yape\b|\byape (pues )?no (tengo|uso|manejo)\b/.test(n);
 // ¿Pregunta por Yape, Plin o un número de cuenta? (Perú)
 function pideMedioPe(texto) {
   const n = require('./ventas').normalizar(texto);
   if (/\b(yapee|yapie|pague|transferi|deposite|comprobante)\b/.test(n)) return null; // ya pagó: no es una pregunta
   if (/\bplin(ear|eo)?\b/.test(n) && !/\byap\w*/.test(n)) return 'plin';
-  if (/\byap(e|es|ear|eo|earte|earle|iar)\b/.test(n)) return /\bno (tengo|uso|manejo|cuento con) (el )?yape\b/.test(n) ? 'cuenta' : 'yape';
+  if (/\byap(e|es|ear|eo|earte|earle|iar)\b/.test(n)) return sinYape(n) ? 'efectivo' : 'yape';
   return n.split(' ').length <= 14 && /\b(numero|nro) de cuenta\b|\b(la|su|tu|una|que) cuenta\b(?! (con|que|de que))|\b(cci|bcp|interbank|bbva|scotiabank|transferencia|transferir|deposito|depositar|pagoefectivo)\b/.test(n) ? 'cuenta' : null;
 }
 function yaYapeo(texto) {

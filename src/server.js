@@ -871,13 +871,13 @@ app.post('/api/chats/:id/datos-mx', authPanel, async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-// 31-dic: a mano, las cuentas de siempre a un cliente de guías de afuera (Perú, México…), con sus propios links. ?medio=yape|plin|cuenta|oxxo|spei · ?descuento=1 usa el precio del último seguimiento
+// 31-dic: a mano, las cuentas de siempre a un cliente de guías de afuera (Perú, México…), con sus propios links. ?medio=yape|plin|cuenta|efectivo|oxxo|spei · ?descuento=1 usa el precio del último seguimiento
 app.post('/api/chats/:id/datos-pago', authPanel, async (req, res) => {
   const phone = String(req.params.id).replace(/\D/g, ''), intl = require('./internacional');
   const lead = store.getLead(phone), medio = String(req.query.medio || '');
   if (!lead || !intl.esInternacional(phone, 'guias', lead) || !intl.guiaDe(phone, lead)) return res.status(400).json({ ok: false, error: 'No es un cliente de guías de otro país' });
   if (req.query.descuento === '1') store.saveLead(phone, { intlDescuento: true }); // precio del último seguimiento
-  try { await conversationFlow.enviarLinkGuiaIntl(phone, ['yape', 'plin', 'cuenta', 'oxxo', 'spei'].includes(medio) ? medio : null); res.json({ ok: true }); }
+  try { await conversationFlow.enviarLinkGuiaIntl(phone, ['yape', 'plin', 'cuenta', 'efectivo', 'oxxo', 'spei'].includes(medio) ? medio : null); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

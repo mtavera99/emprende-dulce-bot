@@ -990,6 +990,7 @@ app.post('/api/settings', authPanel, (req, res) => {
     botWhatsApp: botWhatsApp || undefined,
     clabeMx: clabeMala ? undefined : clabe,
     ...otras,
+    clabeTitularMx3: txt(req.body.clabeTitularMx3), clabeTitularMx4: txt(req.body.clabeTitularMx4), // vacío = el titular de siempre
     clabeTurno: ['1', '2', '3', '4', 'sin1', 'turnar'].includes(clabeTurno) ? clabeTurno : undefined, // cuál CLABE reciben los clientes
     clabeTitularMx: clabeTitularMx || undefined,
     paypalComercio: ppMalo ? undefined : ppId,

@@ -74,6 +74,20 @@ const cual = (t) => (t.includes(CLABE) ? 1 : 0) + (t.includes(DOS) ? 2 : 0);
   for (let i = 0; i < 6; i++) { p = await cliente(); t = await nuevo(p, btn('intl_guia')); if (t.includes(CLABE)) v.l++; if (t.includes(DOS)) v[2]++; if (t.includes(TRES)) v[3]++; if (t.includes(CUATRO)) v[4]++; }
   check(v.l === 0 && v[2] === 2 && v[3] === 2 && v[4] === 2, 'cuatro cuentas, turnar menos la 1: dos clientes a cada una', JSON.stringify(v));
   lectura = ok({ cuenta_destino: '****' + CLABE.slice(-4) }); t = await nuevo(p, img()); check(/Pago verificado/.test(t), 'y un pago a la 1 sigue valiendo', t);
+  // Otro titular en la 3
+  store.updateSettings({ clabeMx4: '', clabeTitularMx3: 'Otro Ejemplo', clabeTurno: '3' }); p = await cliente(); t = await nuevo(p, btn('intl_guia'));
+  check(t.includes(TRES) && /OTR\*\*\* EJE\*\*\*/.test(t) && !/TIT\*\*\*/.test(t), 'la 3 sale con su propio titular tapado', t);
+  t = await nuevo(p, txt('¿a nombre de quién está la cuenta?')); check(/Otro Ejemplo/.test(t), 'y si lo pregunta, el nombre correcto', t);
+  lectura = ok({ cuenta_destino: '', beneficiario: 'Otro Ejemplo' }); t = await nuevo(p, img()); check(/Pago verificado/.test(t), 'comprobante sin cuenta, con ese titular: vale', t);
+  t = await nuevo(viejo, txt('hola')); store.updateSettings({ clabeTurno: '1' }); p = await cliente(); t = await nuevo(p, btn('intl_guia')); check(/TIT\*\*\* PRU\*\*\*/.test(t) && t.includes(CLABE), 'la 1 sigue con el suyo', t);
+  lectura = ok({ cuenta_destino: '', beneficiario: 'Otro Ejemplo' }); t = await nuevo(p, img()); check(/Pago verificado/.test(t), 'pagó a otra de las nuestras sin que se vea la cuenta: vale', t);
+  // Littio (STP) descansa una hora después de cada pago
+  store.updateSettings({ clabeTurno: 'turnar' }); const w = [];
+  for (let i = 0; i < 4; i++) { p = await cliente(); t = await nuevo(p, btn('intl_guia')); w.push(t.includes(TRES) ? 3 : t.includes(DOS) ? 2 : 1); }
+  check(!w.includes(3) && w.includes(1) && w.includes(2), 'la de STP que acaba de recibir un pago descansa', w.join());
+  for (const o of store.todosLosPedidos()) o.createdAt -= 2 * 3600e3;
+  w.length = 0; for (let i = 0; i < 3; i++) { p = await cliente(); t = await nuevo(p, btn('intl_guia')); w.push(t.includes(TRES) ? 3 : t.includes(DOS) ? 2 : 1); }
+  check(w.slice().sort().join() === '1,2,3', 'pasada la hora vuelve al turno', w.join());
   store.updateSettings({ clabeMx2: '', clabeMx3: '', clabeMx4: '' }); p = await cliente(); t = await nuevo(p, btn('intl_guia')); check(cual(t) === 1, 'sin la segunda guardada, sale la primera', t);
   console.log(`\n${n - fallos} de ${n} bien`); process.exit(fallos ? 1 : 0);
 })();

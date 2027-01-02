@@ -15,6 +15,7 @@ const oxxoPagina = require('./oxxoPagina');
 const yapePagina = require('./yapePagina');
 const dlocal = require('./dlocal');
 const qrPeru = require('./qrPeru');
+const yapeNequi = require('./yapeNequi');
 const temas = require('./guias/temas');
 const unidadGratis = require('./guias/unidad');
 const audiosDueno = require('./audiosDueno');
@@ -1853,12 +1854,26 @@ Sofía:`;
     }
     // 29-dic, Perú: "¿cuál es tu Yape?", "pásame tu número de cuenta", "¿aceptan Plin?": va el link con los pasos. Si se enreda, lo ayuda una persona
     if (internacional.enPen(gi, phone) && !ventas.esPagoPospuesto(text) && !ventas.esDespedida(text)) {
-      if ((internacional.yaYapeo(text) || ventas.esAvisoPago(text)) && dlocal.pendiente(phone)) { // se mira en dLocal de una
+      if ((internacional.yaYapeo(text) || ventas.esAvisoPago(text)) && (dlocal.pendiente(phone) || yapeNequi.vigente(lead))) { // se mira en dLocal de una
         if (await dlocal.revisar(phone, this)) return;
+        if (yapeNequi.vigente(lead)) return await this.decir(phone, '¡Gracias! 🙌 Mándame aquí la *captura* de tu envío y te llega tu guía en PDF. Si pagaste por el link, se confirma solo.');
         store.marcarAtendido(phone, false);
         return await this.decir(phone, '¡Gracias! 🙌 Estoy confirmando tu pago. Apenas entre te llega tu guía en PDF a este chat. Si tienes la captura, mándamela por aquí.');
       }
       if (internacional.yaYapeo(text)) return await this.decir(phone, internacional.textoAvisoPago(phone, gi));
+      // 1-ene (dueño): "dame el Yape": imagen de 3 pasos para enviar de su Yape a nuestro Nequi; si no le sale, las demás formas
+      if (gi && yapeNequi.activo() && !qrPeru.pideQr(text)) {
+        const datos = { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone) }, visto = yapeNequi.vigente(lead) && lead.yapeNequiPen === datos.pen;
+        const pide = internacional.pideMedioPe(text) === 'yape' || qrPeru.insiste(lead, text);
+        if (visto && !qrPeru.pidiendo(lead) && yapeNequi.noLeSale(text)) return await qrPeru.pedir(phone, this, { ...datos, medio: null });
+        if (visto && /^(ok|okay|ok[iy]|okeo|listo|ya|dale|perfecto|va|vale|entendido|gracias|ok gracias|muchas gracias)$/.test(n)) return await this.decir(phone, '¡Perfecto! 🙌 Quedo pendiente: cuando envíes desde tu Yape, mándame aquí la captura.');
+        if (pide && !visto) return await yapeNequi.enviar(phone, this, datos);
+        if (pide && visto && !qrPeru.pidiendo(lead) && !ventas.esperaPersona(lead)) {
+          if (lead.yapeNequiVeces) return await this.decir(phone, internacional.textoAyudaPago()); // ya lo vio dos veces: lo ayuda una persona
+          store.saveLead(phone, { yapeNequiVeces: 1 });
+          return await this.decir(phone, yapeNequi.textoDatos(yapeNequi.cuenta(), datos.pen));
+        }
+      }
       // 1-ene: pide el QR, un código, Plin o una cuenta: se le piden los datos y le llega a este chat
       if (gi && qrPeru.activo()) {
         const m = internacional.pideMedioPe(text);
@@ -1916,6 +1931,7 @@ Sofía:`;
     if (this.esComprador(phone, 'guias')) return await this.atenderComprador(phone, 'enlace');
     const lead = store.getLead(phone) || {};
     const g = internacional.guiaDe(phone, lead);
+    if (medio === 'yape' && g && internacional.enPen(g, phone) && yapeNequi.activo()) return await yapeNequi.enviar(phone, this, { guia: g.slug, pen: internacional.precioGuia(g, lead, phone) });
     // México con cuenta propia: sale la CLABE primero; el link queda para OXXO y tarjeta. Si Whop falla, queda la transferencia.
     const cuenta = internacional.enMxn(g, phone) && medio !== 'oxxo' ? internacional.cuentaMx() : null;
     if (cuenta && store.comprobantePendiente(phone)) return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
@@ -2374,8 +2390,19 @@ Sofía:`;
         }
         if (r) return await this.decir(phone, r);
       }
+      if (dlocal.pendiente(phone) && await dlocal.revisar(phone, this)) return;
+      // 1-ene, Perú: captura del envío de Yape a nuestro Nequi
+      if (yapeNequi.vigente(leadImg)) {
+        let buf = img && img.buffer ? img.buffer : null;
+        try { if (!buf && imageObj && imageObj.id) buf = (await waService.downloadMedia(imageObj.id)).buffer; } catch (e) { console.error('[YAPE→NEQUI] No se pudo bajar el comprobante:', e.message); }
+        const r = await yapeNequi.recibir(phone, buf, { mimeType: (img && img.mimeType) || 'image/jpeg', url: img && img.url });
+        if (r && r.pedidoId) {
+          store.aprobarPedido(r.pedidoId, { reference: r.ref, aprobadoPor: 'ia_yape_nequi' });
+          return await this.enviarEntregaProducto(phone, settings, { pedidoId: r.pedidoId, producto: 'guias' });
+        }
+        if (r) return await this.decir(phone, r);
+      }
       if (dlocal.pendiente(phone)) {
-        if (await dlocal.revisar(phone, this)) return;
         return await this.decir(phone, '¡Recibido! 🙌 Si es la captura de tu pago, ya lo estoy confirmando. Apenas entre te llega tu guía en PDF a este chat, no tienes que enviar nada más.');
       }
       return await this.decir(phone, internacional.textoImagen(phone, internacional.guiaDe(phone, leadImg)));

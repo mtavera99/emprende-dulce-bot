@@ -52,18 +52,20 @@ function svg(c, pen) {
   ${t(W / 2, 972, 31, `Con la comisión de Yape (S/ ${COMISION}) pagas ${soles(pen)} en total · Novika`, { c: '#eed9f3', a: 'middle' })}
   </svg>`;
 }
-function render(c, pen) {
+function pintar(s) {
   const { Resvg } = require('@resvg/resvg-js');
   const fonts = ['Inter_400Regular.ttf', 'Inter_600SemiBold.ttf', 'Inter_700Bold.ttf'].map((f) => path.join(__dirname, 'tarjetas/fonts', f));
-  return new Resvg(svg(c, pen), { font: { fontFiles: fonts, loadSystemFonts: false, defaultFontFamily: 'Inter' } }).render().asPng();
+  return new Resvg(s, { font: { fontFiles: fonts, loadSystemFonts: false, defaultFontFamily: 'Inter' } }).render().asPng();
 }
-// Se dibuja una vez por precio y se guarda con las demás tarjetas; si cambian los datos, sale otra
-function url(c, pen) {
-  const d = path.join(store().dataDir(), 'tarjetas'), n = crypto.createHash('sha1').update(svg(c, pen)).digest('hex').slice(0, 20) + '.png';
+// Se dibuja una vez y se guarda con las demás tarjetas; si cambian los datos, sale otra
+function guardar(s) {
+  const d = path.join(store().dataDir(), 'tarjetas'), n = crypto.createHash('sha1').update(s).digest('hex').slice(0, 20) + '.png';
   fs.mkdirSync(d, { recursive: true });
-  if (!fs.existsSync(path.join(d, n))) fs.writeFileSync(path.join(d, n), render(c, pen));
+  if (!fs.existsSync(path.join(d, n))) fs.writeFileSync(path.join(d, n), pintar(s));
   return `${require('./ventas').host()}/tarjetas/${n}`;
 }
+const render = (c, pen) => pintar(svg(c, pen));
+const url = (c, pen) => guardar(svg(c, pen));
 
 // ---------------------------------------------------------------- mensajes
 function texto(c, pen, link = '') {
@@ -148,4 +150,4 @@ async function recibir(phone, buffer, { mimeType, url: imagen = null } = {}) {
   return `¡Recibí tu comprobante! 🙌 Estamos confirmando que tu envío haya llegado. Apenas entre, te mando tu guía en PDF por este chat (${cuando}). No tienes que enviar nada más.`;
 }
 
-module.exports = { activo, cuenta, svg, render, texto, textoDatos, vigente, noLeSale, repiteNumero, enviar, leer, evaluar, recibir };
+module.exports = { pintar, guardar, activo, cuenta, svg, render, texto, textoDatos, vigente, noLeSale, repiteNumero, enviar, leer, evaluar, recibir };

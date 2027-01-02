@@ -31,7 +31,11 @@ const set = (x) => store.updateSettings(x);
   let r, p = '51911111101';
   set({ nequiNumero: '3001234567', nequiTitular: 'Ana Pérez' });
   await t(p, 'Hola, quiero más información', '13');
-  r = await t(p, 'Dame el yape'); check(!/3001234567|\[IMG/.test(r) && /dlocalgo/.test(r), 'sin departamento en el panel sigue como antes', r);
+  r = await t(p, 'Comprar'); check(/\[IMG .*tarjetas\/[a-f0-9]{20}\.png\]/.test(r) && /Paga directo con tu Yape/.test(r), 'primer mensaje de pago: lleva la imagen de 3 pasos del link', r);
+  r = await t(p, 'Dame el yape'); check(!/3001234567|Remesas/.test(r) && /\[IMG .*tarjetas/.test(r) && /en 3 pasos/.test(r) && /dlocalgo\.com/.test(r) && /Confirmar pago/.test(r) && !/dlocal(?!go\.com)/i.test(r.replace(/https\S+/g, '')), 'Remesas apagado, pide el Yape: imagen y los 3 pasos del link', r);
+  { const z = '51911111102'; await t(z, 'Hola, quiero más información', '13'); r = await t(z, 'QR'); check(!/\[IMG/.test(r) && /DNI/.test(r), 'quien pide el QR no recibe la imagen del link', r);
+    const y = '51911111103'; await t(y, 'Hola, quiero más información', '13'); r = await t(y, 'Pásame tu número de yape'); check(/\[IMG/.test(r) && /en 3 pasos/.test(r), 'pide el número sin haber visto las cuentas: imagen y pasos', r);
+    const i0 = env.length; await require(R + 'tutorialYape').enviar(y, { enviarImagen: async () => { throw new Error('x'); } }, 22.9); check(env.length === i0, 'si la imagen falla no se rompe el mensaje'); }
 
   set({ yapeNequiDepto: 'Cundinamarca', yapeNequiNombre: 'Ana María Pérez Gil' });
   check(Y.activo() && Y.cuenta().nombres === 'Ana María' && Y.cuenta().apellidos === 'Pérez Gil', 'se enciende con el departamento; separa nombres y apellidos');

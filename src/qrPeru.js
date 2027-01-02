@@ -61,6 +61,8 @@ function textoDatos(precio, medio = null, link = '') {
   if (!codigo && medio !== 'plin') return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* con tu *Yape* de dos formas:\n\n1️⃣ *Directo, en este link:*\n${link}\nÁbrelo en tu celular, elige *Yape*, pon tus datos y aprueba en tu app.\n\n2️⃣ *Con un QR:*\nMándame tu *nombre y apellido*, *DNI* y *correo*, y te envío el QR a este chat. También sirve con Plin.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
   return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* ${codigo ? 'con un *código de pago*, en tu banco, un agente o una bodega,' : 'con *Plin*'} de dos formas:\n\n1️⃣ *Tú mismo, en este link:*\n${link}\nElige *Efectivo* y luego *PagoEfectivo*, pon tus datos y te sale el ${q} al momento.\n\n2️⃣ *Te lo saco yo:*\nMándame tu *nombre y apellido*, *DNI* y *correo*, y te envío el ${q} a este chat.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
 }
+// 1-ene (dueño): a quien pide "el Yape" le va la imagen de 3 pasos (tutorialYape.js) y este texto con los mismos pasos
+const textoPasos = (precio, link) => `¡Claro! 🙌 Paga *${soles(precio)}* con tu *Yape* en 3 pasos:\n\n1️⃣ Abre este link en tu celular y elige *Yape*:\n👉 ${link}\n2️⃣ Pon tu nombre, DNI y correo, y toca *Confirmar pago*\n3️⃣ Aprueba en tu app Yape\n\n✅ Apenas se confirme, tu guía te llega sola a este chat.\n\n🔳 ¿Prefieres un *QR*? Mándame aquí tu *nombre y apellido*, *DNI* y *correo*, y te lo envío.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
 const cuando = () => { const h = (new Date().getUTCHours() + 19) % 24; return h >= 7 && h < 22 ? 'en unos minutos' : 'mañana temprano'; };
 
 // El mismo link de pago que ya tiene; si dLocal falla, sigue solo la opción por el chat
@@ -70,13 +72,15 @@ async function linkDe(phone, guia, pen) {
   catch (e) { console.error('[QR PE] sin link:', e.message.replace(/\d{7,}/g, '•••')); return ''; }
 }
 // Le pide los datos (o le repite el QR que ya tiene)
-async function pedir(phone, flow, { guia, pen, medio = null }) {
+async function pedir(phone, flow, { guia, pen, medio = null, pasos = false }) {
   const store = require('./store'), dlocal = require('./dlocal');
   const ya = dlocal.qrDe(phone, guia, pen);
   if (ya && ya.qr) return await enviar(phone, flow, ya);
   if (ya) return await flow.decir(phone, `Ya tengo tus datos 🙌 Estoy sacando tu QR y te llega por aquí ${cuando()}.`);
   store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), intlPasos: 'qr', rescate: null, qrPe: { estado: 'datos', at: Date.now(), guia, pen, medio } });
-  return await flow.decir(phone, textoDatos(pen, medio, await linkDe(phone, guia, pen)));
+  const link = await linkDe(phone, guia, pen);
+  if (pasos && link) { await require('./tutorialYape').enviar(phone, flow, pen); return await flow.decir(phone, textoPasos(pen, link)); }
+  return await flow.decir(phone, textoDatos(pen, medio, link));
 }
 
 // Mensaje mientras se esperan los datos. true = ya quedó contestado; false = sigue el flujo normal

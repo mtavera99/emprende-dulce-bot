@@ -1880,7 +1880,7 @@ Sofía:`;
         const sinBoton = !require('./yapePagina').listo(); // si vuelve el botón de Yape, "Yape" lo recibe a él
         const numero = sinBoton && (m === 'yape' || qrPeru.insiste(lead, text)); // "Comprar, enviar Yape y nombre": las dos formas de una
         if (numero && !qrPeru.pideQr(text) && qrPeru.pidiendo(lead) && !ventas.esperaPersona(lead)) return await this.decir(phone, internacional.textoAyudaPago()); // ya las vio y lo pide otra vez: lo ayuda una persona
-        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m) || numero) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) || m === 'yape' ? null : m });
+        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m) || numero) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), pasos: numero && !qrPeru.pideQr(text), medio: qrPeru.pideQr(text) || m === 'yape' ? null : m });
       }
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());
@@ -1967,6 +1967,7 @@ Sofía:`;
     const pp = (enPe ? ['yape', 'efectivo'].includes(medio) : medio) ? null : this.cobroPaypal(phone); // Perú: también si pide cuenta o Plin
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
     const corto = enPe && !qr && dl && qrPeru.activo(); // 1-ene (dueño): mensaje corto; el QR se pide escribiendo QR
+    if (corto && !yp) await require('./tutorialYape').enviar(phone, this, link.precio); // 1-ene (dueño): imagen de 3 pasos para pagar con Yape en el link
     await this.decir(phone, corto ? qrPeru.textoPago(g, link.precio, yp ? yp.url : '', dl.url, medio, pp) : (qr ? internacional.textoQrPe(g, link.precio, qr, dl ? dl.url : link.url, medio, pp, !!dl) : dl && !yp ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp, dl ? dl.url : '')) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque

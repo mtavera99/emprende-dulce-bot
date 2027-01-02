@@ -1,6 +1,7 @@
 // 1-ene (idea del dueño): en Perú, a quien pide "el Yape" se le enseña a pagar desde su Yape al Nequi de Colombia
 // (Remesas → Quiero yapear → Colombia → Nequi), con una imagen de 3 pasos y el mismo método en texto.
-// Ayuda oficial: https://www.yape.com.pe/preguntas-frecuentes/remesas/que-es-remesas-al-exterior · Yape le cobra S/ 10 al cliente (hasta S/ 300).
+// Ayuda oficial: https://www.yape.com.pe/preguntas-frecuentes/remesas/que-es-remesas-al-exterior · Yape cobra S/ 10 fijos (envíos de 0 a 300 soles).
+// La comisión la asumimos nosotros (dueño, 1-ene): el cliente envía el precio menos S/ 10 y en total paga lo mismo que vale la guía.
 // Si no le sale esa opción: el link con el botón de Yape, el QR y lo demás, como antes (qrPeru.js).
 // Se enciende en el panel al escribir el departamento que Yape pide del destinatario. El número y el nombre salen de la configuración.
 // El comprobante queda en "Pagos por verificar": aún no se ha visto un pago real. Con YAPE_NEQUI_AUTO=1 se entrega solo si todo cuadra.
@@ -11,6 +12,7 @@ const { fetchReintento } = require('./reintento');
 const { titularCuadra, soloDigitos } = require('./comprobanteMx');
 
 const COMISION = 10;
+const envio = (pen) => +(Number(pen) - COMISION).toFixed(2); // lo que nos llega
 const soles = (v) => `S/ ${Number(v).toFixed(2)}`;
 const store = () => require('./store');
 function cuenta() {
@@ -43,11 +45,11 @@ function svg(c, pen) {
   ${t(W / 2, 108, 68, 'Paga desde tu Yape en 3 pasos', { w: 700, c: '#fff', a: 'middle' })}
   ${paso(0, 'Abre tu Yape')}${boton(0, Y + 162, 'Remesas', globo)}${baja(X[0] + AN / 2, Y + 370)}${boton(0, Y + 440, 'Quiero yapear', avion)}
   ${paso(1, 'Elige')}${boton(1, Y + 162, 'Colombia', bandera)}${baja(X[1] + AN / 2, Y + 370)}${boton(1, Y + 440, 'Nequi', cel, 'Billetera digital')}
-  ${paso(2, 'Pon y envía')}${dato(0, 'Monto', soles(pen), 50)}${dato(1, 'Celular', `+57 ${c.bonito}`, 46)}${dato(2, 'Nombres', c.nombres, 46)}${dato(3, 'Apellidos', c.apellidos, 46)}${dato(4, 'Departamento', c.depto, 46)}
+  ${paso(2, 'Pon y envía')}${dato(0, 'Monto a enviar', soles(envio(pen)), 50)}${dato(1, 'Celular', `+57 ${c.bonito}`, 46)}${dato(2, 'Nombres', c.nombres, 46)}${dato(3, 'Apellidos', c.apellidos, 46)}${dato(4, 'Departamento', c.depto, 46)}
   ${sigue(506.5)}${sigue(993.5)}
   <rect x="32" y="852" width="1436" height="76" rx="30" fill="${VERDE}"/>
   ${t(W / 2, 903, 38, 'Mándanos la captura por este chat y te enviamos tu guía en PDF', { w: 700, c: '#fff', a: 'middle' })}
-  ${t(W / 2, 972, 31, `Yape suma S/ ${COMISION} de comisión por el envío · Novika`, { c: '#eed9f3', a: 'middle' })}
+  ${t(W / 2, 972, 31, `Con la comisión de Yape (S/ ${COMISION}) pagas ${soles(pen)} en total · Novika`, { c: '#eed9f3', a: 'middle' })}
   </svg>`;
 }
 function render(c, pen) {
@@ -65,9 +67,9 @@ function url(c, pen) {
 
 // ---------------------------------------------------------------- mensajes
 function texto(c, pen, link = '') {
-  return `¡Claro! 🙌 Pagas desde tu *Yape* a nuestro *Nequi*, en Colombia:\n\n1️⃣ Abre Yape y toca *Remesas* → *Quiero yapear*\n2️⃣ Elige *Colombia* → *Billetera digital* → *Nequi*\n3️⃣ Envía *${soles(pen)}* con estos datos:\n\n` +
-    `📱 Celular: *${c.numero}*\n👤 Nombres: *${c.nombres}*\n👤 Apellidos: *${c.apellidos}*\n📍 Departamento: *${c.depto}*\n\n📸 Mándame aquí la *captura* y te llega tu guía en PDF.\n\nℹ️ Yape suma *S/ ${COMISION}* de comisión: en total pagas *${soles(pen + COMISION)}*.` +
-    `\n\n*¿No te sale esa opción o prefieres sin comisión?*${link ? `\n👉 ${link}\nÁbrelo en tu celular y elige *Yape* (te pide nombre, DNI y correo). Ahí también puedes pagar con tu banco o tarjeta.` : ''}\n🔳 O escribe *QR* y te lo envío por aquí.`;
+  return `¡Claro! 🙌 Pagas desde tu *Yape* a nuestro *Nequi*, en Colombia:\n\n1️⃣ Abre Yape y toca *Remesas* → *Quiero yapear*\n2️⃣ Elige *Colombia* → *Billetera digital* → *Nequi*\n3️⃣ Envía *${soles(envio(pen))}* con estos datos:\n\n` +
+    `📱 Celular: *${c.numero}*\n👤 Nombres: *${c.nombres}*\n👤 Apellidos: *${c.apellidos}*\n📍 Departamento: *${c.depto}*\n\n📸 Mándame aquí la *captura* y te llega tu guía en PDF.\n\nℹ️ Yape suma S/ ${COMISION} de comisión y *la asumimos nosotros*: en total pagas *${soles(pen)}*, el mismo precio de tu guía.` +
+    `\n\n*¿No te sale esa opción?*${link ? `\n👉 ${link}\nÁbrelo en tu celular y elige *Yape* (te pide nombre, DNI y correo). Ahí también puedes pagar con tu banco o tarjeta.` : ''}\n🔳 O escribe *QR* y te lo envío por aquí.`;
 }
 const vigente = (lead) => !!(activo() && lead && lead.yapeNequiAt && Date.now() - lead.yapeNequiAt < 72 * 3600e3);
 // "No me sale Remesas", "no me deja", "no tengo esa opción": van las otras formas de pagar
@@ -76,13 +78,13 @@ function noLeSale(t) {
   return n.split(' ').length <= 25 && /\bno (me |le |nos )?(sale|aparece|figura|deja|permite|funciona|abre)\b|\bno (tengo|hay|encuentro|veo|existe|esta) (esa |la |el |lo de |eso de )?(opcion|remesas?|nequi|colombia|quiero yapear)\b|\b(otra|otro) (forma|opcion|manera|medio|modo)\b|\b(muy )?(cara|caro|alta) (la )?comision\b|\bcomision (muy |es |esta )?(alta|cara)\b|\bsin comision\b/.test(n) && !/\b(muestra|pdf|archivo|guia|audio|paginas)\b/.test(n);
 }
 const repiteNumero = (t) => /\b(numero|nro|num|nombre|apellidos?|departamento|datos|celular)\b/.test(require('./ventas').normalizar(t));
-const textoDatos = (c, pen) => `Claro 🙌 Estos son los datos para tu Yape (*Remesas* → *Quiero yapear* → *Colombia* → *Nequi*):\n\n📱 Celular: *${c.numero}*\n👤 Nombres: *${c.nombres}*\n👤 Apellidos: *${c.apellidos}*\n📍 Departamento: *${c.depto}*\n💰 Monto: *${soles(pen)}*\n\n📸 Cuando envíes, mándame aquí la captura.\n\nSi no te sale esa opción, dime *no me sale* y te paso otra forma.`;
+const textoDatos = (c, pen) => `Claro 🙌 Estos son los datos para tu Yape (*Remesas* → *Quiero yapear* → *Colombia* → *Nequi*):\n\n📱 Celular: *${c.numero}*\n👤 Nombres: *${c.nombres}*\n👤 Apellidos: *${c.apellidos}*\n📍 Departamento: *${c.depto}*\n💰 Monto a enviar: *${soles(envio(pen))}* (con la comisión de Yape pagas ${soles(pen)} en total)\n\n📸 Cuando envíes, mándame aquí la captura.\n\nSi no te sale esa opción, dime *no me sale* y te paso otra forma.`;
 
 async function enviar(phone, flow, { guia, pen }) {
   const c = cuenta();
   const link = await require('./qrPeru').linkDe(phone, guia, pen);
   store().saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), intlPasos: 'yape', yapeNequiAt: Date.now(), yapeNequiPen: pen, rescate: { tipo: 'datos', at: Date.now(), enviado: false } });
-  try { await flow.enviarImagen(phone, url(c, pen), `Así pagas ${soles(pen)} desde tu Yape 👆`); } catch (e) { console.error('[YAPE→NEQUI] Sin imagen:', e.message); } // el método va completo en el texto
+  try { await flow.enviarImagen(phone, url(c, pen), 'Así pagas desde tu Yape 👆'); } catch (e) { console.error('[YAPE→NEQUI] Sin imagen:', e.message); } // el método va completo en el texto
   return await flow.decir(phone, texto(c, pen, link));
 }
 
@@ -117,7 +119,7 @@ function evaluar(j, c, pen, repetida) {
   if (dig.length >= 3 && !c.numero.endsWith(dig.slice(-10))) avisos.push(`⚠️ el celular de destino termina en ${dig.slice(-3)} y el tuyo en ${c.numero.slice(-3)}`);
   if (titularCuadra(j.beneficiario, c.nombre) === false) avisos.push(`⚠️ el nombre de quien recibe (${String(j.beneficiario).slice(0, 60)}) no es el tuyo`);
   if (dig.length < 3 && titularCuadra(j.beneficiario, c.nombre) === null) avisos.push('no se ve a quién se le envió');
-  if (!monto) avisos.push('no se lee el valor'); else if (monto < pen - 0.5) avisos.push(`⚠️ el valor es menor al precio (${soles(pen)})`);
+  if (!monto) avisos.push('no se lee el valor'); else if (monto < envio(pen) - 0.5) avisos.push(`⚠️ el valor es menor al que debía enviar (${soles(envio(pen))})`);
   if (j.estado === 'rechazado') avisos.push('⚠️ sale como rechazado');
   if (!soloDigitos(j.operacion)) avisos.push('no se ve el número de operación');
   return { avisos, monto };
@@ -137,7 +139,7 @@ async function recibir(phone, buffer, { mimeType, url: imagen = null } = {}) {
   const repetida = !!ref && s.todosLosPedidos().some((o) => String(o.reference || '') === `YN-${ref}` && !['DESCARTADO', 'RECHAZADO'].includes(o.status) && !(o.phone === phone && o.status === 'PENDIENTE'));
   const e = j ? evaluar(j, c, pen, repetida) : { avisos: ['no se pudo leer la imagen'], monto: 0 };
   const auto = process.env.YAPE_NEQUI_AUTO === '1' && !e.avisos.length && (s.getSettings() || {}).modoAutoEntregaLeona !== false;
-  const montoPen = e.monto || pen, montoUsd = +(montoPen / intl.PAISES['51'].porUsd).toFixed(2), cop = j && Number(j.recibe_cop) > 1000 ? Math.round(Number(j.recibe_cop)) : Math.round(montoUsd * (Number(process.env.INTL_TASA_COP) || 3430));
+  const montoPen = e.monto || envio(pen), montoUsd = +(montoPen / intl.PAISES['51'].porUsd).toFixed(2), cop = j && Number(j.recibe_cop) > 1000 ? Math.round(Number(j.recibe_cop)) : Math.round(montoUsd * (Number(process.env.INTL_TASA_COP) || 3430));
   const nota = e.avisos.length ? e.avisos.join(' · ') : 'el valor y el destino coinciden';
   const ped = s.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: cop, paymentMethod: 'YAPE_NEQUI', moneda: 'USD', montoUsd, montoPen, pais: 'PE', reference: ref ? `YN-${ref}` : null, status: 'PENDIENTE', comprobanteUrl: imagen,
     ocrData: { bank: 'Yape → Nequi', amount: montoPen, moneda: 'PEN', reference: ref || '', sender: '', reason: auto ? `Aprobado solo: ${nota}.` : `Antes de aprobar, mira en tu Nequi que hayan entrado unos ${cop.toLocaleString('es-CO')} pesos desde Perú. En la imagen: ${nota}.` },

@@ -153,4 +153,4 @@ function caja(phone, lead, tk, esc) {
     </form></details>`;
 }
 
-module.exports = { linkDe, activo, leer, tapar, pidiendo, pideQr, insiste, textoPago, textoDatos, textoQr, pedir, recibir, enviar, caja };
+module.exports = { textoPasos, linkDe, activo, leer, tapar, pidiendo, pideQr, insiste, textoPago, textoDatos, textoQr, pedir, recibir, enviar, caja };

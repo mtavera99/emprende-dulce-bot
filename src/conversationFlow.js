@@ -1847,7 +1847,7 @@ Sofía:`;
     }
     // 29-dic (dueño): el nombre del titular solo se le dice a quien ya tiene la cuenta y lo pregunta para poder transferir
     if (cuentaMx && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && !store.comprobantePendiente(phone) && internacional.pideTitular(text)) {
-      return await this.decir(phone, internacional.textoTitular(gi, internacional.precioGuia(gi, lead, phone)));
+      return await this.decir(phone, internacional.textoTitular(gi, internacional.precioGuia(gi, lead, phone), phone));
     }
     if ((cuentaMx || (lead.intlPasos === 'oxxo' && oxxoPagina.listo())) && lead.intlLinkAt && Date.now() - lead.intlLinkAt < 3 * 3600e3 && lead.status === 'ESPERA_PAGO' && /^(ok|okay|ok[iy]|okeo|listo|dale|perfecto|va|sale|vale|enterad[oa]|entendido)$/.test(n)) {
       return await this.decir(phone, lead.intlPasos === 'oxxo' ? '¡Perfecto! 🙌 Quedo pendiente: cuando pagues en OXXO, mándame aquí la foto del ticket.' : '¡Perfecto! 🙌 Quedo pendiente: cuando pagues, mándame aquí la captura o la foto del ticket.');
@@ -1933,7 +1933,7 @@ Sofía:`;
     const g = internacional.guiaDe(phone, lead);
     if (medio === 'yape' && g && internacional.enPen(g, phone) && yapeNequi.activo()) return await yapeNequi.enviar(phone, this, { guia: g.slug, pen: internacional.precioGuia(g, lead, phone) });
     // México con cuenta propia: sale la CLABE primero; el link queda para OXXO y tarjeta. Si Whop falla, queda la transferencia.
-    const cuenta = internacional.enMxn(g, phone) && medio !== 'oxxo' ? internacional.cuentaMx() : null;
+    const cuenta = internacional.enMxn(g, phone) && medio !== 'oxxo' ? internacional.cuentaMx(phone) : null;
     if (cuenta && store.comprobantePendiente(phone)) return await this.decir(phone, 'Ya tengo tu comprobante 🙌 Estamos confirmando que el pago haya entrado y apenas quede te llega tu guía por aquí. No tienes que enviar nada más.');
     const soloCuenta = (url) => ({ url, precio: internacional.precioGuia(g, lead, phone), moneda: 'MXN' });
     const conOxxo = internacional.enMxn(g, phone) && medio !== 'spei' && oxxoPagina.listo();

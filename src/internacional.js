@@ -78,13 +78,27 @@ const conYape = () => String(process.env.WHOP_METODOS_PE == null ? 'yape' : proc
 // OXXO y SPEI solo se nombran si ya están activos en Whop
 function metodosMx() { return String(process.env.WHOP_METODOS_MX || '').toLowerCase().split(/[ ,]+/).filter((m) => ['oxxo', 'spei'].includes(m)); }
 // 27-dic: cuenta mexicana del dueño para recibir SPEI directo (se carga en el panel; nunca va en el código). Sin ella, todo por Whop.
-function cuentaMx() {
+// 2-ene (dueño): Littio rechaza pagos cuando entran muchos seguidos, así que hay una segunda CLABE (clabeMx2). clabeTurno dice cuál
+// reciben los clientes: '1', '2' o turnadas. Cada cliente conserva la suya (lead.cuentaMx = últimos 4) mientras siga en uso.
+function cuentasMx() {
   const s = require('./store').getSettings() || {};
-  const clabe = String(s.clabeMx || '').replace(/\D/g, '');
-  const c = require('./comprobanteMx');
-  const titular = s.clabeTitularMx || s.nequiTitular || '';
+  const c = require('./comprobanteMx'), titular = s.clabeTitularMx || s.nequiTitular || '';
   // titular = completo, solo para comparar; al cliente le sale tapado (solo se dice si lo necesita para transferir: textoTitular)
-  return c.clabeValida(clabe) ? { clabe, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(clabe) } : null;
+  return [s.clabeMx, s.clabeMx2].map((v, i) => ({ clabe: String(v || '').replace(/\D/g, ''), n: i + 1 })).filter((x) => c.clabeValida(x.clabe))
+    .map((x) => ({ ...x, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(x.clabe) }));
+}
+// Con teléfono: la cuenta que le toca a ese cliente (y se le deja asignada). Sin teléfono: solo para saber si hay cuenta y el titular.
+function cuentaMx(phone = null) {
+  const store = require('./store'), s = store.getSettings() || {}, todas = cuentasMx();
+  const solo = ['1', '2'].includes(String(s.clabeTurno)) ? todas.filter((x) => x.n === Number(s.clabeTurno)) : [];
+  const uso = solo.length ? solo : todas;
+  if (!phone || !uso.length) return uso[0] || null;
+  const suya = uso.find((x) => x.clabe.slice(-4) === (store.getLead(phone) || {}).cuentaMx);
+  if (suya) return suya;
+  let c = uso[0];
+  if (uso.length > 1) { const t = (Number(s.turnoMx) || 0) + 1; c = uso[t % uso.length]; store.updateSettings({ turnoMx: t % 1000 }); }
+  store.saveLead(phone, { cuentaMx: c.clabe.slice(-4) });
+  return c;
 }
 function textoMetodos(moneda) {
   if (moneda === 'PEN' && require('./dlocal').listo()) return 'Yape, Plin, código PagoEfectivo, tu banco o tarjeta';
@@ -327,13 +341,13 @@ function pideTitular(texto) {
   return /\?/.test(o) && palabrasTitular().some((w) => new RegExp(`\\b${w}\\b`).test(n)) && /\b(cuenta|nombre|es|clabe|transf\w*)\b/.test(n);
 }
 const palabrasTitular = () => { const c = cuentaMx(); return c ? require('./ventas').normalizar(c.titular).split(/\s+/).filter((w) => w.length > 3) : []; };
-const textoTitular = (g, precio) => { const c = cuentaMx(); return `Claro 🙌 La cuenta está a nombre de *${c.titular.toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase())}*${c.banco ? `, banco *${c.banco}*` : ''}. Escríbelo así en tu app, sin asteriscos.\n\nRevisa que la CLABE sea la misma que te mandé y que el valor sea *${pesosMx(precio)}*. Cuando la hagas, mándame aquí la captura y te llega tu guía.`; };
+const textoTitular = (g, precio, phone = null) => { const todas = cuentasMx(), suya = phone && todas.find((x) => x.clabe.slice(-4) === (require('./store').getLead(phone) || {}).cuentaMx), c = suya || { ...cuentaMx(), ...(todas.length > 1 ? { banco: '' } : {}) }; return `Claro 🙌 La cuenta está a nombre de *${c.titular.toLowerCase().replace(/(^|\s)\S/g, (x) => x.toUpperCase())}*${c.banco ? `, banco *${c.banco}*` : ''}. Escríbelo así en tu app, sin asteriscos.\n\nRevisa que la CLABE sea la misma que te mandé y que el valor sea *${pesosMx(precio)}*. Cuando la hagas, mándame aquí la captura y te llega tu guía.`; };
 const textoAyudaPago = () => 'Qué pena la vuelta 🙏 No tienes que resolverlo solo: una persona del equipo te escribe por aquí y te ayuda paso a paso con el pago. Si puedes, mándame una captura de la pantalla donde te quedaste.';
 // Cuenta para transferir + (si hay link) OXXO y tarjeta. La CLABE sale además sola en otro mensaje, para copiarla con un toque.
 // Un bloque con título por medio de pago (27-dic, orden tomado de AprendIA). Con medio 'spei' o sin link ni PayPal sale solo la cuenta.
 // ox (28-dic): página de un botón que saca el código de OXXO (oxxoPagina.js). Sin ella, OXXO va dentro del link de Whop.
-function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '') {
-  const c = cuentaMx(), oxxo = metodosMx().includes('oxxo');
+function textoCuentaMx(g, precio, url, medio = null, paypal = '', ox = '', c = cuentaMx()) {
+  const oxxo = metodosMx().includes('oxxo');
   const cuenta = `🏦 *TRANSFERENCIA (SPEI)* — llega en minutos\n👉 CLABE: *${c.clabe}*\n` +
     (c.banco ? `Banco: *${c.banco}*${c.banco === 'STP' ? ' (en algunas apps sale como Cuenca)' : ''}\n` : '') +
     (c.tapado ? `A nombre de: ${c.tapado}\n` : '') + `Valor: *${pesosMx(precio)}*`;
@@ -424,7 +438,7 @@ function yaYapeo(texto) {
 function textoLinkGuia(phone, g, precio, url, medio = null, paypal = '', ox = '', yp = '', pp = null, dl = '') {
   if (enPen(g, phone)) return textoLinkPe(g, precio, url, medio, yp, pp, dl);
   const mxn = enMxn(g, phone);
-  if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal, ox);
+  if (mxn && cuentaMx() && medio !== 'oxxo') return textoCuentaMx(g, precio, url, medio, paypal, ox, cuentaMx(phone));
   if (ox && medio === 'oxxo') return `Claro 🙌 En OXXO no necesitas número de cuenta: pagas con un código. Aquí sacas el tuyo para pagar *${pesosMx(precio)}*:\n\n👉 ${ox}\n\nAbre el link y toca el botón rojo. El código te sale ahí mismo y también te llega a este chat 🏪\n\nPagas en efectivo en la caja, me mandas la *foto del ticket* y te envío tu guía 📘`;
   if (ox) return `¡Excelente! ${g.icono || '📘'} *${g.titulo}* por *${pesosMx(precio)}*, pago único.\n\n🏪 *OXXO (efectivo)*\n👉 ${ox}\nAbre el link, toca el botón y te sale tu código para la caja.` +
     (url ? `\n\n💳 *Tarjeta${metodosMx().includes('spei') ? ' o SPEI' : ''}*\n👉 ${url}` : '') + '\n\nSi pagas en OXXO, mándame la *foto del ticket* y te envío tu guía 📘';
@@ -657,7 +671,8 @@ function montar(app, flow) {
 // ({ pedidoId, ref }); si algo no cuadra, queda PENDIENTE en el panel y devuelve el texto para el cliente. null = no es un comprobante de transferencia (foto, ticket de OXXO, pago con el link)
 async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}) {
   const store = require('./store'), cmx = require('./comprobanteMx');
-  const c = cuentaMx(), lead = store.getLead(phone) || {}, g = guiaDe(phone, lead);
+  const lead = store.getLead(phone) || {}, g = guiaDe(phone, lead);
+  let c = cuentaMx();
   if (!c || !enMxn(g, phone)) return null;
   const precio = precioGuia(g, lead, phone);
   const j = await cmx.leer(buffer, mimeType);
@@ -683,6 +698,9 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   // Pago en dos partes: el segundo comprobante (otra clave) completa el que quedó corto
   const prev = store.pedidosDeTelefono(phone).find((o) => o.status === 'PENDIENTE' && o.guia === g.slug && Number(o.montoMxn) > 0 && Number(o.montoMxn) < precio - 1 && ref && o.reference && o.reference !== ref);
   if (prev && j && Number(j.monto) > 0) j.monto = Number(j.monto) + Number(prev.montoMxn);
+  // Puede pagar a cualquiera de las dos cuentas (también a la que ya no se está dando): vale la que se ve en el comprobante
+  const dest = cmx.soloDigitos(j && j.cuenta_destino);
+  c = (dest.length >= 3 && cuentasMx().find((x) => (dest.length >= 18 ? dest === x.clabe : x.clabe.endsWith(dest.slice(-4))))) || cuentasMx().find((x) => x.clabe.slice(-4) === lead.cuentaMx) || c;
   const e = cmx.evaluar(j, { precio, clabe: c.clabe, titular: c.titular, repetida: usado });
   // Un pago en dos partes lo revisa una persona, como en Colombia
   const auto = !!j && !e.avisos.length && !prev && (store.getSettings() || {}).modoAutoEntregaLeona !== false;
@@ -696,8 +714,8 @@ async function recibirComprobanteMx(phone, buffer, { mimeType, url = null } = {}
   const ped = store.crearPedido(phone, { producto: 'guias', guia: g.slug, amount: Math.round(montoUsd * num(process.env.INTL_TASA_COP, 3430)), paymentMethod: 'SPEI',
     moneda: 'USD', montoUsd, montoMxn: mxn, pais: 'MX', reference: ref, status: 'PENDIENTE', comprobanteUrl: url,
     ocrData: { bank: (j && j.banco) || 'SPEI', amount: mxn, moneda: 'MXN', reference: ref || '', sender: (j && j.ordenante) || '',
-      reason: auto ? `Aprobado solo: ${nota}.` : `Antes de aprobar, mira en tu cuenta de México que haya entrado. En la imagen: ${nota}.` },
-    notas: `${auto ? 'Aprobado solo por el comprobante. ' : ''}Transferencia SPEI ${pesosMx(mxn)}${prev ? ' (en dos pagos)' : ''} · guía ${g.slug}${e.avisos.length ? ` · ${e.avisos.join(' · ')}` : ''}` });
+      reason: auto ? `Aprobado solo: ${nota}.` : `Antes de aprobar, mira en tu cuenta de México (${c.banco || 'banco'} ···${c.clabe.slice(-4)}) que haya entrado. En la imagen: ${nota}.` },
+    notas: `${auto ? 'Aprobado solo por el comprobante. ' : ''}Transferencia SPEI ${pesosMx(mxn)}${prev ? ' (en dos pagos)' : ''} · guía ${g.slug} · cuenta ${c.banco || ''} ···${c.clabe.slice(-4)}${e.avisos.length ? ` · ${e.avisos.join(' · ')}` : ''}` });
   if (auto) return { pedidoId: ped.id, ref: ref || `SPEI-${Date.now().toString().slice(-6)}` };
   if (usado) return `Recibí tu comprobante 🙌 Esa clave de rastreo ya aparece en otra compra, así que una persona lo revisa ${cuando} y te confirma por aquí. Si hiciste otra transferencia, mándame esa captura.`;
   if (e.otroTitular) return `Recibí tu comprobante 🙌 No alcanzo a confirmar que el destino sea nuestra cuenta, a nombre de ${c.tapado}. Una persona lo revisa ${cuando} y te confirma por aquí.`;
@@ -720,7 +738,7 @@ async function linkPrueba(slug, phone = null) {
   return { ...l, metodos: pe ? (conYape() ? ['yape'] : []) : metodosMx() };
 }
 
-module.exports = { pideWord, textoNoWord, sinCuenta, textoSinCuenta, sinOxxo, textoSinOxxo, textoOtrasFormasMx, textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
+module.exports = { pideWord, textoNoWord, sinCuenta, textoSinCuenta, sinOxxo, textoSinOxxo, textoOtrasFormasMx, textoQrPe, textoDlocal, pideTitular, textoTitular, enPen, conYape, local, pideMedioPe, yaYapeo, textoDiaDePago, textoRecordatorioDia, pideTarjeta16, textoSin16, textoSacamosCodigo, avisaQueVaOxxo, diceQueEstaEnMexico, cuentaMx, cuentasMx, recibirComprobanteMx, montoTexto, pideCuentaMx, pideMedioMx, seEnredaPagando, textoAyudaPago, textoConfianzaGuia, paisConGuias, linkPrueba, enMxn, metodosMx, montoEnUsd, textoRescateGuia, guiaDe, precioGuia, textoPitchGuia, botonesGuia, textoLinkGuia, textoDespuesMuestraGuia, textoSeguimientoGuia, reglasIAGuia, linkPagoGuia,
   PAISES, activo, pais, esInternacional, planes, usd, precioTexto, elegido, textoPitch, botonesPitch, textoLink,
   textoDespuesMuestra, textoAvisoPago, textoImagen, textoRescate, textoSeguimiento, reglasIA, whopListo, precioPara, linkPago,
   firmaValida, procesarPago, montar };

@@ -1863,7 +1863,9 @@ Sofía:`;
       if (gi && qrPeru.activo()) {
         const m = internacional.pideMedioPe(text);
         const sinBoton = !require('./yapePagina').listo(); // si vuelve el botón de Yape, "Yape" lo recibe a él
-        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m) || (sinBoton && qrPeru.insiste(lead, text))) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) || m === 'yape' ? null : m });
+        const numero = sinBoton && (m === 'yape' || qrPeru.insiste(lead, text)); // "Comprar, enviar Yape y nombre": las dos formas de una
+        if (numero && !qrPeru.pideQr(text) && qrPeru.pidiendo(lead) && !ventas.esperaPersona(lead)) return await this.decir(phone, internacional.textoAyudaPago()); // ya las vio y lo pide otra vez: lo ayuda una persona
+        if (qrPeru.pideQr(text) || ['plin', 'cuenta', 'efectivo'].includes(m) || numero) return await qrPeru.pedir(phone, this, { guia: gi.slug, pen: internacional.precioGuia(gi, lead, phone), medio: qrPeru.pideQr(text) || m === 'yape' ? null : m });
       }
       const conLink = !!lead.intlLinkAt && lead.status === 'ESPERA_PAGO', medio = internacional.pideMedioPe(text);
       if (conLink && !ventas.esperaPersona(lead) && (internacional.seEnredaPagando(text) || (medio && lead.intlPasos === medio))) return await this.decir(phone, internacional.textoAyudaPago());

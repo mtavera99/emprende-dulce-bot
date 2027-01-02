@@ -461,7 +461,7 @@ app.get('/panel/parte/:nombre', authPanel, async (req, res) => {
 // 2-ene: registro de las cuentas de México (src/cuentasMx.js)
 app.post('/api/cuentas-mx/:que', authPanel, (req, res) => {
   const c = require('./cuentasMx'), b = req.body || {}, q = req.params.que;
-  if (q === 'agregar') return res.json(c.agregar(b.clabe, b.titular));
+  if (q === 'agregar') { const r = c.agregar(b.clabe, b.titular); console.log('[CUENTAS MX] Agregar:', String(b.clabe || '').replace(/\D/g, '').length, 'números ·', r.ok ? 'guardada' : r.aviso); return res.json(r); }
   const n = q === 'marcar' ? c.marcar(b.ids, String(b.llego || ''), String(b.cuenta || '')) : q === 'mover' ? c.mover(b.cuenta) : q === 'deshacer' ? c.deshacer(b.cuenta, b.at) : -1;
   if (n < 0) return res.status(404).json({ error: 'no existe' });
   res.json({ ok: true, n });
@@ -987,6 +987,7 @@ app.post('/api/settings', authPanel, (req, res) => {
     const v = require('./comprobanteMx').sacarClabe(req.body[k]);
     if (v && !require('./comprobanteMx').clabeValida(v)) { otraMala = true; clabeAviso += ` La CLABE ${k.slice(-1)} no se guardó: ${porque(v)}.`; } else otras[k] = v;
   }
+  if ('clabeMx3' in (req.body || {})) console.log('[CUENTAS MX] Configuración:', ['clabeMx', 'clabeMx2', 'clabeMx3', 'clabeMx4'].map((k) => String(req.body[k] || '').replace(/\D/g, '').length).join('/'), 'números', clabeAviso);
   store.updateSettings({
     nequiNumero: nequiNumero || undefined,
     nequiTitular: nequiTitular || undefined,

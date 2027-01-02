@@ -784,6 +784,9 @@ function seccionConfig(D) {
 
 const SECCIONES = { resumen: seccionResumen, pendientes: seccionPendientes, chats: seccionChats, pedidos: seccionPedidos, ledger: seccionLedger, config: seccionConfig, mexico: (D) => require('./cuentasMx').html({ esc, tk: D.tk }) };
 
+// Cambia con cada publicación: la página que quedó abierta en el celular se actualiza sola
+const VERSION = require('crypto').createHash('md5').update(GUION + ESTILOS).digest('hex').slice(0, 8);
+
 // Una pestaña suelta: la pide la página al abrirla y cada 30 s mientras está a la vista
 function parte(nombre, { pautas = {}, filtro = {} } = {}) {
   if (nombre === 'lista-chats' || nombre === 'lista-ventas') {
@@ -792,7 +795,7 @@ function parte(nombre, { pautas = {}, filtro = {} } = {}) {
   }
   if (!Object.prototype.hasOwnProperty.call(SECCIONES, nombre)) return null;
   const D = datosBase();
-  return { html: SECCIONES[nombre](D, pautas, filtro), contadores: contadores(D), pautaPendiente: nombre === 'resumen' && pautaPendiente(pautas) };
+  return { v: VERSION, html: SECCIONES[nombre](D, pautas, filtro), contadores: contadores(D), pautaPendiente: nombre === 'resumen' && pautaPendiente(pautas) };
 }
 
 // ligero: solo el resumen; las demás pestañas las trae la página. Sin ligero sale todo junto (lo usan las pruebas).
@@ -807,7 +810,7 @@ function render(aviso = '', opciones = {}) {
     const vacia = ligero && id !== 'resumen';
     return `<section id="sec-${id}" class="tab-sec${id === 'resumen' ? ' on' : ''}"${vacia ? ' data-vacia="1"' : ''}>${vacia ? '<div class="esqueleto"><i></i><i></i><i></i><i></i></div>' : SECCIONES[id](D, pautas)}</section>`;
   };
-  const datosPagina = JSON.stringify({ tk, vapid: avisosCel.resumen().publica, pautaPendiente: pautaPendiente(pautas) }).replace(/</g, '\\u003c');
+  const datosPagina = JSON.stringify({ tk, v: VERSION, vapid: avisosCel.resumen().publica, pautaPendiente: pautaPendiente(pautas) }).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
 <html lang="es">

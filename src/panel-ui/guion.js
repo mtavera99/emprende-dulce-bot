@@ -49,6 +49,7 @@
         else { poner(sec, id, r.html); delete sec.dataset.vacia; delete ultimo['lista-chats']; delete ultimo['lista-ventas']; arreglar(id); }
       }
       contar(r.contadores);
+      if (r.v && P.v && r.v !== P.v && !ocupado()) { location.reload(); return; }   // hay versión nueva del panel
       estado('al día');
       if (r.pautaPendiente) reintentarPauta();
     }).catch(function (e) {
@@ -168,7 +169,7 @@
     var d = e.target.value.replace(/\D/g, '');
     if (!d) decirMx('Puedes pegarla con espacios o con texto.');
     else if (d.length !== 18) decirMx('Van ' + d.length + ' números y deben ser 18.', 'mal');
-    else if (clabeBien(d)) decirMx('✅ Número correcto, termina en ' + d.slice(-4) + '. Toca Guardar cuenta.', 'bien');
+    else if (clabeBien(d)) decirMx('✅ Número correcto, termina en ' + d.slice(-4) + '. Guardando…', 'bien'), setTimeout(function () { var b = document.querySelector('[data-mx="agregar"]'); if (b && !b.disabled) tocarMx(b); }, 300);
     else decirMx('Son 18, pero alguno está cambiado. Cópiala otra vez.', 'mal');
   });
   var ultimaVez = Date.now();

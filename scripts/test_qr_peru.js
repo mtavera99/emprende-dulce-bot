@@ -71,7 +71,9 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   const p = '51900000002'; await nuevo(p); r = await t(p, 'La quiero');
   check(/Escribe \*QR\*/.test(r) && /S\/ 22\.90/.test(r) && !/DNI/.test(r) && r.length < 520, 'mensaje corto, sin pedir el DNI de entrada', r);
   let a = creados().length; r = await t(p, 'QR');
-  check(/Nombre y apellido/.test(r) && /DNI/.test(r) && /Correo/.test(r) && !/https?:/.test(r) && creados().length === a, 'escribe QR: le pide los 3 datos, sin link', r);
+  check(/1️⃣/.test(r) && /checkout\.dlocalgo\.com/.test(r) && /2️⃣/.test(r) && /nombre y apellido/i.test(r) && /DNI/.test(r) && /correo/i.test(r) && !/dlocal(?!go\.com)/i.test(r) && creados().length === a, 'escribe QR: las dos formas, con el mismo link que ya tenía', r);
+  r = await t(p, 'La 1'); check(/checkout\.dlocalgo\.com/.test(r) && /PagoEfectivo/.test(r) && !/2️⃣/.test(r) && creados().length === a, 'escoge la 1: va el link', r);
+  r = await t(p, '2'); check(/nombre y apellido/i.test(r) && /DNI/.test(r) && !/https?:/.test(r), 'escoge la 2: le pide los datos', r);
   r = await t(p, 'Ana Prueba Ficticia\nDNI 00000012'); check(/Me falta/.test(r) && /Correo/.test(r) && !/Nombre y apellido/.test(r) && creados().length === a, 'si falta uno, pide solo ese', r);
   r = await t(p, 'ana.prueba@example.com');
   const c = creados().slice(-1)[0].body;
@@ -99,25 +101,26 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   console.log('4. Casos');
   { process.env.WHOP_METODOS_PE = 'ninguno'; const z = '51900000005'; await nuevo(z); const x = await t(z, 'La quiero'); delete process.env.WHOP_METODOS_PE; check(!/\/yp\/|whop\.com|Paga con Yape aquí/.test(x) && /Escribe \*QR\*/.test(x), 'sin el botón de Whop: primero el QR', x); }
   { process.env.WHOP_METODOS_PE = 'ninguno';
-    for (const [i, f] of ['Yape', 'Numero', 'Pásame el número', 'Número de yape por favor', 'Con yape'].entries()) { const z = `5190000001${i}`; await nuevo(z); await t(z, 'La quiero'); const x = await t(z, f); check(/Nombre y apellido/.test(x) && /DNI/.test(x), `ya vio cómo pagar y dice "${f}": le pide los datos de una`, x); }
-    const z = '51900000019'; await nuevo(z); let x = await t(z, 'Yape'); check(!/Nombre y apellido/.test(x), 'si todavía no ha visto cómo pagar, primero el mensaje de pago', x);
+    for (const [i, f] of ['Yape', 'Numero', 'Pásame el número', 'Número de yape por favor', 'Con yape'].entries()) { const z = `5190000001${i}`; await nuevo(z); await t(z, 'La quiero'); const x = await t(z, f); check(/Nombre y apellido/i.test(x) && /DNI/.test(x), `ya vio cómo pagar y dice "${f}": le pide los datos de una`, x); }
+    const z = '51900000019'; await nuevo(z); let x = await t(z, 'Yape'); check(!/Nombre y apellido/i.test(x), 'si todavía no ha visto cómo pagar, primero el mensaje de pago', x);
     for (const f of ['¿Cuál es el número de páginas?', 'numero de unidades', 'gracias', 'Ya pagué por yape', 'mi número es 900000000']) check(!Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" no pide los datos`);
     for (const f of ['A qui número de yape pagaría y cuando mi enbias', '¿A qué número te yapeo?', 'Buenas, pásame el número para pagar por favor', 'a q yape le deposito', 'cual es su numero de yape']) check(Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" pide los datos`);
     for (const f of ['Que numero de hojas tiene la guia', 'no tengo yape, otro medio?', 'ya te yapee al numero que me diste', 'mi numero de yape es otro', '¿qué trae la guía?', 'cuántos cuyes por jaula']) check(!Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" no pide los datos`);
     delete process.env.WHOP_METODOS_PE; }
   const q = '51900000003'; await nuevo(q); r = await t(q, '¿Cuál es el número de Yape?'); check(/Escribe \*QR\*/.test(r) && !/DNI/.test(r), 'pide el número de Yape: link o QR', r);
-  r = await t(q, '¿Aceptan Plin?'); check(/Nombre y apellido/.test(r), 'Plin: directo al QR', r);
+  r = await t(q, '¿Aceptan Plin?'); check(/Nombre y apellido/i.test(r), 'Plin: directo al QR', r);
   r = await t(q, 'para qué quieren mi DNI?'); check(/a tu nombre/.test(r) && !/encontré|falta/.test(r), 'si desconfía del DNI, se le explica', r);
   r = await t(q, 'Luis Ejemplo Prueba 1234567 luis@example.com'); check(/8 números/.test(r), 'DNI con 7 números: lo pide otra vez', r);
   cae = 'Invalid document'; r = await t(q, '00000034'); check(/no reconoció ese \*DNI\*/.test(r), 'dLocal rechaza el DNI: lo pide otra vez', r);
   cae = ''; r = await t(q, '00000035'); check(/Luis/.test(r) && /sacando tu QR/.test(r), 'con el corregido sigue, sin repetir lo demás', r);
   const w = '51900000004'; await nuevo(w); r = await t(w, 'No tengo Yape'); check(/código de pago/.test(r) && /DNI/.test(r), 'sin Yape: código de pago', r);
   cae = 'boom'; r = await t(w, 'Eva Prueba Falsa 00000056 eva@example.com'); check(/Una persona lo revisa/.test(r) && !!store.getLead(w).pidePersona, 'si dLocal falla, lo ve una persona', r); cae = '';
+  { const z = '51900000020'; await nuevo(z); cae = 'boom'; r = await t(z, '¿Aceptan Plin?'); cae = ''; check(/Nombre y apellido/.test(r) && !/https?:|1️⃣/.test(r), 'si dLocal no da el link, queda la opción por el chat', r); }
   const L = Q.leer;
   check(JSON.stringify(L('Nombre: María José Ñahui Quispe\nDNI: 00.000.078\nCorreo: MARIA@Example.com')) === JSON.stringify({ correo: 'maria@example.com', documento: '00000078', tipo: 'DNI', nombre: 'María José Ñahui Quispe' }), 'lee los datos con etiquetas', JSON.stringify(L('Nombre: María José Ñahui Quispe\nDNI: 00.000.078\nCorreo: MARIA@Example.com')));
   check(!L('Hola quiero pagar').nombre && !L('¿Y la guía cuándo llega?').nombre && !L('mi celular es 900000000').documento, 'una frase no es un nombre ni un celular es un DNI');
   check(Q.tapar('Ana 00000012 ana@example.com') === 'Ana ••••••12 a•••@•••', 'tapa los datos', Q.tapar('Ana 00000012 ana@example.com'));
   { const g = cat.get('apicultura-pe'), x = Q.textoPago(g, 22.9, 'https://yp', 'https://dl', null, { texto: 'US$6.54', url: 'https://pp' }); check(/US\$6\.54\):\nhttps:\/\/pp$/.test(x) && !/PayPal/.test(Q.textoPago(g, 22.9, 'https://yp', 'https://dl')), 'PayPal va de último, solo si está encendido', x); }
-  if (process.argv[2] === 'ver') { const g = cat.get('apicultura-pe'); console.log([Q.textoPago(g, 22.9, 'https://…/yp/…', 'https://…'), Q.textoPago(g, 22.9, '', 'https://…'), Q.textoDatos(22.9), Q.textoQr({ pen: 22.9, cip: '123456789', vence: Date.parse('2030-01-15T12:00Z') })].join('\n\n=====\n\n')); }
+  if (process.argv[2] === 'ver') { const g = cat.get('apicultura-pe'); console.log([Q.textoPago(g, 22.9, 'https://…/yp/…', 'https://…'), Q.textoPago(g, 22.9, '', 'https://…'), Q.textoDatos(22.9, null, 'https://…'), Q.textoDatos(22.9, 'efectivo', 'https://…'), Q.textoQr({ pen: 22.9, cip: '123456789', vence: Date.parse('2030-01-15T12:00Z') })].join('\n\n=====\n\n')); }
   console.log(fallos ? `\n❌ ${fallos} de ${n} fallaron` : `\n✅ ${n} comprobaciones bien`); srv.close(); process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.log('ERROR', e.stack); process.exit(1); });

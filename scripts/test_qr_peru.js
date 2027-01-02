@@ -72,7 +72,7 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   check(/Escribe \*QR\*/.test(r) && /S\/ 22\.90/.test(r) && !/DNI/.test(r) && r.length < 520, 'mensaje corto, sin pedir el DNI de entrada', r);
   let a = creados().length; r = await t(p, 'QR');
   check(/1️⃣/.test(r) && /checkout\.dlocalgo\.com/.test(r) && /2️⃣/.test(r) && /nombre y apellido/i.test(r) && /DNI/.test(r) && /correo/i.test(r) && !/dlocal(?!go\.com)/i.test(r) && creados().length === a, 'escribe QR: las dos formas, con el mismo link que ya tenía', r);
-  r = await t(p, 'La 1'); check(/checkout\.dlocalgo\.com/.test(r) && /PagoEfectivo/.test(r) && !/2️⃣/.test(r) && creados().length === a, 'escoge la 1: va el link', r);
+  r = await t(p, 'La 1'); check(/checkout\.dlocalgo\.com/.test(r) && /elige \*Yape\*/.test(r) && !/PagoEfectivo|2️⃣/.test(r) && creados().length === a, 'escoge la 1: el link, con el botón de Yape', r);
   r = await t(p, '2'); check(/nombre y apellido/i.test(r) && /DNI/.test(r) && !/https?:/.test(r), 'escoge la 2: le pide los datos', r);
   r = await t(p, 'Ana Prueba Ficticia\nDNI 00000012'); check(/Me falta/.test(r) && /Correo/.test(r) && !/Nombre y apellido/.test(r) && creados().length === a, 'si falta uno, pide solo ese', r);
   r = await t(p, 'ana.prueba@example.com');
@@ -99,7 +99,9 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
   check(/acceso\//.test(r) && pedidos(p).length === 1, 'al pagar, la guía sale sola', r);
 
   console.log('4. Casos');
-  { process.env.WHOP_METODOS_PE = 'ninguno'; const z = '51900000005'; await nuevo(z); const x = await t(z, 'La quiero'); delete process.env.WHOP_METODOS_PE; check(!/\/yp\/|whop\.com|Paga con Yape aquí/.test(x) && /Escribe \*QR\*/.test(x), 'sin el botón de Whop: primero el QR', x); }
+  { process.env.WHOP_METODOS_PE = 'ninguno'; const z = '51900000005'; await nuevo(z); const x = await t(z, 'La quiero'); delete process.env.WHOP_METODOS_PE; check(!/\/yp\/|whop\.com|Paga con Yape aquí/.test(x) && /Escribe \*QR\*/.test(x), 'sin el botón de Whop: queda la opción del QR', x);
+    check(/checkout\.dlocalgo\.com/.test(x) && x.indexOf('elige *Yape*') > 0 && x.indexOf('elige *Yape*') < x.indexOf('Escribe *QR*') && !/DNI/.test(x) && x.length < 620, 'primero el Yape directo del link de pago, mensaje corto', x);
+    const pl = await t(z, '¿Aceptan Plin?'); check(/PagoEfectivo/.test(pl) && /con \*Plin\*/.test(pl) && !/elige \*Yape\*/.test(pl), 'Plin: sigue por PagoEfectivo', pl); }
   { process.env.WHOP_METODOS_PE = 'ninguno';
     for (const [i, f] of ['Yape', 'Numero', 'Pásame el número', 'Número de yape por favor', 'Con yape'].entries()) { const z = `5190000001${i}`; await nuevo(z); await t(z, 'La quiero'); const x = await t(z, f); check(/Nombre y apellido/i.test(x) && /DNI/.test(x), `ya vio cómo pagar y dice "${f}": le pide los datos de una`, x); }
     const z = '51900000019'; await nuevo(z); let x = await t(z, 'Comprar, enviar Yape y nombre'); check(/1️⃣/.test(x) && /2️⃣/.test(x) && !/📦|una persona/.test(x), 'pide el Yape de entrada: las dos formas de una', x);

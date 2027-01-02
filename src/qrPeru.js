@@ -48,6 +48,8 @@ const insiste = (lead, texto) => {
 function textoPago(g, precio, yp, tarjeta, medio = null, pp = null) {
   const paypal = pp ? `\n\n🅿️ Con PayPal (${pp.texto}):\n${pp.url}` : ''; // de último, para no enredar (pedido del dueño)
   const cabeza = medio === 'yape' ? `¡Claro! 🙌 Pagas *${soles(precio)}* con tu Yape.` : `¡Claro! 🙌 ${g.icono || '📘'} *${g.titulo}*\n*${soles(precio)}*, pago único`;
+  // 1-ene (lo vio el dueño): el link de pago tiene su propio botón de Yape, que abre la app. Va de primero; el QR queda de segunda opción
+  if (!yp && /dlocalgo\.com/.test(tarjeta || '')) return `${cabeza}\n\n📱 *Paga directo con tu Yape:*\n👉 ${tarjeta}\nÁbrelo en tu celular, elige *Yape*, pon tus datos y aprueba en tu app.\n\n💳 Ahí mismo puedes pagar con tarjeta o con tu banco.\n\n🔳 ¿Prefieres un *QR* para Yape o Plin? Escribe *QR* y te lo envío por aquí.${paypal}`;
   if (!yp) return `${cabeza}\n\n🔳 Pagas con un *QR* desde *Yape*, *Plin* o *tu banco*, o con un *código* en un agente o bodega.\n\n👉 Escribe *QR* y te lo envío por aquí.${tarjeta ? `\n\n💳 ¿Prefieres tarjeta?\n${tarjeta}` : ''}${paypal}`;
   return `${cabeza}\n\n📱 *Paga con Yape aquí, es súper fácil:*\n👉 ${yp}\nToca el botón y aprueba en tu app.\n\n🔳 ¿Prefieres un *QR* para Yape, Plin o tu banco? Escribe *QR* y te lo envío por aquí.${tarjeta ? `\n\n💳 Con tarjeta:\n${tarjeta}` : ''}${paypal}`;
 }
@@ -56,7 +58,8 @@ const PIDE = { nombre: '• Nombre y apellido', documento: '• DNI', correo: '�
 function textoDatos(precio, medio = null, link = '') {
   const codigo = medio === 'efectivo' || medio === 'cuenta', q = codigo ? 'código de pago' : 'QR';
   if (!link) return `¡Listo! 🙌 Tu *${q}* es único: sale a tu nombre y por *${soles(precio)}* exactos. Por eso el procesador de pagos pide:\n\n${Object.values(PIDE).join('\n')}\n\nMándamelos en un solo mensaje y te lo envío por aquí.\n\n🔒 Solo se usan para tu pago. Nunca te pedimos claves ni códigos de tu Yape o tu banco.`;
-  return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* ${codigo ? 'con un *código de pago*, en tu banco, un agente o una bodega,' : 'con *Yape* o *Plin*'} de dos formas:\n\n1️⃣ *Tú mismo, en este link:*\n${link}\nElige *PagoEfectivo*, pon tus datos y te sale el ${q} al momento.\n\n2️⃣ *Te lo saco yo:*\nMándame tu *nombre y apellido*, *DNI* y *correo*, y te envío el ${q} a este chat.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
+  if (!codigo && medio !== 'plin') return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* con tu *Yape* de dos formas:\n\n1️⃣ *Directo, en este link:*\n${link}\nÁbrelo en tu celular, elige *Yape*, pon tus datos y aprueba en tu app.\n\n2️⃣ *Con un QR:*\nMándame tu *nombre y apellido*, *DNI* y *correo*, y te envío el QR a este chat. También sirve con Plin.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
+  return `¡Claro! 🙌 Puedes pagar *${soles(precio)}* ${codigo ? 'con un *código de pago*, en tu banco, un agente o una bodega,' : 'con *Plin*'} de dos formas:\n\n1️⃣ *Tú mismo, en este link:*\n${link}\nElige *Efectivo* y luego *PagoEfectivo*, pon tus datos y te sale el ${q} al momento.\n\n2️⃣ *Te lo saco yo:*\nMándame tu *nombre y apellido*, *DNI* y *correo*, y te envío el ${q} a este chat.\n\n🔒 Los datos los pide el procesador de pagos para poner el pago a tu nombre. Nunca te pedimos claves.`;
 }
 const cuando = () => { const h = (new Date().getUTCHours() + 19) % 24; return h >= 7 && h < 22 ? 'en unos minutos' : 'mañana temprano'; };
 
@@ -72,7 +75,7 @@ async function pedir(phone, flow, { guia, pen, medio = null }) {
   const ya = dlocal.qrDe(phone, guia, pen);
   if (ya && ya.qr) return await enviar(phone, flow, ya);
   if (ya) return await flow.decir(phone, `Ya tengo tus datos 🙌 Estoy sacando tu QR y te llega por aquí ${cuando()}.`);
-  store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), intlPasos: 'qr', rescate: null, qrPe: { estado: 'datos', at: Date.now(), guia, pen } });
+  store.saveLead(phone, { status: 'ESPERA_PAGO', step: 'DATOS_PAGO_ENVIADOS', intlLinkAt: Date.now(), intlPasos: 'qr', rescate: null, qrPe: { estado: 'datos', at: Date.now(), guia, pen, medio } });
   return await flow.decir(phone, textoDatos(pen, medio, await linkDe(phone, guia, pen)));
 }
 
@@ -89,7 +92,7 @@ async function recibir(phone, texto, flow) {
   if (!nuevo.nombre && !nuevo.documento && !nuevo.correo && !nuevo.raro) {
     if (/^((la|el|opcion|con|por) )*(1|uno|primera|link|enlace)$/.test(n.replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim())) {
       const url = await linkDe(phone, q.guia, q.pen);
-      if (url) { await flow.decir(phone, `¡Dale! 🙌 Entra aquí:\n${url}\n\nElige *PagoEfectivo*, pon tus datos y te sale el QR. Lo pagas desde Yape, Plin o tu banco, y tu guía te llega sola a este chat.`); return true; }
+      if (url) { await flow.decir(phone, `¡Dale! 🙌 Entra aquí:\n${url}\n\n${q.medio ? 'Elige *Efectivo* y luego *PagoEfectivo*, pon tus datos y te sale el QR con su código.' : 'Ábrelo en tu celular, elige *Yape*, pon tus datos y aprueba en tu app.'} Apenas se confirme, tu guía te llega sola a este chat.`); return true; }
     }
     if (/^(2|2️⃣|dos|la 2|la dos|la segunda|opcion 2|ok|okay|listo|dale|si+|ya|claro|qr|el qr|quiero el qr)$/.test(n)) { await flow.decir(phone, `¡Dale! 🙌 Mándame *nombre y apellido*, *DNI* y *correo* en un solo mensaje y te envío tu QR.`); return true; }
     return false; // preguntó otra cosa: contesta la IA y se siguen esperando los datos

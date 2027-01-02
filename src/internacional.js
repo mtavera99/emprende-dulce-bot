@@ -483,7 +483,7 @@ const textoRecordatorioDia = (g, lead, phone) => `¡Hola! 🙌 Como quedamos, te
 function textoRescateGuia(tipo, g, phone) {
   if (tipo === 'muestra') return `¿Pudiste ver las páginas de muestra? 👀 Si te gustó, responde *sí* y te envío ${enMxn(g, phone) && cuentaMx() ? 'los datos de pago' : 'tu link de pago'} para que te llegue la guía completa en PDF.`;
   if (enMxn(g, phone) && cuentaMx()) return `¿Pudiste hacer el pago? 🙌 Si ya transferiste, mándame aquí la captura del comprobante. También puedes pagar ${metodosMx().includes('oxxo') ? 'en OXXO o ' : ''}con tarjeta en el link. Si algo no te salió, cuéntame y te ayudo.`;
-  if (enPen(g, phone) && require('./qrPeru').activo()) return '¿Pudiste pagar? 🙌 Si prefieres un *QR* para Yape, Plin o tu banco, escribe *QR* y te lo envío por aquí. Si algo no te salió, cuéntame y te ayudo.';
+  if (enPen(g, phone) && require('./qrPeru').activo()) return '¿Pudiste pagar? 🙌 Si ya pusiste tus datos en el link, te faltan 2 pasos:\n\n1️⃣ Escribe tu número de Yape y toca *Solicitar aprobación*\n2️⃣ Abre tu app Yape, entra a *Aprobar compras* y aprueba\n\nSi prefieres un *QR*, escribe *QR*. Si algo no te salió, mándame una captura y te ayudo.';
   return `¿Pudiste abrir tu link de pago? 🙌 Se paga con ${textoMetodos(local(g, phone))}, y la guía te llega por este chat apenas se confirme. Si tuviste algún problema, cuéntame y te ayudo por aquí.`;
 }
 function reglasIAGuia(phone, g, lead = {}) {

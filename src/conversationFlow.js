@@ -1967,7 +1967,7 @@ Sofía:`;
     const pp = (enPe ? ['yape', 'efectivo'].includes(medio) : medio) ? null : this.cobroPaypal(phone); // Perú: también si pide cuenta o Plin
     if (pp) store.saveLead(phone, { paypalAt: Date.now() });
     const corto = enPe && !qr && dl && qrPeru.activo(); // 1-ene (dueño): mensaje corto; el QR se pide escribiendo QR
-    if (corto && !yp) await require('./tutorialYape').enviar(phone, this, link.precio); // 1-ene (dueño): imagen de 3 pasos para pagar con Yape en el link
+    if (corto && !yp) await require('./tutorialYape').enviar(phone, this, link.precio); // imagen de 4 pasos para pagar con Yape en el link
     await this.decir(phone, corto ? qrPeru.textoPago(g, link.precio, yp ? yp.url : '', dl.url, medio, pp) : (qr ? internacional.textoQrPe(g, link.precio, qr, dl ? dl.url : link.url, medio, pp, !!dl) : dl && !yp ? internacional.textoDlocal(g, link.precio, dl.url, medio, pp) : internacional.textoLinkGuia(phone, g, link.precio, link.url, medio, pp ? pp.url : '', ox ? ox.url : '', yp ? yp.url : '', pp, dl ? dl.url : '')) + (pp && !cuenta && !enPe ? `\n\n🅿️ *Con PayPal:*\n👉 ${pp.url}\nTambién llega sola.` : '') +
       (cuenta ? '\n\n👇 *El número que sigue es la CLABE para tu transferencia.* Mantenlo oprimido, cópialo y pégalo en la app de tu banco:' : ''));
     if (cuenta) await this.decir(phone, cuenta.clabe); // sola, para copiarla con un toque

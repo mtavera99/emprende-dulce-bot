@@ -14,6 +14,12 @@ function clabeValida(v) {
   const suma = [...c.slice(0, 17)].reduce((s, d, i) => s + ((Number(d) * [3, 7, 1][i % 3]) % 10), 0);
   return (10 - (suma % 10)) % 10 === Number(c[17]);
 }
+// Lo que se pega en el panel puede traer texto ("CLABE: 6461 8…"): se queda con los 18 números. Si no hay una CLABE válida, devuelve lo que haya
+function sacarClabe(v) {
+  const t = String(v || '').normalize('NFKC');
+  const ok = (t.match(/\d(?:[\s.-]*\d){17}(?!\d)/g) || []).map(soloDigitos).find(clabeValida);
+  return ok || soloDigitos(t) || t.trim();
+}
 const BANCOS = { 646: 'STP', 710: 'NVIO', 722: 'Mercado Pago', 723: 'Cuenca', 728: 'Spin by OXXO' };
 const bancoDe = (clabe) => BANCOS[soloDigitos(clabe).slice(0, 3)] || '';
 
@@ -93,4 +99,4 @@ function evaluar(j, { precio, clabe, titular = '', repetida = false }) {
   return { monto, corto, otraCuenta, otroTitular, cuentaCuadra, estado, avisos };
 }
 
-module.exports = { taparTitular, titularCuadra, clabeValida, bancoDe, leer, evaluar, soloDigitos };
+module.exports = { sacarClabe, taparTitular, titularCuadra, clabeValida, bancoDe, leer, evaluar, soloDigitos };

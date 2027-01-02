@@ -23,34 +23,31 @@ function cuenta() {
 const activo = () => !!cuenta();
 
 // ---------------------------------------------------------------- imagen de 3 pasos
-const W = 1080, H = 1350;
+const W = 1500, H = 1000; // horizontal (pedido del dueño): los 3 pasos uno al lado del otro
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const MORADO = '#6b1f7c', VERDE = '#00b8a5', TINTA = '#2b1b33', GRIS = '#75697c';
 function svg(c, pen) {
   const t = (x, y, s, txt, o = {}) => `<text x="${x}" y="${y}" font-family="Inter" font-size="${s}" font-weight="${o.w || 400}" fill="${o.c || TINTA}"${o.a ? ` text-anchor="${o.a}"` : ''}>${esc(txt)}</text>`;
-  const caja = (y, h) => `<rect x="44" y="${y}" width="992" height="${h}" rx="34" fill="#ffffff"/>`;
-  const num = (y, n) => `<circle cx="112" cy="${y}" r="40" fill="${VERDE}"/>${t(112, y + 17, 48, n, { w: 700, c: '#fff', a: 'middle' })}`;
-  const flecha = (x, y) => `<path d="M${x} ${y} h34 m-13 -13 l13 13 l-13 13" fill="none" stroke="${VERDE}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const globo = (x, y, r) => `<g fill="none" stroke="#fff" stroke-width="5"><circle cx="${x}" cy="${y}" r="${r}"/><ellipse cx="${x}" cy="${y}" rx="${r * 0.45}" ry="${r}"/><path d="M${x - r} ${y} h${2 * r}"/></g>`;
-  const boton = (x, y, w, txt, dib) => `<rect x="${x}" y="${y}" width="${w}" height="104" rx="26" fill="${MORADO}"/>${dib(x + 58, y + 52)}${t(x + 104, y + 64, 35, txt, { w: 700, c: '#fff' })}`;
-  const avion = (x, y) => `<path d="M${x - 24} ${y + 2} l50 -24 l-18 46 l-11 -17 z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`;
-  const bandera = (x, y) => `<clipPath id="b"><circle cx="${x}" cy="${y}" r="28"/></clipPath><g clip-path="url(#b)"><rect x="${x - 28}" y="${y - 28}" width="56" height="28" fill="#fcd116"/><rect x="${x - 28}" y="${y}" width="56" height="14" fill="#003893"/><rect x="${x - 28}" y="${y + 14}" width="56" height="14" fill="#ce1126"/></g>`;
-  const cel = (x, y) => `<rect x="${x - 15}" y="${y - 26}" width="30" height="52" rx="7" fill="none" stroke="#fff" stroke-width="5"/><path d="M${x - 5} ${y + 15} h10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
-  const fila = (y, k, v, g = 37) => `${t(176, y, 28, k, { c: GRIS })}${t(430, y + 1, g, v, { w: 700 })}`;
-  const largo = (v, max = 24) => (v.length > max ? Math.max(24, Math.floor(37 * max / v.length)) : 37);
+  const AN = 462, X = [32, 519, 1006], Y = 168, AL = 660;
+  const paso = (i, tit) => `<rect x="${X[i]}" y="${Y}" width="${AN}" height="${AL}" rx="34" fill="#fff"/><circle cx="${X[i] + 66}" cy="${Y + 68}" r="40" fill="${VERDE}"/>${t(X[i] + 66, Y + 86, 50, i + 1, { w: 700, c: '#fff', a: 'middle' })}${t(X[i] + 124, Y + 83, 42, tit, { w: 700 })}`;
+  const baja = (x, y) => `<path d="M${x} ${y} v40 m-17 -17 l17 17 l17 -17" fill="none" stroke="${VERDE}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sigue = (x) => `<circle cx="${x}" cy="${Y + AL / 2}" r="31" fill="${VERDE}"/><path d="M${x - 13} ${Y + AL / 2} h25 m-11 -11 l11 11 l-11 11" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const boton = (i, y, txt, dib, sub) => `<rect x="${X[i] + 34}" y="${y}" width="${AN - 68}" height="180" rx="30" fill="${MORADO}"/>${dib(X[i] + 96, y + 90)}${sub ? t(X[i] + 156, y + 72, 30, sub, { c: '#eed9f3' }) + t(X[i] + 156, y + 126, 48, txt, { w: 700, c: '#fff' }) : t(X[i] + 156, y + 106, txt.length > 9 ? 37 : 44, txt, { w: 700, c: '#fff' })}`;
+  const globo = (x, y) => `<g fill="none" stroke="#fff" stroke-width="6"><circle cx="${x}" cy="${y}" r="34"/><ellipse cx="${x}" cy="${y}" rx="15" ry="34"/><path d="M${x - 34} ${y} h68"/></g>`;
+  const avion = (x, y) => `<path d="M${x - 34} ${y + 3} l70 -34 l-25 65 l-16 -24 z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>`;
+  const bandera = (x, y) => `<clipPath id="b"><circle cx="${x}" cy="${y}" r="38"/></clipPath><g clip-path="url(#b)"><rect x="${x - 38}" y="${y - 38}" width="76" height="38" fill="#fcd116"/><rect x="${x - 38}" y="${y}" width="76" height="19" fill="#003893"/><rect x="${x - 38}" y="${y + 19}" width="76" height="19" fill="#ce1126"/></g>`;
+  const cel = (x, y) => `<rect x="${x - 21}" y="${y - 37}" width="42" height="74" rx="10" fill="none" stroke="#fff" stroke-width="6"/><path d="M${x - 7} ${y + 22} h14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
+  const dato = (k, rot, v, max) => { const y = Y + 152 + k * 104, g = Math.max(25, Math.min(max, Math.floor((AN - 76) / (v.length * 0.585)))); return `${t(X[2] + 40, y, 28, rot, { c: GRIS })}${t(X[2] + 40, y + 47, g, v, { w: 700 })}`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-  <rect width="${W}" height="${H}" fill="${MORADO}"/><circle cx="1010" cy="40" r="210" fill="#7d2b90"/><circle cx="40" cy="1330" r="190" fill="#7d2b90"/>
-  ${t(W / 2, 100, 62, 'Paga desde tu Yape', { w: 700, c: '#fff', a: 'middle' })}
-  ${t(W / 2, 156, 36, 'en 3 pasos, sin salir de tu app', { c: '#eed9f3', a: 'middle' })}
-  ${caja(196, 244)}${num(262, '1')}${t(176, 276, 40, 'Abre Yape y toca', { w: 600 })}
-  ${boton(84, 312, 390, 'Remesas', (x, y) => globo(x, y, 25))}${flecha(492, 364)}${boton(546, 312, 450, 'Quiero yapear', avion)}
-  ${caja(462, 244)}${num(528, '2')}${t(176, 542, 40, 'Elige el país y la billetera', { w: 600 })}
-  ${boton(84, 578, 390, 'Colombia', bandera)}${flecha(492, 630)}<rect x="546" y="578" width="450" height="104" rx="26" fill="${MORADO}"/>${cel(604, 630)}${t(650, 618, 25, 'Billetera digital', { c: '#eed9f3' })}${t(650, 660, 37, 'Nequi', { w: 700, c: '#fff' })}
-  ${caja(728, 404)}${num(794, '3')}${t(176, 808, 40, 'Pon estos datos y envía', { w: 600 })}
-  ${fila(872, 'Monto', soles(pen), 44)}${fila(930, 'Celular', `+57 ${c.bonito}`, 42)}${fila(988, 'Nombres', c.nombres, largo(c.nombres))}${fila(1046, 'Apellidos', c.apellidos, largo(c.apellidos))}${fila(1104, 'Departamento', c.depto, largo(c.depto))}
-  <rect x="44" y="1156" width="992" height="112" rx="34" fill="${VERDE}"/>
-  ${t(W / 2, 1204, 35, 'Mándanos la captura por este chat', { w: 700, c: '#fff', a: 'middle' })}${t(W / 2, 1246, 29, 'y te enviamos tu guía en PDF', { c: '#fff', a: 'middle' })}
-  ${t(W / 2, 1316, 27, `Yape suma S/ ${COMISION} de comisión por el envío · Novika`, { c: '#eed9f3', a: 'middle' })}
+  <rect width="${W}" height="${H}" fill="${MORADO}"/><circle cx="1440" cy="20" r="210" fill="#7d2b90"/><circle cx="30" cy="990" r="190" fill="#7d2b90"/>
+  ${t(W / 2, 108, 68, 'Paga desde tu Yape en 3 pasos', { w: 700, c: '#fff', a: 'middle' })}
+  ${paso(0, 'Abre tu Yape')}${boton(0, Y + 162, 'Remesas', globo)}${baja(X[0] + AN / 2, Y + 370)}${boton(0, Y + 440, 'Quiero yapear', avion)}
+  ${paso(1, 'Elige')}${boton(1, Y + 162, 'Colombia', bandera)}${baja(X[1] + AN / 2, Y + 370)}${boton(1, Y + 440, 'Nequi', cel, 'Billetera digital')}
+  ${paso(2, 'Pon y envía')}${dato(0, 'Monto', soles(pen), 50)}${dato(1, 'Celular', `+57 ${c.bonito}`, 46)}${dato(2, 'Nombres', c.nombres, 46)}${dato(3, 'Apellidos', c.apellidos, 46)}${dato(4, 'Departamento', c.depto, 46)}
+  ${sigue(506.5)}${sigue(993.5)}
+  <rect x="32" y="852" width="1436" height="76" rx="30" fill="${VERDE}"/>
+  ${t(W / 2, 903, 38, 'Mándanos la captura por este chat y te enviamos tu guía en PDF', { w: 700, c: '#fff', a: 'middle' })}
+  ${t(W / 2, 972, 31, `Yape suma S/ ${COMISION} de comisión por el envío · Novika`, { c: '#eed9f3', a: 'middle' })}
   </svg>`;
 }
 function render(c, pen) {

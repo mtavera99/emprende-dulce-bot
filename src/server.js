@@ -962,15 +962,19 @@ app.post('/api/chats/:id/extender-prueba', authPanel, async (req, res) => {
 
 // Actualizar configuración
 app.post('/api/settings', authPanel, (req, res) => {
-  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeMx2, clabeTurno, clabeTitularMx, paypalComercio, oxxoCorreo, oxxoDireccion, peNombre, peTipoDoc, peDocumento, peCorreo, yapeNequiNombre, yapeNequiDepto } = req.body;
+  const { nequiNumero, nequiTitular, daviplataNumero, llaveNumero, precioOferta, precioDescuento, productoPorDefecto, driveLink, driveLinkMoldes, driveLinkMoldesMaster, driveLinkMuebles, botWhatsApp, modoAutoEntregaLeona, clabeMx, clabeTurno, clabeTitularMx, paypalComercio, oxxoCorreo, oxxoDireccion, peNombre, peTipoDoc, peDocumento, peCorreo, yapeNequiNombre, yapeNequiDepto } = req.body;
   const txt = (v) => (v === undefined ? undefined : String(v).trim());
   const ppId = paypalComercio === undefined ? undefined : String(paypalComercio).trim().toUpperCase();
   const ppMalo = !!ppId && !require('./paypal').comercioValido(ppId);
   // Cuenta de México (SPEI): vacía = apagada; una CLABE con un dígito mal no se guarda (la plata se iría a otra cuenta)
   const clabe = clabeMx === undefined ? undefined : String(clabeMx).replace(/[\s-]/g, '');
   const clabeMala = !!clabe && !require('./comprobanteMx').clabeValida(clabe);
-  const clabe2 = clabeMx2 === undefined ? undefined : String(clabeMx2).replace(/[\s-]/g, '');
-  const clabe2Mala = !!clabe2 && !require('./comprobanteMx').clabeValida(clabe2);
+  const otras = {}; let otraMala = false; // CLABE 2 a 4
+  for (const k of ['clabeMx2', 'clabeMx3', 'clabeMx4']) {
+    if (req.body[k] === undefined) continue;
+    const v = String(req.body[k]).replace(/[\s-]/g, '');
+    if (v && !require('./comprobanteMx').clabeValida(v)) otraMala = true; else otras[k] = v;
+  }
   store.updateSettings({
     nequiNumero: nequiNumero || undefined,
     nequiTitular: nequiTitular || undefined,
@@ -985,8 +989,8 @@ app.post('/api/settings', authPanel, (req, res) => {
     driveLinkMuebles: driveLinkMuebles || undefined,
     botWhatsApp: botWhatsApp || undefined,
     clabeMx: clabeMala ? undefined : clabe,
-    clabeMx2: clabe2Mala ? undefined : clabe2,
-    clabeTurno: ['1', '2', 'turnar'].includes(clabeTurno) ? clabeTurno : undefined, // cuál CLABE reciben los clientes
+    ...otras,
+    clabeTurno: ['1', '2', '3', '4', 'sin1', 'turnar'].includes(clabeTurno) ? clabeTurno : undefined, // cuál CLABE reciben los clientes
     clabeTitularMx: clabeTitularMx || undefined,
     paypalComercio: ppMalo ? undefined : ppId,
     oxxoCorreo: oxxoCorreo === undefined || (oxxoCorreo.trim() && !require('./oxxoPagina').correoValido(oxxoCorreo)) ? undefined : oxxoCorreo.trim(),
@@ -995,7 +999,7 @@ app.post('/api/settings', authPanel, (req, res) => {
     yapeNequiNombre: txt(yapeNequiNombre), yapeNequiDepto: txt(yapeNequiDepto), // Yape → Nequi (yapeNequi.js); sin departamento queda apagado
     modoAutoEntregaLeona: modoAutoEntregaLeona === '1' || modoAutoEntregaLeona === 'true' || modoAutoEntregaLeona === true || modoAutoEntregaLeona === 'on'
   });
-  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(ppMalo ? '⚠️ El ID de comercio de PayPal NO quedó guardado: son 13 letras y números. Lo demás sí se guardó.' : clabeMala || clabe2Mala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);
+  res.redirect(`/panel?token=${PANEL_TOKEN}&aviso=${encodeURIComponent(ppMalo ? '⚠️ El ID de comercio de PayPal NO quedó guardado: son 13 letras y números. Lo demás sí se guardó.' : clabeMala || otraMala ? '⚠️ La CLABE de México NO quedó guardada: revisa que sean los 18 números. Lo demás sí se guardó.' : 'Configuración guardada con éxito')}#config`);
 });
 
 // Toggle rápido de Auto-Entrega Leona (Modelo A)

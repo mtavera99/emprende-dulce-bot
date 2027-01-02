@@ -79,18 +79,18 @@ const conYape = () => String(process.env.WHOP_METODOS_PE == null ? 'yape' : proc
 function metodosMx() { return String(process.env.WHOP_METODOS_MX || '').toLowerCase().split(/[ ,]+/).filter((m) => ['oxxo', 'spei'].includes(m)); }
 // 27-dic: cuenta mexicana del dueño para recibir SPEI directo (se carga en el panel; nunca va en el código). Sin ella, todo por Whop.
 // 2-ene (dueño): Littio rechaza pagos cuando entran muchos seguidos, así que hay una segunda CLABE (clabeMx2). clabeTurno dice cuál
-// reciben los clientes: '1', '2' o turnadas. Cada cliente conserva la suya (lead.cuentaMx = últimos 4) mientras siga en uso.
+// reciben los clientes: '1' a '4' (solo esa), 'sin1' (turnar todas menos la 1) o 'turnar'. Hasta 4 cuentas. Cada cliente conserva la suya (lead.cuentaMx = últimos 4) mientras siga en uso.
 function cuentasMx() {
   const s = require('./store').getSettings() || {};
   const c = require('./comprobanteMx'), titular = s.clabeTitularMx || s.nequiTitular || '';
   // titular = completo, solo para comparar; al cliente le sale tapado (solo se dice si lo necesita para transferir: textoTitular)
-  return [s.clabeMx, s.clabeMx2].map((v, i) => ({ clabe: String(v || '').replace(/\D/g, ''), n: i + 1 })).filter((x) => c.clabeValida(x.clabe))
+  return [s.clabeMx, s.clabeMx2, s.clabeMx3, s.clabeMx4].map((v, i) => ({ clabe: String(v || '').replace(/\D/g, ''), n: i + 1 })).filter((x) => c.clabeValida(x.clabe))
     .map((x) => ({ ...x, titular, tapado: c.taparTitular(titular), banco: c.bancoDe(x.clabe) }));
 }
 // Con teléfono: la cuenta que le toca a ese cliente (y se le deja asignada). Sin teléfono: solo para saber si hay cuenta y el titular.
 function cuentaMx(phone = null) {
   const store = require('./store'), s = store.getSettings() || {}, todas = cuentasMx();
-  const solo = ['1', '2'].includes(String(s.clabeTurno)) ? todas.filter((x) => x.n === Number(s.clabeTurno)) : [];
+  const modo = String(s.clabeTurno || 'turnar'), solo = modo === 'sin1' ? todas.filter((x) => x.n !== 1) : todas.filter((x) => String(x.n) === modo);
   const uso = solo.length ? solo : todas;
   if (!phone || !uso.length) return uso[0] || null;
   const suya = uso.find((x) => x.clabe.slice(-4) === (store.getLead(phone) || {}).cuentaMx);

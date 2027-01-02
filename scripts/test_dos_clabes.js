@@ -69,6 +69,11 @@ const cual = (t) => (t.includes(CLABE) ? 1 : 0) + (t.includes(DOS) ? 2 : 0);
   t = await nuevo(viejo, txt('me pasa la cuenta')); check(cual(t) === 2, 'quien tenía la 1 recibe ahora la 2', t);
   lectura = ok({ cuenta_destino: CLABE }); t = await nuevo(viejo, img()); check(/Pago verificado/.test(t), 'pero si ya pagó a la 1, también vale', t);
   p = await cliente(); await nuevo(p, btn('intl_guia')); lectura = ok({ cuenta_destino: '****1111' }); t = await nuevo(p, img()); check(/no coincide/.test(t) && pend(p).length === 1, 'otra cuenta: a revisar', t);
-  store.updateSettings({ clabeMx2: '' }); p = await cliente(); t = await nuevo(p, btn('intl_guia')); check(cual(t) === 1, 'sin la segunda guardada, sale la primera', t);
+  const TRES = dv('64618000000012345'), CUATRO = dv('72296900000012345');
+  store.updateSettings({ clabeMx3: TRES, clabeMx4: CUATRO, clabeTurno: 'sin1' }); const v = { l: 0, 2: 0, 3: 0, 4: 0 };
+  for (let i = 0; i < 6; i++) { p = await cliente(); t = await nuevo(p, btn('intl_guia')); if (t.includes(CLABE)) v.l++; if (t.includes(DOS)) v[2]++; if (t.includes(TRES)) v[3]++; if (t.includes(CUATRO)) v[4]++; }
+  check(v.l === 0 && v[2] === 2 && v[3] === 2 && v[4] === 2, 'cuatro cuentas, turnar menos la 1: dos clientes a cada una', JSON.stringify(v));
+  lectura = ok({ cuenta_destino: '****' + CLABE.slice(-4) }); t = await nuevo(p, img()); check(/Pago verificado/.test(t), 'y un pago a la 1 sigue valiendo', t);
+  store.updateSettings({ clabeMx2: '', clabeMx3: '', clabeMx4: '' }); p = await cliente(); t = await nuevo(p, btn('intl_guia')); check(cual(t) === 1, 'sin la segunda guardada, sale la primera', t);
   console.log(`\n${n - fallos} de ${n} bien`); process.exit(fallos ? 1 : 0);
 })();

@@ -283,6 +283,7 @@ Colombia cierra ~3 % y México ~5 %. CPM: [Adligator](https://adligator.com/blog
 
 ## Venezuela y Bolivia (31-dic-2026, pedido del dueño; nada encendido)
 **AprendIA hoy** (búsqueda exacta "aprendia.shop", conteo aproximado de Meta): México ~1.600, Perú ~1.500, **Venezuela ~710** (~810 ayer), **Bolivia ~680** (~760 ayer), Colombia ~510; mundo ~5.000. 0 en Ecuador, Chile, Guatemala, República Dominicana y Costa Rica (con ese dominio).
+- **1-ene ~11:45 p. m.** (misma búsqueda): México ~1.700, Perú ~1.400, Bolivia ~770, Venezuela ~660, Colombia ~660; mundo ~5.100. Argentina en 0 (tenía ~64 el 26-dic), España en 0; Ecuador, Chile y Estados Unidos tampoco muestran anuncios.
 - **Venezuela, más vistas** (420 anuncios leídos, 155 guías, casi todas "Edición Venezuela"): inyección diésel, tarjetas inverter, osciloscopio automotriz (72 días), ventilación mecánica (51), contabilidad del transporte, estudio de seguridad física (51), escolta (51), electrónica práctica (56), ergonomía REBA/RULA (48). Solo 3 de las leídas llevan más de 60 días: allá son más nuevos que en Perú o México. Ya tenemos ventilación, contabilidad del transporte, estudio de seguridad, electrónica y ergonomía en edición Colombia; falta edición Venezuela.
 - **Bolivia, más vistas** (180 leídos): almacén de medicamentos, eco MSK (82), saneamiento de tierras INRA (62), planta concentradora (65), contabilidad del transporte (66), ventilación mecánica (78).
 - **Público de 22-65 años en Meta:** Venezuela 16-19 millones, Bolivia 7-8, Perú 23-27, Colombia 36-42.

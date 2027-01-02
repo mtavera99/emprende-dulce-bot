@@ -265,3 +265,24 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   .seg { max-width: 420px; top: 74px; }
   .buscador { top: 74px; }
 }
+
+/* Cuentas de México */
+.mx-cta, .mx-nueva { padding: 14px; margin-bottom: 14px; }
+.mx-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mx-n { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.mx-n div { background: var(--card2); border-radius: 12px; padding: 10px; min-width: 0; }
+.mx-n span, .mx-n small { display: block; font-size: .74rem; color: var(--muted); }
+.mx-n b { display: block; font-size: 1.12rem; margin: 2px 0; }
+.mx-mover { width: 100%; margin-top: 4px; }
+.mx-dia { margin-top: 14px; }
+.mx-dia-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 4px; }
+.mxp { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.mxp-d { min-width: 0; } .mxp-d b { display: block; } .mxp-d .meta { overflow-wrap: anywhere; }
+.mxp.no .mxp-d b { text-decoration: line-through; color: var(--red); }
+.mxp-b { display: flex; gap: 6px; flex: none; }
+.mxp-b button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card2); font-size: 1.05rem; opacity: .5; cursor: pointer; }
+.mxp-b button.on { opacity: 1; border-color: var(--accent); background: var(--green-bg); }
+.mxp.no .mxp-b button.on { border-color: var(--red); background: var(--red-bg); }
+.mxp-b button.ancho { width: auto; padding: 0 12px; font-size: .85rem; opacity: 1; color: var(--text); }
+.mx-nueva summary { cursor: pointer; } .mx-nueva .lbl { margin-top: 12px; display: block; }
+.mx-nueva .mal { color: var(--red); font-size: .85rem; } .mx-nueva .bien { color: var(--green); font-size: .85rem; }

@@ -3,7 +3,7 @@
   var P = window.PANEL || {};
   var $ = function (id) { return document.getElementById(id); };
   var todos = function (q, en) { return Array.prototype.slice.call((en || document).querySelectorAll(q)); };
-  var IDS = ['resumen', 'pendientes', 'chats', 'pedidos', 'ledger', 'config'];
+  var IDS = ['resumen', 'pendientes', 'chats', 'pedidos', 'ledger', 'config', 'mexico'];
   var ALIAS = { metricas: 'resumen' };
   var actual = 'resumen';
   var ultimo = {};   // último HTML de cada parte: si no cambió, no se toca la pantalla
@@ -112,6 +112,7 @@
     var g = t.parentNode.dataset && t.parentNode.dataset.grupo;
     if (g === 'estado') { F.estado = t.dataset.valor; F.n = ''; marcar(g, F.estado); return filtrar('chats'); }
     if (g === 'paisVentas') { F.paisVentas = t.dataset.valor; F.nVentas = ''; marcar(g, F.paisVentas); return filtrar('pedidos'); }
+    if (t.dataset.mx) return tocarMx(t);
     if (t.id === 'btnRecargar') { t.classList.add('gira'); intentosPauta = 0; return cargar(actual).then(function () { t.classList.remove('gira'); }); }
     if (t.id === 'btnAvisos' || t.id === 'btnInvita') return activos ? desactivarAvisos() : activarAvisos();
     if (t.id === 'btnProbar') return probarAviso(t);
@@ -142,8 +143,34 @@
   function ocupado() {
     var a = document.activeElement;
     var escribe = a && ['INPUT', 'TEXTAREA', 'SELECT'].indexOf(a.tagName) >= 0 && a.id !== 'chatSearch';
+    if (actual === 'mexico' && $('mxClabe') && $('mxClabe').value) return true;   // no borrar la CLABE que está pegando
     return escribe || $('modalZoom').classList.contains('active') || !!document.querySelector('#sec-' + actual + ' details[open]');
   }
+  // --- Cuentas de México ----------------------------------------------------
+  function clabeBien(d) { var s = 0; for (var i = 0; i < 17; i++) s += (Number(d[i]) * [3, 7, 1][i % 3]) % 10; return d.length === 18 && (10 - (s % 10)) % 10 === Number(d[17]); }
+  function decirMx(t, clase) { var e = $('mxDice'); if (e) { e.textContent = t; e.className = clase || 'meta'; } }
+  function tocarMx(b) {
+    var d = b.dataset, ruta = '/api/cuentas-mx/' + d.mx, datos;
+    if (d.pregunta && !confirm(d.pregunta)) return;
+    if (d.mx === 'agregar') datos = { clabe: $('mxClabe').value, titular: $('mxTitular').value };
+    else if (d.mx === 'marcar') datos = { ids: d.ids.split(','), llego: d.v };
+    else datos = { cuenta: d.cta, at: d.v };
+    b.disabled = true;
+    return mandar(ruta, datos).then(function (r) {
+      if (d.mx === 'agregar' && !r.ok) { decirMx(r.aviso, 'mal'); b.disabled = false; return; }
+      if (d.mx === 'agregar') { $('mxClabe').value = ''; alert(r.aviso); }
+      var abiertos = todos('#sec-mexico details[open][data-abre]').map(function (x) { return x.dataset.abre; });
+      return cargar('mexico').then(function () { abiertos.forEach(function (k) { var x = document.querySelector('[data-abre="' + k + '"]'); if (x) x.open = true; }); b.disabled = false; });
+    }).catch(function () { b.disabled = false; if (d.mx === 'agregar') decirMx('No se pudo guardar. Revisa la señal e intenta de nuevo.', 'mal'); else estado('no se guardó, toca otra vez'); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.id !== 'mxClabe') return;
+    var d = e.target.value.replace(/\D/g, '');
+    if (!d) decirMx('Puedes pegarla con espacios o con texto.');
+    else if (d.length !== 18) decirMx('Van ' + d.length + ' números y deben ser 18.', 'mal');
+    else if (clabeBien(d)) decirMx('✅ Número correcto, termina en ' + d.slice(-4) + '. Toca Guardar cuenta.', 'bien');
+    else decirMx('Son 18, pero alguno está cambiado. Cópiala otra vez.', 'mal');
+  });
   var ultimaVez = Date.now();
   function refrescar() { if (document.hidden || ocupado() || actual === 'config') return; ultimaVez = Date.now(); cargar(actual); }
   setInterval(refrescar, 30000);

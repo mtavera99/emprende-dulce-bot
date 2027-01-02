@@ -458,6 +458,16 @@ app.get('/panel/parte/:nombre', authPanel, async (req, res) => {
   }
 });
 
+// 2-ene: registro de las cuentas de México (src/cuentasMx.js)
+app.post('/api/cuentas-mx/:que', authPanel, (req, res) => {
+  const c = require('./cuentasMx'), b = req.body || {}, q = req.params.que;
+  if (q === 'agregar') return res.json(c.agregar(b.clabe, b.titular));
+  const n = q === 'marcar' ? c.marcar(b.ids, String(b.llego || ''), String(b.cuenta || '')) : q === 'mover' ? c.mover(b.cuenta) : q === 'deshacer' ? c.deshacer(b.cuenta, b.at) : -1;
+  if (n < 0) return res.status(404).json({ error: 'no existe' });
+  res.json({ ok: true, n });
+});
+app.get('/api/cuentas-mx', authPanel, (req, res) => res.json(require('./cuentasMx').datos()));
+
 // 27-dic: el panel como app en el celular y sus avisos (src/avisos.js)
 const panelUi = require('./panel-estilo');
 app.get('/panel/app.webmanifest', authPanel, (req, res) => res.type('application/manifest+json').set('Cache-Control', 'no-store').send(JSON.stringify(panelUi.manifiesto(PANEL_TOKEN))));

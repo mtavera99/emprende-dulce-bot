@@ -711,6 +711,7 @@ function seccionConfig(D) {
   return `
       <h2 class="titulo"><span>⚙️ Más</span></h2>
       <div class="menu-mas">
+        <a href="#mexico" class="card" data-ir="mexico">🇲🇽 Cuentas de México<span>Lo que llegó y lo que falta mover</span></a>
         <a href="#ledger" class="card" data-ir="ledger">💰 Banco<span>${bankTxs.length} transacciones${unclaimedTxs.length ? ` · ${unclaimedTxs.length} disponibles` : ''}</span></a>
         <a href="/api/pedidos/csv?token=${esc(tk)}" class="card">⬇️ Ventas CSV<span>Todas las ventas</span></a>
         <a href="/api/chats/exportar?anuncio=todos&token=${esc(tk)}" class="card">💬 Exportar chats<span>Texto anonimizado</span></a>
@@ -781,7 +782,7 @@ function seccionConfig(D) {
     `;
 }
 
-const SECCIONES = { resumen: seccionResumen, pendientes: seccionPendientes, chats: seccionChats, pedidos: seccionPedidos, ledger: seccionLedger, config: seccionConfig };
+const SECCIONES = { resumen: seccionResumen, pendientes: seccionPendientes, chats: seccionChats, pedidos: seccionPedidos, ledger: seccionLedger, config: seccionConfig, mexico: (D) => require('./cuentasMx').html({ esc, tk: D.tk }) };
 
 // Una pestaña suelta: la pide la página al abrirla y cada 30 s mientras está a la vista
 function parte(nombre, { pautas = {}, filtro = {} } = {}) {
@@ -848,6 +849,7 @@ function render(aviso = '', opciones = {}) {
       <a href="#pendientes">💸 Pagos ${cnt('pendientes')}</a>
       <a href="#chats">💬 Chats ${cnt('chats', 'gris')}</a>
       <a href="#pedidos">📋 Ventas ${cnt('ventas', 'gris')}</a>
+      <a href="#mexico">🇲🇽 México</a>
       <a href="#ledger">💰 Banco ${cnt('banco', 'verde')}</a>
       <a href="#config">⚙️ Más</a>
     </nav>
@@ -864,7 +866,7 @@ function render(aviso = '', opciones = {}) {
     <a href="#pendientes" class="bn" data-tabs="pendientes"><span class="ico">💸</span>Pagos${cnt('pendientes')}</a>
     <a href="#chats" class="bn" data-tabs="chats"><span class="ico">💬</span>Chats${cnt('sinAtender', 'azul')}</a>
     <a href="#pedidos" class="bn" data-tabs="pedidos"><span class="ico">📋</span>Ventas</a>
-    <a href="#config" class="bn" data-tabs="config ledger"><span class="ico">⚙️</span>Más</a>
+    <a href="#config" class="bn" data-tabs="config ledger mexico"><span class="ico">⚙️</span>Más</a>
   </nav>
 
   <div class="modal" id="modalZoom" onclick="cerrarZoom()">

@@ -34,8 +34,15 @@ const pidiendo = (lead) => !!(activo() && lead && lead.qrPe && lead.qrPe.estado 
 const pideQr = (texto) => /\b(qr|codigo de pago|pago ?efectivo)\b/.test(require('./ventas').normalizar(texto));
 
 // Ya vio cómo pagar y contesta "Yape", "Número" o "pásame el número": se le piden los datos de una, sin hacerle escribir QR
-const insiste = (lead, texto) => !!(lead && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && Date.now() - lead.intlLinkAt < 72 * 3600e3)
-  && /^((el|tu|su|un|con|por|a|de|si|ok|me|das|da|dame|deme|pasa|pasame|paseme|manda|mandame|envia|enviame|cual|es|quiero|prefiero|seria|hola) )*(numero|numerito|nro|num|yape|yapeo|yapear|codigo|celular|cel)( (de|del|para|tu|su|el|yape|yapear|plin|cuenta|celular|numero|pago|pagar|por|favor|porfa|porfavor|gracias))*$/.test(require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim());
+const PIDE_NUMERO = /\b(que|qui|ke|k|q|cual es( el| tu| su)?|cual) (numero|nro|num|celular|yape)\b|\b(numero|nro|num) (de |del |para |pa )?(el |tu |su )?(yape|yapear|yapeo|plin)\b|\b(pasa|pasame|paseme|dame|deme|manda|mandame|envia|enviame|dime|digame) (me )?(el |tu |su |un )?(numero|nro|num)\b/;
+const NO_PIDE = /\b(ya (te |le |lo )?(pague|yapee|deposite|transferi|envie|hice)|no (tengo|uso|manejo) (yape|numero)|mi (numero|yape|celular)|otro numero)\b|\b(numero|nro|num) (de|del) (?!(el |tu |su |la )?(yape|plin|cuenta|celular|cel|telefono|pago|contacto)\b)/;
+const insiste = (lead, texto) => {
+  if (!(lead && lead.intlLinkAt && lead.status === 'ESPERA_PAGO' && Date.now() - lead.intlLinkAt < 72 * 3600e3)) return false;
+  const t = require('./ventas').normalizar(texto).replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^((el|tu|su|un|con|por|a|de|si|ok|me|das|da|dame|deme|pasa|pasame|paseme|manda|mandame|envia|enviame|cual|es|quiero|prefiero|seria|hola) )*(numero|numerito|nro|num|yape|yapeo|yapear|codigo|celular|cel)( (de|del|para|tu|su|el|yape|yapear|plin|cuenta|celular|numero|pago|pagar|por|favor|porfa|porfavor|gracias))*$/.test(t)) return true;
+  // 1-ene: "¿a qué número de Yape pagaría y cuándo me envías?" también es pedir el número
+  return t.split(' ').length <= 20 && PIDE_NUMERO.test(t) && !NO_PIDE.test(t);
+};
 
 // Primer mensaje de pago: corto. El DNI solo se le pide a quien quiere el QR, para no espantar.
 function textoPago(g, precio, yp, tarjeta, medio = null, pp = null) {

@@ -102,6 +102,8 @@ const pedidos = (p) => store.pedidosDeTelefono(p).filter((o) => o.paymentMethod 
     for (const [i, f] of ['Yape', 'Numero', 'Pásame el número', 'Número de yape por favor', 'Con yape'].entries()) { const z = `5190000001${i}`; await nuevo(z); await t(z, 'La quiero'); const x = await t(z, f); check(/Nombre y apellido/.test(x) && /DNI/.test(x), `ya vio cómo pagar y dice "${f}": le pide los datos de una`, x); }
     const z = '51900000019'; await nuevo(z); let x = await t(z, 'Yape'); check(!/Nombre y apellido/.test(x), 'si todavía no ha visto cómo pagar, primero el mensaje de pago', x);
     for (const f of ['¿Cuál es el número de páginas?', 'numero de unidades', 'gracias', 'Ya pagué por yape', 'mi número es 900000000']) check(!Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" no pide los datos`);
+    for (const f of ['A qui número de yape pagaría y cuando mi enbias', '¿A qué número te yapeo?', 'Buenas, pásame el número para pagar por favor', 'a q yape le deposito', 'cual es su numero de yape']) check(Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" pide los datos`);
+    for (const f of ['Que numero de hojas tiene la guia', 'no tengo yape, otro medio?', 'ya te yapee al numero que me diste', 'mi numero de yape es otro', '¿qué trae la guía?', 'cuántos cuyes por jaula']) check(!Q.insiste({ intlLinkAt: Date.now(), status: 'ESPERA_PAGO' }, f), `"${f}" no pide los datos`);
     delete process.env.WHOP_METODOS_PE; }
   const q = '51900000003'; await nuevo(q); r = await t(q, '¿Cuál es el número de Yape?'); check(/Escribe \*QR\*/.test(r) && !/DNI/.test(r), 'pide el número de Yape: link o QR', r);
   r = await t(q, '¿Aceptan Plin?'); check(/Nombre y apellido/.test(r), 'Plin: directo al QR', r);
